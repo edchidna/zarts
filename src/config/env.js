@@ -2,6 +2,8 @@
 
 require('dotenv').config();
 
+const { APPROVED_GRADUATION_DECREE_TEMPLATE } = require('../features/neophyte-trials/decree-template');
+
 const REQUIRED_VARIABLES = [
   'DISCORD_TOKEN',
   'CLIENT_ID',
@@ -126,7 +128,7 @@ function loadConfig() {
         emchiAspirant: readOptionalId('EMCHI_ASPIRANT_ROLE_ID')
       })
     }),
-    graduationDecreeTemplate: process.env.NEOPHYTE_GRADUATION_DECREE_TEMPLATE?.trim() || '',
+    graduationDecreeTemplate: process.env.NEOPHYTE_GRADUATION_DECREE_TEMPLATE?.trim() || APPROVED_GRADUATION_DECREE_TEMPLATE,
     promotionDecreeTemplate: process.env.PROMOTION_DECREE_TEMPLATE?.trim() || '',
     authorizedUsers: Object.freeze({
       spearpointOfficer: readOptionalId('SPEARPOINT_OFFICER_USER_ID') || '1581332000965656616',
