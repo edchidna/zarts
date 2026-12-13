@@ -43,4 +43,20 @@ async function syncPendingRoleActions(client, guildId, userId = null) {
   return results;
 }
 
-module.exports = { applyRoleAction, syncPendingRoleActions };
+function registerRoleActionSync(client, config) {
+  client.once('ready', async () => {
+    try {
+      const results = await syncPendingRoleActions(client, config.discord.guildId);
+      const failed = results.filter(result => result.status === 'failed').length;
+      console.log(`Chapter role action recovery completed: ${results.length - failed} completed, ${failed} failed.`);
+    } catch (error) {
+      console.error('Chapter role action recovery could not complete:', error);
+    }
+  });
+}
+
+module.exports = {
+  applyRoleAction,
+  syncPendingRoleActions,
+  registerRoleActionSync
+};
