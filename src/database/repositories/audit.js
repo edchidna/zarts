@@ -51,8 +51,8 @@ async function recordPermissionDenial(interaction, reason = 'permission_denied')
 }
 
 async function getAuditEntries({ olderThanDays = null, limit = 100 } = {}) {
-  if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
-    throw new RangeError('Audit result limit must be between 1 and 500.');
+  if (!Number.isInteger(limit) || limit < 1 || limit > 10000) {
+    throw new RangeError('Audit result limit must be between 1 and 10000.');
   }
 
   const result = await execute({
