@@ -23,6 +23,7 @@ const { registerTrialReview } = require('./discord/events/trial-review');
 const { registerPromotionCommands } = require('./features/promotions/discord');
 const { registerAuditCommands } = require('./features/audit/discord');
 const { registerDoubleAarCommands } = require('./features/double-aar/discord');
+const { registerHonorCommands } = require('./features/honors/discord');
 const { createScheduler } = require('./jobs/scheduler');
 
 let client;
@@ -61,6 +62,7 @@ async function start() {
   registerPromotionCommands(client, config, permissionPolicy);
   registerAuditCommands(client, permissionPolicy);
   registerDoubleAarCommands(client, permissionPolicy);
+  registerHonorCommands(client, permissionPolicy);
 
   client.once(Events.ClientReady, readyClient => {
     console.log(`Zarts is online as ${readyClient.user.tag}.`);
@@ -68,7 +70,7 @@ async function start() {
 
   client.on(Events.InteractionCreate, async interaction => {
     if (!interaction.isChatInputCommand()) return;
-    if (['aar-panel', 'promotion', 'auditlog', 'double-aarpoints'].includes(interaction.commandName)) return;
+    if (['aar-panel', 'promotion', 'auditlog', 'double-aarpoints', 'honor'].includes(interaction.commandName)) return;
 
     if (!isCommandAllowed(interaction, permissionPolicy)) {
       await denyInteraction(interaction);
