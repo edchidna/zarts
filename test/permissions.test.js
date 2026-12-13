@@ -1,0 +1,53 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const { createPermissionPolicy } = require('../src/permissions/policies');
+
+function member(id, roleIds = []) {
+  return {
+    id,
+    roles: { cache: new Map(roleIds.map(roleId => [roleId, { id: roleId }])) },
+    permissions: { has: () => false }
+  };
+}
+
+const config = {
+  roles: {
+    greatKhan: 'great',
+    administrator: 'admin',
+    highOfficer: 'high',
+    auxiliaryOfficer: 'aux',
+    nco: 'nco',
+    spearpointOfficer: 'spear'
+  },
+  authorizedUsers: { doubleAar: 'special-user' }
+};
+
+test('main hierarchy permissions include roles above the minimum', () => {
+  const policy = createPermissionPolicy(config);
+  assert.equal(policy.canManagePoints(member('nco-user', ['nco'])), true);
+  assert.equal(policy.canManagePoints(member('aux-user', ['aux'])), true);
+  assert.equal(policy.canManagePoints(member('member', [])), false);
+});
+
+test('hunt safety review treats NCO and Auxiliary Officer equally', () => {
+  const policy = createPermissionPolicy(config);
+  assert.equal(policy.canReviewHuntSafety(member('nco-user', ['nco'])), true);
+  assert.equal(policy.canReviewHuntSafety(member('aux-user', ['aux'])), true);
+  assert.equal(policy.canResolveHuntRewardConflict(member('aux-user', ['aux'])), false);
+});
+
+test('Double AAR accepts Great Khan or the explicitly authorized user only', () => {
+  const policy = createPermissionPolicy(config);
+  assert.equal(policy.canActivateDoubleAar(member('great-user', ['great'])), true);
+  assert.equal(policy.canActivateDoubleAar(member('special-user')), true);
+  assert.equal(policy.canActivateDoubleAar(member('other-user', ['admin'])), false);
+});
+
+test('trial reviewer authorities remain separate', () => {
+  const policy = createPermissionPolicy(config);
+  assert.equal(policy.canReviewBattleLineTrial(member('nco-user', ['nco'])), true);
+  assert.equal(policy.canReviewVeteranEliteTrial(member('nco-user', ['nco'])), false);
+  assert.equal(policy.canReviewVeteranEliteTrial(member('spear-user', ['spear'])), true);
+});
