@@ -43,6 +43,15 @@ function loadConfig() {
     throw new Error(`Missing required environment variable(s): ${missing.join(', ')}`);
   }
 
+  const invalidDiscordIds = ['CLIENT_ID', 'GUILD_ID'].filter(name =>
+    !/^\\d{17,20}$/.test(process.env[name].trim())
+  );
+  if (invalidDiscordIds.length > 0) {
+    throw new Error(
+      `Discord ID environment variable(s) must contain a numeric Discord snowflake: ${invalidDiscordIds.join(', ')}`
+    );
+  }
+
   const database = loadDatabaseConfig();
   const huntRewardRoles = Object.freeze(Object.fromEntries(
     HUNT_CHALLENGES
