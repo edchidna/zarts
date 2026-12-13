@@ -5,12 +5,13 @@ const { execute, withTransaction } = require('../client');
 async function listHonors() {
   const result = await execute({
     sql: `
-      SELECT h.honor_key, h.display_name, h.display_order,
-             COUNT(a.id) AS active_awards
+      SELECT h.honor_key, h.display_name, h.title, h.description,
+             h.icon_url, h.display_order, COUNT(a.id) AS active_awards
       FROM honors h
       LEFT JOIN honor_awards a
         ON a.honor_key = h.honor_key AND a.active = 1
-      GROUP BY h.honor_key, h.display_name, h.display_order
+      GROUP BY h.honor_key, h.display_name, h.title, h.description,
+               h.icon_url, h.display_order
       ORDER BY h.display_order ASC
     `
   });
@@ -27,35 +28,51 @@ async function giveHonor({ honorKey, userId, actorUserId }) {
       sql: `
         INSERT INTO honor_awards (honor_key, user_id, awarded_by)
         VALUES (?, ?, ?)
-        ON CONFLICT(honor_key, user_id) WHERE active = 1 DO NOTHING
       `,
       args: [honorKey, userId, actorUserId]
     });
-
-    if (Number(result.rowsAffected || 0) !== 1) return { status: 'already_active' };
+    const awardId = Number(result.lastInsertRowid);
 
     await tx.execute({
       sql: `
         INSERT INTO audit_log (event_type, actor_user_id, target_user_id, details_json)
         VALUES ('honor_awarded', ?, ?, ?)
       `,
-      args: [actorUserId, userId, JSON.stringify({ honorKey })]
+      args: [actorUserId, userId, JSON.stringify({ honorKey, awardId })]
     });
 
-    return { status: 'awarded' };
+    return { status: 'awarded', awardId };
   });
 }
 
-async function revokeHonor({ honorKey, userId, actorUserId }) {
+async function revokeHonor({ awardId, honorKey, userId, actorUserId }) {
+  if (!actorUserId || !userId) {
+    throw new TypeError('Recipient and revoking officer are required.');
+  }
+
   return withTransaction(async tx => {
-    const result = await tx.execute({
-      sql: `
-        UPDATE honor_awards
-        SET active = 0, revoked_by = ?, revoked_at = CURRENT_TIMESTAMP
-        WHERE honor_key = ? AND user_id = ? AND active = 1
-      `,
-      args: [actorUserId, honorKey, userId]
-    });
+    const result = awardId
+      ? await tx.execute({
+          sql: `
+            UPDATE honor_awards
+            SET active = 0, revoked_by = ?, revoked_at = CURRENT_TIMESTAMP
+            WHERE id = ? AND user_id = ? AND active = 1
+          `,
+          args: [actorUserId, awardId, userId]
+        })
+      : await tx.execute({
+          sql: `
+            UPDATE honor_awards
+            SET active = 0, revoked_by = ?, revoked_at = CURRENT_TIMESTAMP
+            WHERE id = (
+              SELECT id FROM honor_awards
+              WHERE honor_key = ? AND user_id = ? AND active = 1
+              ORDER BY awarded_at DESC, id DESC LIMIT 1
+            )
+          `,
+          args: [actorUserId, honorKey, userId]
+        });
+
     if (Number(result.rowsAffected || 0) !== 1) return { status: 'not_active' };
 
     await tx.execute({
@@ -63,7 +80,7 @@ async function revokeHonor({ honorKey, userId, actorUserId }) {
         INSERT INTO audit_log (event_type, actor_user_id, target_user_id, details_json)
         VALUES ('honor_revoked', ?, ?, ?)
       `,
-      args: [actorUserId, userId, JSON.stringify({ honorKey })]
+      args: [actorUserId, userId, JSON.stringify({ awardId: awardId || null, honorKey: honorKey || null })]
     });
     return { status: 'revoked' };
   });
@@ -72,8 +89,9 @@ async function revokeHonor({ honorKey, userId, actorUserId }) {
 async function getMemberHonorHistory(userId) {
   const result = await execute({
     sql: `
-      SELECT a.id, a.honor_key, h.display_name, a.awarded_by,
-             a.awarded_at, a.revoked_by, a.revoked_at, a.active
+      SELECT a.id AS award_id, a.honor_key, h.display_name, h.title,
+             h.description, h.icon_url, a.awarded_by, a.awarded_at,
+             a.revoked_by, a.revoked_at, a.active
       FROM honor_awards a
       INNER JOIN honors h ON h.honor_key = a.honor_key
       WHERE a.user_id = ?
