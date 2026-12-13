@@ -1,5 +1,6 @@
 'use strict';
 
+const { ensureMember } = require('../../database/repositories/members');
 const {
   MAIN_RANKS,
   OFFICER_RANKS,
@@ -74,4 +75,20 @@ function inferMemberProgressionFromRoles(member, config) {
   };
 }
 
-module.exports = { inferMemberProgressionFromRoles };
+async function ensureMemberFromDiscord(member, config) {
+  const progression = inferMemberProgressionFromRoles(member, config);
+  for (const warning of progression.warnings) {
+    console.warn('[Zarts member bootstrap] ' + warning);
+  }
+  return ensureMember(
+    member.id,
+    member.guild.id,
+    member.joinedAt?.toISOString() || null,
+    progression
+  );
+}
+
+module.exports = {
+  inferMemberProgressionFromRoles,
+  ensureMemberFromDiscord
+};
