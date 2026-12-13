@@ -6,6 +6,8 @@ const {
   reviewAarReport
 } = require('../../database/repositories/aar');
 const { recordAuditEvent } = require('../../database/repositories/audit');
+const { evaluateAutomaticPromotion } = require('../../database/repositories/rank-progression');
+const { syncPendingRankRoles } = require('../../features/ranks/role-sync');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -73,8 +75,31 @@ function registerAarReview(client, { config, permissionPolicy }) {
         return;
       }
 
+      const promotionResults = [];
+      if (decision === 'approved') {
+        for (const participantId of result.participantIds) {
+          const promotion = await evaluateAutomaticPromotion({
+            userId: participantId,
+            approvedReport: {
+              ...report,
+              reportId: Number(report.id),
+              reviewerId: user.id,
+              rankRoleIds: config.rankRoles
+            }
+          });
+          promotionResults.push(promotion);
+          if (promotion.status === 'promoted') {
+            await syncPendingRankRoles(client, message.guild.id, participantId);
+          }
+        }
+      }
+
+      const promotionText = promotionResults.some(item => item.status === 'promoted')
+        ? '\\n**Rank progression:** An automatic Chapter rank progression was recorded.'
+        : '';
+
       const receipt = decision === 'approved'
-        ? `AAR #${report.id} approved by <@${user.id}>. AAR Points have been awarded.`
+        ? `AAR #${report.id} approved by <@${user.id}>. AAR Points have been awarded.${promotionText}`
         : `AAR #${report.id} rejected by <@${user.id}>. No AAR Points were awarded.`;
 
       await message.reply({
