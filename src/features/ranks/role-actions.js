@@ -36,10 +36,43 @@ async function applyRoleAction({ guild, action }) {
 async function syncPendingRoleActions(client, guildId, userId = null) {
   const guild = await client.guilds.fetch(guildId);
   const actions = await getPendingRoleActions(userId);
-  const results = [];
+  const groups = new Map();
+
   for (const action of actions) {
-    results.push(await applyRoleAction({ guild, action }));
+    const groupKey = `${action.user_id}:${action.reason}`;
+    if (!groups.has(groupKey)) groups.set(groupKey, []);
+    groups.get(groupKey).push(action);
   }
+
+  const results = [];
+  for (const groupedActions of groups.values()) {
+    const addActions = groupedActions.filter(action => action.action_type === 'add');
+    const removeActions = groupedActions.filter(action => action.action_type === 'remove');
+    let requiredRoleAddFailed = false;
+
+    for (const action of addActions) {
+      const result = await applyRoleAction({ guild, action });
+      results.push(result);
+      if (result.status !== 'completed') requiredRoleAddFailed = true;
+    }
+
+    if (requiredRoleAddFailed) {
+      for (const action of removeActions) {
+        results.push({
+          status: 'deferred',
+          userId: String(action.user_id),
+          actionType: 'remove',
+          reason: 'A required role addition in the same workflow has not completed.'
+        });
+      }
+      continue;
+    }
+
+    for (const action of removeActions) {
+      results.push(await applyRoleAction({ guild, action }));
+    }
+  }
+
   return results;
 }
 
