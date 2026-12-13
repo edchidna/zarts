@@ -30,6 +30,7 @@ const { registerDoubleAarCommands } = require('./features/double-aar/discord');
 const { registerHonorCommands } = require('./features/honors/discord');
 const { registerOrduHistoryCommand } = require('./features/orduhistory/discord');
 const { createScheduler } = require('./jobs/scheduler');
+const { buildHelpEmbed } = require('./features/help/discord');
 
 let client;
 let scheduler = null;
@@ -97,12 +98,7 @@ async function start() {
 
     if (interaction.commandName === 'help') {
       await interaction.reply({
-        content: [
-          '**Zarts — White Scars Chapter Bot**',
-          '',
-          'Available systems will appear here as each workflow is released.',
-          'Use the Chapter panels for AAR submissions, Trials and other Chapter activities.'
-        ].join('\n'),
+        embeds: [buildHelpEmbed(interaction.member, permissionPolicy)],
         ephemeral: true
       });
       return;
