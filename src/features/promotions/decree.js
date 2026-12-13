@@ -6,7 +6,7 @@ const {
   updatePromotionDecree
 } = require('../../database/repositories/promotions');
 
-function renderPromotionDecree(template, decree) {
+function renderPromotionDecree(template, decree, config) {
   if (typeof template !== 'string' || !template.trim()) {
     throw new Error('The approved promotion decree template is not configured.');
   }
@@ -23,10 +23,15 @@ function renderPromotionDecree(template, decree) {
     throw new Error('The promotion decree template is missing required placeholder(s): ' + missing.join(', '));
   }
 
+  const brotherhoodRoleId = config?.brotherhoodRoles?.[String(decree.affiliation_key)];
+  if (!brotherhoodRoleId) {
+    throw new Error('The selected Brotherhood role is not configured for this promotion decree.');
+  }
+
   return template
     .replaceAll('{{MEMBER}}', '<@' + decree.user_id + '>')
     .replaceAll('{{RANK}}', String(decree.rank_name))
-    .replaceAll('{{BROTHERHOOD}}', String(decree.affiliation_name))
+    .replaceAll('{{BROTHERHOOD}}', '<@&' + brotherhoodRoleId + '>')
     .replaceAll('{{SIGNER}}', '<@' + decree.actor_user_id + '>')
     .replaceAll('{{SIGNER_RANK}}', String(decree.actor_rank_name));
 }
@@ -49,7 +54,7 @@ async function publishPromotionDecree(client, config, decreeId) {
   }
 
   try {
-    const content = renderPromotionDecree(template, decree);
+    const content = renderPromotionDecree(template, decree, config);
     const channelId = config.channels.promotion;
     if (!channelId) throw new Error('PROMOTION_CHANNEL_ID is not configured.');
 
@@ -87,7 +92,8 @@ async function publishPromotionDecree(client, config, decreeId) {
       enforceNonce: true,
       allowedMentions: {
         parse: [],
-        users: [...new Set([String(decree.user_id), String(decree.actor_user_id)])]
+        users: [...new Set([String(decree.user_id), String(decree.actor_user_id)])],
+        roles: [String(config.brotherhoodRoles[decree.affiliation_key])]
       }
     });
 
