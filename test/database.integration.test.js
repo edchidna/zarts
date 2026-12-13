@@ -22,6 +22,7 @@ const honors = require('../src/database/repositories/honors');
 const promotions = require('../src/database/repositories/promotions');
 const audit = require('../src/database/repositories/audit');
 const hunts = require('../src/database/repositories/hunts');
+const rankProgression = require('../src/database/repositories/rank-progression');
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zarts-test-'));
@@ -30,13 +31,40 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: `file:${databasePath}` });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007']);
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('reviewer', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('hunt-submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('hunt-completer', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('rank-test', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await database.execute({
+      sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = 'rank-test'"
+    });
+    await database.execute({
+      sql: `
+        INSERT INTO aar_point_ledger
+          (user_id, source_type, source_id, points, reason)
+        VALUES ('rank-test', 'manual_adjustment', 'rank-test-50', 50, 'rank test')
+      `
+    });
+    const rankResult = await rankProgression.evaluateAutomaticPromotion({
+      userId: 'rank-test',
+      approvedReport: {
+        game_mode: 'operations',
+        difficulty: 'Lethal',
+        reportId: 77,
+        reviewerId: 'reviewer',
+        rankRoleIds: { battleBrother: 'test-battle-brother-role' }
+      }
+    });
+    assert.equal(rankResult.status, 'promoted');
+    assert.equal(rankResult.newRankKey, 'battle_brother');
+    const pendingRankGrant = await database.execute({
+      sql: "SELECT grant_status FROM rank_role_grants WHERE user_id = 'rank-test'"
+    });
+    assert.equal(pendingRankGrant.rows[0].grant_status, 'pending');
 
     const reportId = await createAarReport({
       submitterId: 'submitter',
