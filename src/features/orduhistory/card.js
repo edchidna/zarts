@@ -226,7 +226,7 @@ async function createOrduHistoryCard({
   const rankTwo = rankLine2 ? escapeSvgText(rankLine2) : '';
   const rankOne = escapeSvgText(rankLine1 || 'Neophyte');
   const safeBrotherhood = escapeSvgText(brotherhoodName || '—');
-  const brotherhoodFontSize = Math.max(28, Math.min(45, Math.floor(980 / Math.max(1, String(brotherhoodName || '—').length * 0.58)));
+  const brotherhoodFontSize = Math.max(28, Math.min(45, Math.floor(980 / Math.max(1, String(brotherhoodName || '—').length * 0.58))));
 
   const honorLeftItems = honorLayout?.leftColumn || [];
   const honorRightItems = honorLayout?.rightColumn || [];
