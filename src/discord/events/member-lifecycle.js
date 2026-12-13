@@ -12,6 +12,7 @@ const {
 
 function registerMemberLifecycle(client) {
   client.on(Events.GuildMemberAdd, async member => {
+    if (member.user.bot) return;
     try {
       await ensureMember(
         member.id,
@@ -58,7 +59,8 @@ function registerMemberLifecycle(client) {
           continue;
         }
 
-        for (const member of fetchedMembers.values()) {
+        const humanMembers = [...fetchedMembers.values()].filter(member => !member.user.bot);
+        for (const member of humanMembers) {
           await ensureMember(
             member.id,
             guild.id,
@@ -68,7 +70,7 @@ function registerMemberLifecycle(client) {
 
         const result = await reconcileGuildMembers(
           guild.id,
-          [...fetchedMembers.keys()]
+          humanMembers.map(member => member.id)
         );
         console.log(
           `Member reconciliation for guild ${guild.id}: checked ${result.checked}, removed ${result.departed} departed record(s).`
