@@ -124,6 +124,11 @@ async function deleteMemberData(userId) {
       sql: "UPDATE promotion_history SET actor_user_id = 'former_member' WHERE actor_user_id = ?",
       args: [userId]
     });
+
+    await tx.execute({
+      sql: "UPDATE promotion_decrees SET actor_user_id = 'former_member' WHERE actor_user_id = ?",
+      args: [userId]
+    });
     await tx.execute({
       sql: "UPDATE aar_point_ledger SET actor_user_id = 'former_member' WHERE actor_user_id = ?",
       args: [userId]
