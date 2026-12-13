@@ -8,6 +8,24 @@ function monthKey(now = new Date()) {
   return `${wib.getUTCFullYear()}-${String(wib.getUTCMonth() + 1).padStart(2, '0')}`;
 }
 
+async function restrictPrivateThreadMembers(thread, allowedMemberIds) {
+  if (!thread?.members?.fetch || !thread.members.remove) {
+    throw new Error('Private thread membership cannot be verified or restricted.');
+  }
+
+  const allowed = new Set(allowedMemberIds);
+  const existingMembers = await thread.members.fetch();
+  let removed = 0;
+
+  for (const memberId of existingMembers.keys()) {
+    if (allowed.has(memberId)) continue;
+    await thread.members.remove(memberId);
+    removed += 1;
+  }
+
+  return removed;
+}
+
 async function runAuditCleanupReminder(client, config) {
   const key = `audit_cleanup_reminder_${monthKey()}`;
   const alreadySent = await getSetting(key);
@@ -73,15 +91,10 @@ async function runAuditCleanupReminder(client, config) {
     });
   }
 
-  const authorizedThreadMemberIds = new Set([
+  await restrictPrivateThreadMembers(thread, [
     ...recipients.keys(),
     client.user.id
   ]);
-  const existingThreadMembers = await thread.members.fetch();
-  for (const memberId of existingThreadMembers.keys()) {
-    if (authorizedThreadMemberIds.has(memberId)) continue;
-    await thread.members.remove(memberId);
-  }
 
   for (const member of recipients.values()) {
     await thread.members.add(member.id);
@@ -111,4 +124,4 @@ async function runAuditCleanupReminder(client, config) {
   };
 }
 
-module.exports = { runAuditCleanupReminder, monthKey };
+module.exports = { runAuditCleanupReminder, monthKey, restrictPrivateThreadMembers };
