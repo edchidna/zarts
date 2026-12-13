@@ -45,7 +45,7 @@ async function runMigrations() {
         } catch (error) {
           const excerpt = sql.replace(/\s+/g, ' ').slice(0, 240);
           throw new Error(
-            `Migration ${migration.version} failed while executing: ${excerpt}`,
+            `Migration ${migration.version} failed while executing: ${excerpt}. Cause: ${error.message}`,
             { cause: error }
           );
         }
