@@ -45,6 +45,21 @@ async function main() {
 
   try {
     await initializeDatabase(config);
+
+    // Never apply migrations or write smoke-test data to an existing database.
+    // This test is intentionally restricted to a freshly created disposable DB.
+    const existingTables = await execute(`
+      SELECT name FROM sqlite_master
+      WHERE type = 'table' AND name NOT LIKE 'sqlite_%'
+      ORDER BY name
+    `);
+    if (existingTables.rows.length > 0) {
+      throw new Error(
+        'Remote smoke test requires a completely empty disposable database. ' +
+        'Existing tables were found; no migrations or test writes were attempted.'
+      );
+    }
+
     await runMigrations();
 
     const foreignKeys = await execute('PRAGMA foreign_keys');
