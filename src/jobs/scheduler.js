@@ -87,10 +87,9 @@ function createScheduler(client, config) {
     if (running.has(jobKey)) return;
     running.add(jobKey);
 
-    const scheduledNextRun = definition.nextRun(now).toISOString();
-    await setSchedulerJobRunning(jobKey, scheduledNextRun);
-
     try {
+      const scheduledNextRun = definition.nextRun(now).toISOString();
+      await setSchedulerJobRunning(jobKey, scheduledNextRun);
       const result = await definition.run();
       await setSchedulerJobCompleted(
         jobKey,
@@ -99,7 +98,11 @@ function createScheduler(client, config) {
       console.log(`Scheduled job ${jobKey} completed.`, result || '');
     } catch (error) {
       const retryAt = new Date(Date.now() + 5 * 60 * 1000).toISOString();
-      await setSchedulerJobFailed(jobKey, error.message, retryAt);
+      try {
+        await setSchedulerJobFailed(jobKey, error.message, retryAt);
+      } catch (stateError) {
+        console.error(`Could not persist failed state for scheduled job ${jobKey}:`, stateError);
+      }
       console.error(`Scheduled job ${jobKey} failed; retry scheduled:`, error);
     } finally {
       running.delete(jobKey);
