@@ -110,7 +110,7 @@ async function getWeeklyLeaderboard(limit = 10, now = new Date()) {
       FROM members m
       INNER JOIN aar_point_ledger l ON l.user_id = m.user_id
       WHERE m.membership_status = 'active'
-        AND l.source_type IN ('aar_report', 'trial_submission', 'hunt')
+        AND l.source_type = 'aar_report'
         AND l.created_at >= ?
         AND l.created_at < ?
       GROUP BY m.user_id, m.main_rank_key
