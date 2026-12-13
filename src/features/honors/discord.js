@@ -14,7 +14,7 @@ const { isCommandAllowed } = require('../../permissions/command-permissions');
 const { denyInteraction } = require('../../permissions/denial');
 
 function honorLabel(honor) {
-  return honor.display_name?.trim() || `Honor Slot ${honor.display_order}`;
+  return honor.display_name?.trim() || `Honor ${honor.display_order}`;
 }
 
 function registerHonorCommands(client, permissionPolicy) {
