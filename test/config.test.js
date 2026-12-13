@@ -51,23 +51,23 @@ test('configuration rejects missing required values', () => {
 test('local libSQL file configuration does not require a remote auth token', () => {
   withCleanEnvironment(() => {
     process.env.DISCORD_TOKEN = 'test-token';
-    process.env.CLIENT_ID = '123';
-    process.env.GUILD_ID = '456';
+    process.env.CLIENT_ID = '12345678901234567';
+    process.env.GUILD_ID = '23456789012345678';
     process.env.TURSO_DATABASE_URL = 'file:./zarts-test.db';
 
     const config = loadConfig();
 
     assert.equal(config.database.url, 'file:./zarts-test.db');
     assert.equal(config.database.authToken, null);
-    assert.equal(config.discord.clientId, '123');
+    assert.equal(config.discord.clientId, '12345678901234567');
   });
 });
 
 test('confirmed White Scars channel and role IDs have safe defaults', () => {
   withCleanEnvironment(() => {
     process.env.DISCORD_TOKEN = 'test-token';
-    process.env.CLIENT_ID = '123';
-    process.env.GUILD_ID = '456';
+    process.env.CLIENT_ID = '12345678901234567';
+    process.env.GUILD_ID = '23456789012345678';
     process.env.TURSO_DATABASE_URL = 'file:./zarts-test.db';
 
     const config = loadConfig();
@@ -109,8 +109,8 @@ test('database-only configuration works without Discord credentials', () => {
 test('remote Turso configuration requires an auth token', () => {
   withCleanEnvironment(() => {
     process.env.DISCORD_TOKEN = 'test-token';
-    process.env.CLIENT_ID = '123';
-    process.env.GUILD_ID = '456';
+    process.env.CLIENT_ID = '12345678901234567';
+    process.env.GUILD_ID = '23456789012345678';
     process.env.TURSO_DATABASE_URL = 'libsql://example.turso.io';
 
     assert.throws(() => loadConfig(), /TURSO_AUTH_TOKEN is required/);
