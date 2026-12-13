@@ -14,7 +14,7 @@ const {
   UserSelectMenuBuilder
 } = require('discord.js');
 
-const { ensureMember } = require('../../database/repositories/members');
+const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const {
   createAarReport,
   attachAarReviewReferences,
@@ -293,11 +293,7 @@ async function submitAar(interaction, mode, difficulty, config) {
     for (const userId of participantIds) {
       const member = await interaction.guild.members.fetch(userId);
       if (!member || member.user.bot) throw new Error('All squad members must be active human server members.');
-      await ensureMember(
-        member.id,
-        interaction.guild.id,
-        member.joinedAt?.toISOString() || null
-      );
+      await ensureMemberFromDiscord(member, config);
     }
 
     const details = buildReportDetails(mode, interaction.fields);
