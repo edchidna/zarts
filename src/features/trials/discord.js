@@ -1,0 +1,704 @@
+'use strict';
+
+const {
+  ActionRowBuilder,
+  ButtonBuilder,
+  ButtonStyle,
+  EmbedBuilder,
+  FileUploadBuilder,
+  LabelBuilder,
+  ModalBuilder,
+  StringSelectMenuBuilder,
+  TextInputBuilder,
+  TextInputStyle,
+  UserSelectMenuBuilder
+} = require('discord.js');
+
+const {
+  createTrialSubmission,
+  attachTrialReviewReferences,
+  updateTrialEvidenceArchive
+} = require('../../database/repositories/trials');
+const { ensureMember } = require('../../database/repositories/members');
+const { getTrialKeys, checkAdvancedTrialEligibility, checkOfficerTrialEligibility } = require('./eligibility');
+const {
+  calculateOperationsPoints,
+  calculateStratagemsPoints,
+  calculateSiegePoints
+} = require('../aar/scoring');
+const {
+  prepareEvidenceFiles,
+  createEvidenceCollage,
+  archiveEvidenceFiles
+} = require('../aar/evidence');
+const { isCommandAllowed } = require('../../permissions/command-permissions');
+const { denyInteraction } = require('../../permissions/denial');
+
+const OPERATION_NAMES = [
+  'Inferno',
+  'Decapitation',
+  'Vox Liberatis',
+  'Reliquary',
+  'Fall of Atreus',
+  'Ballistic Engine',
+  'Termination',
+  'Obelisk',
+  'Exfiltration',
+  'Vortex',
+  'Reclamation',
+  'Disruption',
+  'Purgation'
+];
+
+const KHAN_STRATAGEMS = [
+  { label: 'Inferno', value: 'khan_inferno' },
+  { label: 'Decapitation', value: 'khan_decapitation' },
+  { label: 'Fall of Atreus', value: 'khan_fall_of_atreus' },
+  { label: 'Vortex', value: 'khan_vortex' }
+];
+
+function selectField(customId, label, values) {
+  const select = new StringSelectMenuBuilder()
+    .setCustomId(customId)
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(values.map(value =>
+      typeof value === 'string'
+        ? { label: value, value }
+        : value
+    ));
+  return new LabelBuilder().setLabel(label).setStringSelectMenuComponent(select);
+}
+
+function userField(customId, label, min, max, description) {
+  const selector = new UserSelectMenuBuilder()
+    .setCustomId(customId)
+    .setMinValues(min)
+    .setMaxValues(max)
+    .setPlaceholder(label);
+
+  const field = new LabelBuilder().setLabel(label).setUserSelectMenuComponent(selector);
+  if (description) field.setDescription(description);
+  return field;
+}
+
+function evidenceField() {
+  const upload = new FileUploadBuilder()
+    .setCustomId('trial_evidence')
+    .setMinValues(1)
+    .setMaxValues(6);
+  return new LabelBuilder()
+    .setLabel('Evidence Files')
+    .setDescription('Upload 1–6 proof files. Maximum 10 MB per file.')
+    .setFileUploadComponent(upload);
+}
+
+function textField(customId, label, description, placeholder = 'Enter a whole number') {
+  const input = new TextInputBuilder()
+    .setCustomId(customId)
+    .setStyle(TextInputStyle.Short)
+    .setMinLength(1)
+    .setMaxLength(80)
+    .setPlaceholder(placeholder)
+    .setRequired(true);
+  const field = new LabelBuilder().setLabel(label).setDescription(description).setTextInputComponent(input);
+  return field;
+}
+
+function createNeophytePanel() {
+  const embed = new EmbedBuilder()
+    .setTitle('WHITE SCARS — NEOPHYTE TRIALS')
+    .setDescription([
+      'Neophytes must complete all three distinct Trials.',
+      'Select the Trial you are submitting evidence for.',
+      '',
+      'Approval records Trial progress. Completing all three triggers Scout graduation and the promotion decree workflow.'
+    ].join('\n'));
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder().setCustomId('zarts_neophyte_trial:trial_1').setLabel('Trial 1').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('zarts_neophyte_trial:trial_2').setLabel('Trial 2').setStyle(ButtonStyle.Primary),
+    new ButtonBuilder().setCustomId('zarts_neophyte_trial:trial_3').setLabel('Trial 3').setStyle(ButtonStyle.Primary)
+  );
+  return { embeds: [embed], components: [row] };
+}
+
+function createAdvancedPanel() {
+  const embed = new EmbedBuilder()
+    .setTitle('WHITE SCARS — ADVANCED TRIALS')
+    .setDescription([
+      'Select an Advanced Trial to check eligibility.',
+      '',
+      '**Veteran** — Absolute Siege Trial.',
+      '**Bladeguard Veteran** — two separate Absolute Operations.',
+      '**Sternguard Veteran** — two separate Absolute Operations.',
+      '**Officer Trials** — Sergeant, Veteran Sergeant, Lieutenant and Khan.'
+    ].join('\n'));
+
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('zarts_advanced_trial_select')
+    .setPlaceholder('Choose an Advanced Trial')
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(
+      { label: 'Veteran', value: 'veteran' },
+      { label: 'Bladeguard Veteran', value: 'bladeguard_veteran' },
+      { label: 'Sternguard Veteran', value: 'sternguard_veteran' },
+      { label: 'Officer Trials', value: 'officer_trials' }
+    );
+
+  return {
+    embeds: [embed],
+    components: [new ActionRowBuilder().addComponents(menu)]
+  };
+}
+
+function createOfficerTrialMenu() {
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('zarts_officer_trial_select')
+    .setPlaceholder('Choose an Officer Trial')
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(
+      { label: 'Sergeant', value: 'sergeant' },
+      { label: 'Veteran Sergeant', value: 'veteran_sergeant' },
+      { label: 'Lieutenant', value: 'lieutenant' },
+      { label: 'Khan', value: 'khan' }
+    );
+  return new ActionRowBuilder().addComponents(menu);
+}
+
+function createOperationTypeMenu(trialCategory) {
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId(`zarts_trial_operation:${trialCategory}`)
+    .setPlaceholder('Choose the Operation type for this submission')
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(
+      { label: 'Chaos Operation', value: 'chaos' },
+      { label: 'Tyranids Operation', value: 'tyranids' }
+    );
+  return new ActionRowBuilder().addComponents(menu);
+}
+
+function createTrialModal(system, trialKey, operationType = null) {
+  const components = [];
+
+  if (system === 'neophyte') {
+    components.push(
+      userField('trial_completers', 'Trial Completers', 1, 2, 'Select one or two Neophytes receiving Trial credit.'),
+      userField('trial_supporters', 'Additional Participants', 0, 2, 'You are included automatically. Total squad size cannot exceed three.'),
+      evidenceField()
+    );
+  } else if (trialKey === 'veteran') {
+    components.push(
+      textField('trial_waves', 'Waves Completed', 'Veteran Trial requires at least 20 waves on Absolute Siege.'),
+      userField('trial_squad', 'Squad Members', 0, 2, 'The applicant receives Trial credit; other participants do not.'),
+      evidenceField()
+    );
+  } else if (trialKey.startsWith('bladeguard_') || trialKey.startsWith('sternguard_')) {
+    const bladeguard = trialKey.startsWith('bladeguard_');
+    components.push(
+      selectField('trial_operation', 'Operation', [operationType === 'chaos' ? 'Chaos' : 'Tyranids']),
+      textField(
+        'trial_damage',
+        bladeguard ? 'Ranged Damage Taken' : 'Melee Damage Taken',
+        bladeguard
+          ? 'Bladeguard Veteran requires zero ranged damage.'
+          : 'Sternguard Veteran requires zero melee damage.'
+      ),
+      userField('trial_squad', 'Squad Members', 0, 2, 'The applicant receives Trial credit; other participants do not.'),
+      evidenceField()
+    );
+  } else if (trialKey === 'sergeant') {
+    components.push(
+      selectField('trial_operation', 'Absolute Operation', OPERATION_NAMES),
+      textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter one number per squad member, separated by commas. Maximum 2 each.', 'Example: 1,0,2'),
+      userField('trial_squad', 'Squad Members', 1, 2, 'Sergeant Trial requires a duo or trio.'),
+      evidenceField()
+    );
+  } else if (trialKey === 'veteran_sergeant') {
+    components.push(
+      selectField('trial_operation', 'Operation Type', ['Chaos']),
+      textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter three numbers, one per brother, separated by commas. Maximum 1 each.', 'Example: 1,0,0'),
+      userField('trial_squad', 'Squad Members', 2, 2, 'Veteran Sergeant Trial requires a full three-member White Scars squad.'),
+      evidenceField()
+    );
+  } else if (trialKey === 'lieutenant') {
+    components.push(
+      textField('trial_waves', 'Waves Completed', 'Lieutenant Trial requires at least 25 waves on Absolute Siege.'),
+      userField('trial_squad', 'Squad Members', 0, 2, 'The applicant must personally complete at least 25 waves.'),
+      evidenceField()
+    );
+  } else if (trialKey.startsWith('khan_')) {
+    components.push(
+      selectField('trial_stratagem', 'Absolute Stratagem', KHAN_STRATAGEMS.filter(item => item.value === trialKey)),
+      selectField('trial_gene_seed', 'Gene Seed', ['Yes', 'No']),
+      selectField('trial_armoury_data', 'Armoury Data', ['0', '1', '2', '3']),
+      evidenceField()
+    );
+  } else {
+    throw new TypeError('Unknown Trial form.');
+  }
+
+  const modal = new ModalBuilder()
+    .setCustomId(`zarts_trial_submit:${system}:${trialKey}`)
+    .setTitle(`${system === 'neophyte' ? 'Neophyte' : system === 'officer' ? 'Officer' : 'Advanced'} Trial Submission`);
+  modal.addLabelComponents(...components);
+  return modal;
+}
+
+function parsePositiveInteger(value, label, minimum = 1) {
+  if (!/^\d+$/.test(value)) throw new TypeError(`${label} must be a whole number.`);
+  const number = Number(value);
+  if (!Number.isSafeInteger(number) || number < minimum) {
+    throw new TypeError(`${label} must be at least ${minimum}.`);
+  }
+  return number;
+}
+
+function parseIncapacitations(value, participantCount, maximum) {
+  const counts = value.split(',').map(item => item.trim());
+  if (counts.length !== participantCount || counts.some(item => !/^\d+$/.test(item))) {
+    throw new TypeError(`Enter exactly ${participantCount} whole-number incapacitation value(s), separated by commas.`);
+  }
+  if (counts.some(item => Number(item) > maximum)) {
+    throw new TypeError(`Each brother may have no more than ${maximum} incapacitation(s).`);
+  }
+  return counts.map(Number);
+}
+
+function calculateTrialPoints(system, trialKey, details, participantCount) {
+  if (system === 'neophyte') return 0;
+
+  if (trialKey === 'veteran' || trialKey === 'lieutenant') {
+    return calculateSiegePoints({
+      difficulty: 'Absolute',
+      wavesCompleted: details.wavesCompleted,
+      participantCount
+    });
+  }
+
+  if (
+    trialKey.startsWith('bladeguard_') ||
+    trialKey.startsWith('sternguard_') ||
+    trialKey === 'sergeant' ||
+    trialKey === 'veteran_sergeant'
+  ) {
+    return calculateOperationsPoints({
+      difficulty: 'Absolute',
+      geneSeed: 'No',
+      armouryData: 0,
+      participantCount
+    });
+  }
+
+  if (trialKey.startsWith('khan_')) {
+    return calculateStratagemsPoints({
+      difficulty: 'Absolute',
+      geneSeed: details.geneSeed,
+      armouryData: details.armouryData,
+      participantCount: 1
+    });
+  }
+
+  return 0;
+}
+
+function getSelectValue(fields, customId) {
+  return fields.getStringSelectValues(customId)?.[0] || null;
+}
+
+function buildTrialDetails(system, trialKey, fields, participantCount) {
+  if (system === 'neophyte') return {};
+
+  if (trialKey === 'veteran' || trialKey === 'lieutenant') {
+    const wavesCompleted = parsePositiveInteger(
+      fields.getTextInputValue('trial_waves'),
+      'Waves completed',
+      trialKey === 'veteran' ? 20 : 25
+    );
+    return { wavesCompleted, difficulty: 'Absolute', gameMode: 'Siege' };
+  }
+
+  if (trialKey.startsWith('bladeguard_') || trialKey.startsWith('sternguard_')) {
+    const damage = parsePositiveInteger(
+      fields.getTextInputValue('trial_damage'),
+      'Damage taken',
+      0
+    );
+    if (damage !== 0) {
+      throw new TypeError('This Trial requires zero damage of the specified type.');
+    }
+    return {
+      operationType: trialKey.endsWith('_chaos') ? 'Chaos' : 'Tyranids',
+      difficulty: 'Absolute',
+      damageType: trialKey.startsWith('bladeguard_') ? 'ranged' : 'melee',
+      damageTaken: damage
+    };
+  }
+
+  if (trialKey === 'sergeant' || trialKey === 'veteran_sergeant') {
+    const maximum = trialKey === 'sergeant' ? 2 : 1;
+    const incapacitations = parseIncapacitations(
+      fields.getTextInputValue('trial_incapacitations'),
+      participantCount,
+      maximum
+    );
+    const operation = getSelectValue(fields, 'trial_operation');
+    if (!operation) throw new TypeError('Select the required Absolute Operation.');
+    return {
+      operation,
+      difficulty: 'Absolute',
+      incapacitationsPerBrother: incapacitations
+    };
+  }
+
+  if (trialKey.startsWith('khan_')) {
+    const stratagem = getSelectValue(fields, 'trial_stratagem');
+    const geneSeed = getSelectValue(fields, 'trial_gene_seed');
+    const armouryData = Number(getSelectValue(fields, 'trial_armoury_data'));
+    if (stratagem !== trialKey || !['Yes', 'No'].includes(geneSeed) || !Number.isInteger(armouryData)) {
+      throw new TypeError('Complete all required Khan Stratagem fields.');
+    }
+    return {
+      stratagem,
+      difficulty: 'Absolute',
+      geneSeed,
+      armouryData,
+      solo: true
+    };
+  }
+
+  throw new TypeError('Unknown Trial form.');
+}
+
+async function publishTrialSubmission(interaction, config, system, trialKey, completerIds, participantIds, details, pointsPerApplicant, preparedFiles) {
+  const reviewChannelId = system === 'neophyte'
+    ? config.channels.neophyteTrialReview
+    : config.channels.advancedTrialReview;
+  if (!reviewChannelId) throw new Error('The configured Trial review channel is missing.');
+
+  const reviewChannel = await interaction.guild.channels.fetch(reviewChannelId);
+  if (!reviewChannel?.isTextBased() || !reviewChannel.isSendable()) {
+    throw new Error('The configured Trial review channel is unavailable.');
+  }
+
+  const submissionId = await createTrialSubmission({
+    trialSystem: system,
+    trialKey,
+    submitterId: interaction.user.id,
+    completerIds,
+    participantIds,
+    details,
+    pointsPerApplicant,
+    evidence: preparedFiles.map(file => ({
+      fileName: file.name,
+      fileUrl: file.originalUrl,
+      contentType: file.contentType,
+      fileSize: file.size
+    }))
+  });
+
+  const embed = new EmbedBuilder()
+    .setTitle(`Trial Submission #${submissionId} — ${trialKey.replaceAll('_', ' ').toUpperCase()}`)
+    .setDescription([
+      '**Status:** Pending review',
+      `**Applicant / Submitter:** <@${interaction.user.id}>`,
+      `**Trial Completers:** ${completerIds.map(id => `<@${id}>`).join(', ') || 'Applicant only'}`,
+      `**Participants:** ${participantIds.map(id => `<@${id}>`).join(', ')}`,
+      `**AAR Points on approval (applicant only):** ${pointsPerApplicant}`,
+      `**Evidence files:** ${preparedFiles.length}`
+    ].join('\n'))
+    .addFields(...Object.entries(details).map(([key, value]) => ({
+      name: key.replace(/[A-Z]/g, letter => ` ${letter}`).replace(/^./, letter => letter.toUpperCase()),
+      value: Array.isArray(value) ? value.join(', ') : String(value),
+      inline: true
+    })));
+
+  const collage = await createEvidenceCollage(preparedFiles);
+  const message = await reviewChannel.send({
+    embeds: [embed],
+    files: collage ? [{ attachment: collage, name: `trial-${submissionId}-evidence-collage.png` }] : [],
+    allowedMentions: { users: participantIds }
+  });
+
+  const thread = await message.startThread({
+    name: `Trial #${submissionId} Evidence`,
+    autoArchiveDuration: 1440
+  });
+  const archivedFiles = await archiveEvidenceFiles(thread, preparedFiles);
+  await updateTrialEvidenceArchive(submissionId, archivedFiles);
+  await attachTrialReviewReferences(submissionId, {
+    messageId: message.id,
+    evidenceThreadId: thread.id
+  });
+
+  const approve = new ButtonBuilder()
+    .setCustomId(`zarts_trial_approve_${submissionId}`)
+    .setLabel('Approve')
+    .setStyle(ButtonStyle.Success);
+  const reject = new ButtonBuilder()
+    .setCustomId(`zarts_trial_reject_${submissionId}`)
+    .setLabel('Reject')
+    .setStyle(ButtonStyle.Danger);
+  await message.edit({
+    components: [new ActionRowBuilder().addComponents(approve, reject)]
+  });
+
+  return submissionId;
+}
+
+async function handleTrialModal(interaction, config) {
+  await interaction.deferReply({ ephemeral: true });
+
+  try {
+    const [, system, trialKey] = interaction.customId.split(':');
+    const guild = interaction.guild;
+    if (!guild) throw new Error('Trial submissions must be made in the Chapter server.');
+
+    let completerIds = [interaction.user.id];
+    let participantIds = [interaction.user.id];
+
+    if (system === 'neophyte') {
+      const selectedCompleters = [...interaction.fields.getSelectedUsers('trial_completers').values()];
+      const supporters = [...interaction.fields.getSelectedUsers('trial_supporters').values()];
+      if (selectedCompleters.some(user => user.bot) || supporters.some(user => user.bot)) {
+        throw new Error('Bot accounts cannot be Trial participants.');
+      }
+      completerIds = [...new Set(selectedCompleters.map(user => user.id))];
+      participantIds = [...new Set([interaction.user.id, ...completerIds, ...supporters.map(user => user.id)])];
+    } else if (!trialKey.startsWith('khan_')) {
+      const squad = [...interaction.fields.getSelectedUsers('trial_squad').values()];
+      if (squad.some(user => user.bot)) throw new Error('Bot accounts cannot be Trial participants.');
+      participantIds = [...new Set([interaction.user.id, ...squad.map(user => user.id)])];
+    }
+
+    if (participantIds.length > 3) throw new Error('A Trial squad cannot exceed three participants.');
+    if (system === 'neophyte' && (completerIds.length < 1 || completerIds.length > 2)) {
+      throw new Error('Select one or two Neophyte Trial completers.');
+    }
+
+    const members = [];
+    for (const userId of participantIds) {
+      const member = await guild.members.fetch(userId);
+      if (!member || member.user.bot) throw new Error('All Trial participants must be active human server members.');
+      members.push(member);
+      await ensureMember(member.id, guild.id, member.joinedAt?.toISOString() || null);
+    }
+
+    const existingKeys = await getTrialKeys(interaction.user.id, system);
+    if (system !== 'neophyte' && existingKeys.has(trialKey)) {
+      throw new Error('This Trial has already been approved for your record.');
+    }
+    if (system === 'neophyte') {
+      for (const completerId of completerIds) {
+        const keys = await getTrialKeys(completerId, 'neophyte');
+        if (keys.has(trialKey)) throw new Error(`<@${completerId}> has already completed this Neophyte Trial.`);
+      }
+    }
+
+    if (system === 'advanced') {
+      const eligibilityKey = trialKey.startsWith('bladeguard_')
+        ? 'bladeguard_veteran'
+        : trialKey.startsWith('sternguard_')
+          ? 'sternguard_veteran'
+          : trialKey;
+      const eligibility = await checkAdvancedTrialEligibility(
+        interaction.user.id,
+        eligibilityKey,
+        config.rankRoles,
+        [...members[0].roles.cache.keys()]
+      );
+      if (!eligibility.eligible) {
+        throw new Error(`Not eligible. Current rank: ${eligibility.currentRank || 'none'}; required rank: ${eligibility.requiredRank}; current AAR Points: ${eligibility.currentPoints}; required AAR Points: ${eligibility.requiredPoints}.`);
+      }
+    }
+
+    if (system === 'officer') {
+      const eligibilityKey = trialKey.startsWith('khan_') ? 'khan' : trialKey;
+      const eligibility = await checkOfficerTrialEligibility(interaction.user.id, eligibilityKey);
+      if (!eligibility.eligible) {
+        throw new Error(`Not eligible. Current rank: ${eligibility.currentRank || 'none'}; required rank: ${eligibility.requiredRank}; current AAR Points: ${eligibility.currentPoints}; required AAR Points: ${eligibility.requiredPoints}.`);
+      }
+    }
+
+    const details = buildTrialDetails(system, trialKey, interaction.fields, participantIds.length);
+    if (trialKey === 'veteran' && details.wavesCompleted < 20) {
+      throw new Error('Veteran Trial requires at least 20 waves.');
+    }
+    if (trialKey === 'lieutenant' && details.wavesCompleted < 25) {
+      throw new Error('Lieutenant Trial requires at least 25 waves.');
+    }
+
+    const points = calculateTrialPoints(system, trialKey, details, participantIds.length);
+    const preparedFiles = await prepareEvidenceFiles(interaction.fields.getUploadedFiles('trial_evidence'));
+    const submissionId = await publishTrialSubmission(
+      interaction,
+      config,
+      system,
+      trialKey,
+      completerIds,
+      participantIds,
+      details,
+      points,
+      preparedFiles
+    );
+
+    await interaction.editReply({
+      content: `Trial submission #${submissionId} has been sent for review. Trial progress and any AAR Points are recorded only after approval.`
+    });
+  } catch (error) {
+    console.error('Trial submission failed:', error);
+    await interaction.editReply({
+      content: `Your Trial submission could not be completed: ${error.message}`
+    });
+  }
+}
+
+function registerTrialInteractions(client, config, permissionPolicy) {
+  client.on('interactionCreate', async interaction => {
+    try {
+      if (interaction.isChatInputCommand()) {
+        if (!['neophyte-trials-panel', 'advanced-trials-panel'].includes(interaction.commandName)) return;
+        if (!isCommandAllowed(interaction, permissionPolicy)) {
+          await denyInteraction(interaction);
+          return;
+        }
+
+        const isNeophyte = interaction.commandName === 'neophyte-trials-panel';
+        const channelId = isNeophyte
+          ? config.channels.neophyteTrialPanel
+          : config.channels.advancedTrialPanel;
+        if (!channelId) {
+          await interaction.reply({ content: 'The configured Trial panel channel is missing.', ephemeral: true });
+          return;
+        }
+        const channel = await interaction.guild.channels.fetch(channelId);
+        if (!channel?.isTextBased() || !channel.isSendable()) {
+          await interaction.reply({ content: 'The configured Trial panel channel is unavailable.', ephemeral: true });
+          return;
+        }
+        await channel.send(isNeophyte ? createNeophytePanel() : createAdvancedPanel());
+        await interaction.reply({
+          content: `The ${isNeophyte ? 'Neophyte' : 'Advanced'} Trial panel was published in <#${channelId}>.`,
+          ephemeral: true
+        });
+        return;
+      }
+
+      if (interaction.isButton()) {
+        const match = interaction.customId.match(/^zarts_neophyte_trial:(trial_[123])$/);
+        if (match) {
+          await interaction.showModal(createTrialModal('neophyte', match[1]));
+          return;
+        }
+      }
+
+      if (interaction.isStringSelectMenu()) {
+        if (interaction.customId === 'zarts_advanced_trial_select') {
+          const selection = interaction.values[0];
+          if (selection === 'officer_trials') {
+            await interaction.reply({
+              content: '**Officer Trials** — select the rank trial you wish to attempt.',
+              components: [createOfficerTrialMenu()],
+              ephemeral: true
+            });
+            return;
+          }
+
+          const member = await interaction.guild.members.fetch(interaction.user.id);
+          const eligibility = await checkAdvancedTrialEligibility(
+            interaction.user.id,
+            selection,
+            config.rankRoles,
+            [...member.roles.cache.keys()]
+          );
+          if (!eligibility.eligible) {
+            await interaction.reply({
+              content: `**Not eligible for ${eligibility.trialName}.**\nRequired rank: ${eligibility.requiredRank}\nCurrent rank: ${eligibility.currentRank}\nRequired AAR Points: ${eligibility.requiredPoints}\nCurrent AAR Points: ${eligibility.currentPoints}`,
+              ephemeral: true
+            });
+            return;
+          }
+
+          if (selection === 'bladeguard_veteran' || selection === 'sternguard_veteran') {
+            await interaction.reply({
+              content: `**${eligibility.trialName}** — choose which of the two separate Absolute Operations you are submitting.`,
+              components: [createOperationTypeMenu(selection)],
+              ephemeral: true
+            });
+            return;
+          }
+
+          await interaction.showModal(createTrialModal('advanced', selection));
+          return;
+        }
+
+        if (interaction.customId.startsWith('zarts_trial_operation:')) {
+          const category = interaction.customId.split(':')[1];
+          const operationType = interaction.values[0];
+          const trialKey = `${category === 'bladeguard_veteran' ? 'bladeguard' : 'sternguard'}_${operationType}`;
+          const existingKeys = await getTrialKeys(interaction.user.id, 'advanced');
+          if (existingKeys.has(trialKey)) {
+            await interaction.reply({
+              content: 'That Operation has already been approved in your Trial record. Submit the other Operation if it remains outstanding.',
+              ephemeral: true
+            });
+            return;
+          }
+          await interaction.showModal(createTrialModal('advanced', trialKey, operationType));
+          return;
+        }
+
+        if (interaction.customId === 'zarts_officer_trial_select') {
+          const selection = interaction.values[0];
+          const eligibility = await checkOfficerTrialEligibility(interaction.user.id, selection);
+          if (!eligibility.eligible) {
+            await interaction.reply({
+              content: `**Not eligible for ${eligibility.trialName}.**\nRequired rank: ${eligibility.requiredRank}\nCurrent rank: ${eligibility.currentRank}\nRequired AAR Points: ${eligibility.requiredPoints}\nCurrent AAR Points: ${eligibility.currentPoints}`,
+              ephemeral: true
+            });
+            return;
+          }
+
+          if (selection === 'khan') {
+            const keys = await getTrialKeys(interaction.user.id, 'officer');
+            const outstanding = KHAN_STRATAGEMS.find(item => !keys.has(item.value));
+            if (!outstanding) {
+              await interaction.reply({
+                content: 'All four Khan Stratagem Trials have already been approved.',
+                ephemeral: true
+              });
+              return;
+            }
+            await interaction.showModal(createTrialModal('officer', outstanding.value));
+            return;
+          }
+
+          await interaction.showModal(createTrialModal('officer', selection));
+          return;
+        }
+      }
+
+      if (interaction.isModalSubmit() && interaction.customId.startsWith('zarts_trial_submit:')) {
+        await handleTrialModal(interaction, config);
+      }
+    } catch (error) {
+      console.error('Trial interaction failed:', error);
+      if (!interaction.replied && !interaction.deferred) {
+        await interaction.reply({
+          content: 'The Trial interaction could not be completed. Please try again.',
+          ephemeral: true
+        }).catch(() => {});
+      }
+    }
+  });
+}
+
+module.exports = {
+  createNeophytePanel,
+  createAdvancedPanel,
+  createTrialModal,
+  registerTrialInteractions
+};
