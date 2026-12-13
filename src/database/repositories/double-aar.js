@@ -3,6 +3,14 @@
 const { execute, withTransaction } = require('../client');
 
 async function getActiveDoubleAarEvent() {
+  await execute({
+    sql: `
+      UPDATE double_aar_events
+      SET status = 'expired', ended_at = COALESCE(ended_at, CURRENT_TIMESTAMP)
+      WHERE status = 'active' AND expires_at <= CURRENT_TIMESTAMP
+    `
+  });
+
   const result = await execute({
     sql: `
       SELECT id, started_by, started_at, expires_at
@@ -65,6 +73,14 @@ async function stopDoubleAarEvent(actorUserId) {
   if (!actorUserId) throw new TypeError('An actor is required.');
 
   return withTransaction(async tx => {
+    await tx.execute({
+      sql: `
+        UPDATE double_aar_events
+        SET status = 'expired', ended_at = COALESCE(ended_at, CURRENT_TIMESTAMP)
+        WHERE status = 'active' AND expires_at <= CURRENT_TIMESTAMP
+      `
+    });
+
     const active = await tx.execute({
       sql: `SELECT id FROM double_aar_events WHERE status = 'active' LIMIT 1`
     });
