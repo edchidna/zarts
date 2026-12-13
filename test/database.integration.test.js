@@ -25,6 +25,7 @@ const hunts = require('../src/database/repositories/hunts');
 const rankProgression = require('../src/database/repositories/rank-progression');
 const trials = require('../src/database/repositories/trials');
 const trialEligibility = require('../src/features/trials/eligibility');
+const promotionRepository = require('../src/database/repositories/promotions');
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zarts-test-'));
@@ -46,6 +47,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     await ensureMember('submitter-leaves', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('veteran-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('officer-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('aux-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
     await database.execute({
       sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = 'rank-test'"
     });
@@ -256,6 +258,40 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(
       (await trialEligibility.checkPromotionEligibility('officer-candidate', 'sergeant')).eligible,
       true
+    );
+
+    assert.equal(
+      (await trialEligibility.checkAuxiliaryPromotionEligibility(
+        'aux-candidate',
+        'techmarines',
+        'tech_aspirant'
+      )).eligible,
+      true
+    );
+    const auxiliaryPromotion = await promotionRepository.promoteMember({
+      userId: 'aux-candidate',
+      newRankKey: 'tech_aspirant',
+      actorUserId: 'reviewer',
+      category: 'auxiliary',
+      departmentKey: 'techmarines',
+      roleId: 'role-tech-aspirant'
+    });
+    assert.equal(auxiliaryPromotion.status, 'promoted');
+    assert.equal(
+      (await trialEligibility.checkAuxiliaryPromotionEligibility(
+        'aux-candidate',
+        'techmarines',
+        'techmarine'
+      )).eligible,
+      true
+    );
+    assert.equal(
+      (await trialEligibility.checkAuxiliaryPromotionEligibility(
+        'aux-candidate',
+        'techmarines',
+        'master_of_the_forge'
+      )).eligible,
+      false
     );
 
     const roleIds = {
