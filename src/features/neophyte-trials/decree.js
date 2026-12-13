@@ -10,7 +10,8 @@ function renderGraduationDecree(
   template,
   graduateIds,
   approvingOfficerId,
-  approvingOfficerRank
+  approvingOfficerRank,
+  windspeakerRoleId
 ) {
   if (!template || typeof template !== 'string') {
     throw new Error('The approved Neophyte graduation decree template is not configured.');
@@ -30,7 +31,8 @@ function renderGraduationDecree(
   const required = [
     '{{GRADUATES}}',
     '{{APPROVING_OFFICER}}',
-    '{{APPROVING_OFFICER_RANK}}'
+    '{{APPROVING_OFFICER_RANK}}',
+    '{{WINDSPEAKER_BROTHERHOOD}}'
   ];
   const missing = required.filter(token => !template.includes(token));
   if (missing.length > 0) {
@@ -39,11 +41,16 @@ function renderGraduationDecree(
     );
   }
 
-  const graduates = graduateIds.map(id => `<@${id}>`).join(' and ');
+  if (!windspeakerRoleId) {
+    throw new TypeError('The Windspeaker Brotherhood role ID is required for the graduation decree.');
+  }
+
+  const graduates = graduateIds.map(id => `<@${id}>`).join(' & ');
   return template
     .replaceAll('{{GRADUATES}}', graduates)
     .replaceAll('{{APPROVING_OFFICER}}', `<@${approvingOfficerId}>`)
-    .replaceAll('{{APPROVING_OFFICER_RANK}}', String(approvingOfficerRank));
+    .replaceAll('{{APPROVING_OFFICER_RANK}}', String(approvingOfficerRank))
+    .replaceAll('{{WINDSPEAKER_BROTHERHOOD}}', `<@&${windspeakerRoleId}>`);
 }
 
 function createGraduationNonce(submissionId, approvingOfficerId) {
@@ -92,7 +99,8 @@ async function publishPendingGraduationDecrees(client, config) {
         template,
         userIds,
         approverId,
-        approverRank
+        approverRank,
+        config.brotherhoodRoles?.windspeaker
       );
       const nonce = createGraduationNonce(
         items[0].third_trial_submission_id,
