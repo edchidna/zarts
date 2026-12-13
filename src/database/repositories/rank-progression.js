@@ -35,6 +35,13 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
       : 'proven_warrior';
     const nextRank = getRank(nextRankKey);
     const roleId = approvedReport.rankRoleIds?.[nextRank.roleConfigKey] || null;
+    if (!roleId) {
+      return {
+        status: 'role_not_configured',
+        rankKey: nextRankKey,
+        requiredRoleEnvironmentVariable: `${nextRank.roleConfigKey.replace(/[A-Z]/g, letter => `_${letter}`).toUpperCase()}_ROLE_ID`
+      };
+    }
 
     await tx.execute({
       sql: `
