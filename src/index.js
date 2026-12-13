@@ -11,6 +11,9 @@ const { loadConfig } = require('./config/env');
 const database = require('./database/client');
 const { runMigrations } = require('./database/migrations');
 const { registerMemberLifecycle } = require('./discord/events/member-lifecycle');
+const { createPermissionPolicy } = require('./permissions/policies');
+const { isCommandAllowed } = require('./permissions/command-permissions');
+const { denyInteraction } = require('./permissions/denial');
 
 let client;
 let shuttingDown = false;
@@ -18,6 +21,7 @@ let shutdownPromise = null;
 
 async function start() {
   const config = loadConfig();
+  const permissionPolicy = createPermissionPolicy(config);
 
   // Database readiness is required before the bot can accept Discord events.
   await database.initializeDatabase(config.database);
@@ -45,6 +49,11 @@ async function start() {
   client.on(Events.InteractionCreate, async interaction => {
     if (!interaction.isChatInputCommand()) return;
 
+    if (!isCommandAllowed(interaction, permissionPolicy)) {
+      await denyInteraction(interaction);
+      return;
+    }
+
     if (interaction.commandName === 'ping') {
       await interaction.reply({
         content: 'Zarts is online.',
@@ -55,10 +64,21 @@ async function start() {
 
     if (interaction.commandName === 'help') {
       await interaction.reply({
-        content: 'Zarts systems are being prepared. Command access will be documented here as features are released.',
+        content: [
+          '**Zarts — White Scars Chapter Bot**',
+          '',
+          'Available systems will appear here as each workflow is released.',
+          'Use the Chapter panels for AAR submissions, Trials and other Chapter activities.'
+        ].join('\n'),
         ephemeral: true
       });
+      return;
     }
+
+    await interaction.reply({
+      content: 'This command is not available yet.',
+      ephemeral: true
+    });
   });
 
   client.on(Events.Error, error => {
