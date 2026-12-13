@@ -14,17 +14,21 @@ async function promoteMember({
   actorUserId,
   reason = null,
   category = 'main',
-  roleId = null
+  roleId = null,
+  departmentKey = null
 }) {
   if (!userId || !newRankKey || !actorUserId) {
     throw new TypeError('Member, new rank and promoting officer are required.');
   }
   const rankColumn = RANK_COLUMNS[category];
   if (!rankColumn) throw new TypeError('Invalid promotion category.');
+  if (category === 'auxiliary' && !departmentKey) {
+    throw new TypeError('An auxiliary department is required for auxiliary rank promotion.');
+  }
 
   return withTransaction(async tx => {
     const memberResult = await tx.execute({
-      sql: `SELECT ${rankColumn} AS current_rank
+      sql: `SELECT ${rankColumn} AS current_rank, auxiliary_department_key
             FROM members WHERE user_id = ? AND membership_status = 'active'`,
       args: [userId]
     });
@@ -32,23 +36,45 @@ async function promoteMember({
     if (!member) return { status: 'member_not_found' };
 
     const previousRankKey = member.current_rank ? String(member.current_rank) : 'none';
+    if (
+      category === 'auxiliary' &&
+      member.auxiliary_department_key &&
+      member.auxiliary_department_key !== departmentKey
+    ) {
+      return { status: 'different_auxiliary_department' };
+    }
     if (previousRankKey === newRankKey) return { status: 'unchanged' };
 
-    await tx.execute({
-      sql: `
-        UPDATE members
-        SET ${rankColumn} = ?, updated_at = CURRENT_TIMESTAMP
-        WHERE user_id = ?
-      `,
-      args: [newRankKey, userId]
-    });
+    if (category === 'auxiliary') {
+      await tx.execute({
+        sql: `
+          UPDATE members
+          SET auxiliary_department_key = ?, auxiliary_rank_key = ?,
+              updated_at = CURRENT_TIMESTAMP
+          WHERE user_id = ?
+        `,
+        args: [departmentKey, newRankKey, userId]
+      });
+    } else {
+      await tx.execute({
+        sql: `
+          UPDATE members
+          SET ${rankColumn} = ?, updated_at = CURRENT_TIMESTAMP
+          WHERE user_id = ?
+        `,
+        args: [newRankKey, userId]
+      });
+    }
 
+    const categoryPrefix = category === 'auxiliary'
+      ? `auxiliary:${departmentKey}`
+      : category;
     const storedPrevious = category === 'main'
       ? previousRankKey
-      : `${category}:${previousRankKey}`;
+      : `${categoryPrefix}:${previousRankKey}`;
     const storedNew = category === 'main'
       ? newRankKey
-      : `${category}:${newRankKey}`;
+      : `${categoryPrefix}:${newRankKey}`;
 
     await tx.execute({
       sql: `
@@ -97,6 +123,7 @@ async function promoteMember({
     return {
       status: 'promoted',
       category,
+      departmentKey,
       previousRankKey,
       newRankKey,
       roleId
