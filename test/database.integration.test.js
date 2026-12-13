@@ -439,6 +439,22 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(Number(cleanupReceipt.rows[0].count), 1);
 
+    // Cleanup receipts are protected from subsequent age-based cleanup.
+    await database.execute({
+      sql: `UPDATE audit_log SET created_at = datetime('now', '-45 days')
+            WHERE event_type = 'audit_cleanup'`
+    });
+    assert.equal(await audit.previewAuditCleanup(30), 0);
+    const secondCleanup = await audit.cleanupAuditLog({
+      actorUserId: 'reviewer',
+      days: 30
+    });
+    assert.equal(secondCleanup.deletedCount, 0);
+    const protectedReceipts = await database.execute({
+      sql: `SELECT COUNT(*) AS count FROM audit_log WHERE event_type = 'audit_cleanup'`
+    });
+    assert.equal(Number(protectedReceipts.rows[0].count), 2);
+
     const deleted = await deleteMemberData('participant');
     assert.equal(deleted, true);
     assert.equal(await getMemberAarPoints('participant'), 0);
@@ -486,6 +502,12 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       sql: "SELECT approving_officer_id FROM neophyte_graduations WHERE user_id = 'neophyte-test'"
     });
     assert.equal(anonymizedGraduation.rows[0].approving_officer_id, 'former_member');
+
+    const protectedCleanupActors = await database.execute({
+      sql: `SELECT COUNT(*) AS count FROM audit_log
+            WHERE event_type = 'audit_cleanup' AND actor_user_id = 'former_member'`
+    });
+    assert.equal(Number(protectedCleanupActors.rows[0].count), 2);
   } finally {
     await database.closeDatabase();
     fs.rmSync(directory, { recursive: true, force: true });
