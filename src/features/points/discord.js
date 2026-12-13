@@ -2,7 +2,6 @@
 
 const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const { adjustAarPoints } = require('../../database/repositories/points');
-const { refreshLeaderboard } = require('../leaderboard/refresh');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
 const { denyInteraction } = require('../../permissions/denial');
 
