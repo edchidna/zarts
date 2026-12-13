@@ -1,0 +1,84 @@
+'use strict';
+
+const { ChannelType, PermissionsBitField } = require('discord.js');
+const { getSetting, setSetting } = require('../database/repositories/settings');
+
+function monthKey(now = new Date()) {
+  const wib = new Date(now.getTime() + 7 * 60 * 60 * 1000);
+  return `${wib.getUTCFullYear()}-${String(wib.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
+async function runAuditCleanupReminder(client, config) {
+  const key = `audit_cleanup_reminder_${monthKey()}`;
+  const alreadySent = await getSetting(key);
+  if (alreadySent) return { status: 'already_sent', threadId: alreadySent };
+
+  const channelId = config.channels.gatheringOfKhans;
+  if (!channelId) throw new Error('Gathering of Khans channel is not configured.');
+
+  const guild = await client.guilds.fetch(config.discord.guildId);
+  const channel = await guild.channels.fetch(channelId);
+  if (!channel?.isTextBased() || !channel.threads?.create) {
+    throw new Error('Gathering of Khans cannot host a private reminder thread.');
+  }
+
+  const highOfficerRole = config.roles.highOfficer
+    ? await guild.roles.fetch(config.roles.highOfficer)
+    : null;
+
+  // Private threads are also visible to members with ManageThreads. If High
+  // Officers have that permission, do not risk exposing this reminder to them.
+  if (
+    highOfficerRole?.permissions?.has(PermissionsBitField.Flags.ManageThreads)
+  ) {
+    throw new Error('High Officer role can manage private threads; cannot guarantee the audit reminder is restricted to Admin and Great Khan.');
+  }
+
+  const members = await guild.members.fetch();
+  if (
+    !members ||
+    members.size === 0 ||
+    (Number.isInteger(guild.memberCount) && members.size < guild.memberCount)
+  ) {
+    throw new Error('Guild member fetch was incomplete; private reminder recipients were not selected.');
+  }
+
+  const authorizedRoleIds = [
+    config.roles.administrator,
+    config.roles.greatKhan
+  ].filter(Boolean);
+  const recipients = members.filter(member =>
+    authorizedRoleIds.some(roleId => member.roles.cache.has(roleId))
+  );
+
+  if (recipients.size === 0) {
+    throw new Error('No Administrator or Great Khan recipients were found.');
+  }
+
+  const thread = await channel.threads.create({
+    name: `Audit Cleanup Reminder ${monthKey()}`,
+    type: ChannelType.PrivateThread,
+    autoArchiveDuration: 1440,
+    invitable: false,
+    reason: 'Monthly restricted audit cleanup reminder'
+  });
+
+  for (const member of recipients.values()) {
+    await thread.members.add(member.id);
+  }
+
+  await thread.send({
+    content: [
+      '**Monthly Chapter Audit Reminder**',
+      '',
+      'Please review the Chapter audit log and use the /auditlog cleanup command to preview and remove records older than 30 days.',
+      'Cleanup is manual and requires confirmation.'
+    ].join('\n'),
+    allowedMentions: { parse: [] }
+  });
+
+  await setSetting(key, thread.id);
+  return { status: 'sent', threadId: thread.id, recipientCount: recipients.size };
+}
+
+module.exports = { runAuditCleanupReminder, monthKey };
