@@ -605,6 +605,22 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal((await doubleAar.stopDoubleAarEvent('reviewer')).status, 'stopped');
     assert.equal(await doubleAar.getActiveDoubleAarEvent(), null);
 
+    const expiringEvent = await doubleAar.startDoubleAarEvent({
+      actorUserId: 'reviewer',
+      durationHours: 2
+    });
+    await database.execute({
+      sql: "UPDATE double_aar_events SET expires_at = datetime('now', '-1 hour') WHERE id = ?",
+      args: [expiringEvent.event.id]
+    });
+    assert.equal(await doubleAar.getActiveDoubleAarEvent(), null);
+    const expiredEventRow = await database.execute({
+      sql: 'SELECT status FROM double_aar_events WHERE id = ?',
+      args: [expiringEvent.event.id]
+    });
+    assert.equal(expiredEventRow.rows[0].status, 'expired');
+    assert.equal((await doubleAar.stopDoubleAarEvent('reviewer')).status, 'not_active');
+
     const honorList = await honors.listHonors();
     assert.equal(honorList.length, 10);
     assert.equal(honorList[0].display_name, 'Honor 1');
