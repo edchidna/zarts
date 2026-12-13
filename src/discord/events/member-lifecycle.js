@@ -18,6 +18,43 @@ function registerMemberLifecycle(client, config) {
   const reconciliationTasks = new Map();
   const guildQueues = new Map();
 
+  async function queueNeophyteBaselineActions(member) {
+    const baselineReason = 'New or returning member Neophyte baseline';
+    const neophyteRoleId = config.rankRoles?.neophyte;
+    const whiteScarsRoleId = config.rankRoles?.whiteScars;
+    const rolesToClear = new Set([
+      ...Object.values(config.roles || {}),
+      ...Object.values(config.rankRoles || {}),
+      ...Object.values(config.brotherhoodRoles || {}),
+      ...Object.values(config.auxiliaryAffiliationRoles || {}),
+      ...Object.values(config.auxiliaryRoles || {}).flatMap(roles =>
+        Object.values(roles || {})
+      )
+    ].filter(roleId =>
+      roleId &&
+      roleId !== neophyteRoleId &&
+      roleId !== whiteScarsRoleId
+    ));
+
+    if (neophyteRoleId) {
+      await queueRoleAction({
+        userId: member.id,
+        roleId: neophyteRoleId,
+        actionType: 'add',
+        reason: baselineReason
+      });
+    }
+
+    for (const roleId of rolesToClear) {
+      await queueRoleAction({
+        userId: member.id,
+        roleId,
+        actionType: 'remove',
+        reason: baselineReason
+      });
+    }
+  }
+
   function enqueueGuildOperation(guildId, operation) {
     const previous = guildQueues.get(guildId) || Promise.resolve();
     const current = previous.catch(() => {}).then(operation);
@@ -59,38 +96,7 @@ function registerMemberLifecycle(client, config) {
         );
 
         if (memberState.created || memberState.rejoined) {
-          const baselineReason = 'New or returning member Neophyte baseline';
-          const neophyteRoleId = config.rankRoles.neophyte;
-          const whiteScarsRoleId = config.rankRoles.whiteScars;
-          const rolesToClear = new Set([
-            ...Object.values(config.rankRoles || {}),
-            ...Object.values(config.brotherhoodRoles || {}),
-            ...Object.values(config.auxiliaryAffiliationRoles || {}),
-            ...Object.values(config.auxiliaryRoles || {}).flatMap(roles =>
-              Object.values(roles || {})
-            )
-          ].filter(roleId =>
-            roleId &&
-            roleId !== neophyteRoleId &&
-            roleId !== whiteScarsRoleId
-          ));
-
-          if (neophyteRoleId) {
-            await queueRoleAction({
-              userId: member.id,
-              roleId: neophyteRoleId,
-              actionType: 'add',
-              reason: baselineReason
-            });
-          }
-          for (const roleId of rolesToClear) {
-            await queueRoleAction({
-              userId: member.id,
-              roleId,
-              actionType: 'remove',
-              reason: baselineReason
-            });
-          }
+          await queueNeophyteBaselineActions(member);
           await syncPendingRoleActions(client, member.guild.id, member.id);
         }
 
@@ -142,17 +148,22 @@ function registerMemberLifecycle(client, config) {
       }
 
       const humanMembers = [...fetchedMembers.values()].filter(member => !member.user.bot);
+      const rejoinedIds = new Set();
       for (const member of humanMembers) {
         const progression = inferMemberProgressionFromRoles(member, config);
         for (const warning of progression.warnings) {
           console.warn('[Zarts member bootstrap] ' + warning);
         }
-        await ensureMember(
+        const memberState = await ensureMember(
           member.id,
           guild.id,
           member.joinedAt?.toISOString() || null,
           progression
         );
+        if (memberState.rejoined) {
+          rejoinedIds.add(member.id);
+          await queueNeophyteBaselineActions(member);
+        }
       }
 
       const neophyteRoleId = config.rankRoles.neophyte;
@@ -160,6 +171,7 @@ function registerMemberLifecycle(client, config) {
         const neophyteIds = await getMemberIdsByRank(guild.id, 'neophyte');
         const humanById = new Map(humanMembers.map(member => [member.id, member]));
         for (const userId of neophyteIds) {
+          if (rejoinedIds.has(userId)) continue;
           const member = humanById.get(userId);
           if (member && !member.roles.cache.has(neophyteRoleId)) {
             await queueRoleAction({
