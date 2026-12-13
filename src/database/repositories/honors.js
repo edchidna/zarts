@@ -166,6 +166,58 @@ async function setHonorLayout(mode, actorUserId) {
   });
 }
 
+
+async function getMemberHonorDisplayLayout(userId) {
+  if (!userId) throw new TypeError('A member ID is required for the Honor card layout.');
+
+  const [setting, result] = await Promise.all([
+    execute({
+      sql: "SELECT setting_value FROM honor_settings WHERE setting_key = 'layout_mode'",
+      args: []
+    }),
+    execute({
+      sql: `
+        SELECT h.honor_key, h.display_name, h.display_order, h.icon_url,
+               COUNT(*) AS count, MIN(a.awarded_at) AS first_awarded_at
+        FROM honor_awards a
+        INNER JOIN honors h ON h.honor_key = a.honor_key
+        WHERE a.user_id = ? AND a.active = 1
+        GROUP BY h.honor_key, h.display_name, h.display_order, h.icon_url
+        ORDER BY h.display_order ASC
+      `,
+      args: [userId]
+    })
+  ]);
+
+  const layoutMode = setting.rows[0]?.setting_value === 'sequential'
+    ? 'sequential'
+    : 'fixed';
+  const active = result.rows.map(row => ({
+    ...row,
+    count: Number(row.count || 1)
+  }));
+  const leftColumn = Array(5).fill(null);
+  const rightColumn = Array(5).fill(null);
+
+  if (layoutMode === 'fixed') {
+    for (const item of active) {
+      const order = Number(item.display_order);
+      if (order >= 1 && order <= 5) leftColumn[order - 1] = item;
+      else if (order >= 6 && order <= 10) rightColumn[order - 6] = item;
+    }
+  } else {
+    active.sort((a, b) =>
+      String(a.first_awarded_at).localeCompare(String(b.first_awarded_at))
+    );
+    active.forEach((item, index) => {
+      if (index < 5) leftColumn[index] = item;
+      else if (index < 10) rightColumn[index - 5] = item;
+    });
+  }
+
+  return { layoutMode, leftColumn, rightColumn };
+}
+
 module.exports = {
   getHonorByKey,
   getActiveHonorAwards,
@@ -173,6 +225,7 @@ module.exports = {
   giveHonor,
   revokeHonor,
   getMemberHonorHistory,
+  getMemberHonorDisplayLayout,
   renameHonor,
   setHonorLayout
 };
