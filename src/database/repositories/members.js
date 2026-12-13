@@ -76,8 +76,40 @@ async function deleteMemberData(userId) {
     await scrubJsonColumn(tx, 'aar_reports', 'details_json', userId);
     await scrubJsonColumn(tx, 'hunt_submissions', 'completers_json', userId);
     await scrubJsonColumn(tx, 'hunt_submissions', 'participants_json', userId);
+    await scrubJsonColumn(tx, 'hunt_submissions', 'details_json', userId);
     await scrubJsonColumn(tx, 'trial_submissions', 'completers_json', userId);
     await scrubJsonColumn(tx, 'trial_submissions', 'participants_json', userId);
+    await scrubJsonColumn(tx, 'trial_submissions', 'details_json', userId);
+    await scrubJsonColumn(tx, 'audit_log', 'details_json', userId);
+
+    // Retain shared Chapter records while removing the departed member's
+    // personal actor/reviewer references from records owned by other members.
+    for (const table of ['aar_reports', 'hunt_submissions', 'trial_submissions']) {
+      await tx.execute({
+        sql: `UPDATE ${table} SET reviewer_id = 'former_member' WHERE reviewer_id = ?`,
+        args: [userId]
+      });
+    }
+    await tx.execute({
+      sql: "UPDATE promotion_history SET actor_user_id = 'former_member' WHERE actor_user_id = ?",
+      args: [userId]
+    });
+    await tx.execute({
+      sql: "UPDATE aar_point_ledger SET actor_user_id = 'former_member' WHERE actor_user_id = ?",
+      args: [userId]
+    });
+    await tx.execute({
+      sql: "UPDATE double_aar_events SET started_by = 'former_member' WHERE started_by = ?",
+      args: [userId]
+    });
+    await tx.execute({
+      sql: "UPDATE double_aar_events SET ended_by = 'former_member' WHERE ended_by = ?",
+      args: [userId]
+    });
+    await tx.execute({
+      sql: "UPDATE neophyte_graduations SET approving_officer_id = 'former_member' WHERE approving_officer_id = ?",
+      args: [userId]
+    });
 
     // Audit records are member-linked personal history and are removed with
     // the departing member. Records about unrelated members remain intact.
