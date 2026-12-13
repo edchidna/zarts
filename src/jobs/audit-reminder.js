@@ -73,6 +73,16 @@ async function runAuditCleanupReminder(client, config) {
     });
   }
 
+  const authorizedThreadMemberIds = new Set([
+    ...recipients.keys(),
+    client.user.id
+  ]);
+  const existingThreadMembers = await thread.members.fetch();
+  for (const memberId of existingThreadMembers.keys()) {
+    if (authorizedThreadMemberIds.has(memberId)) continue;
+    await thread.members.remove(memberId);
+  }
+
   for (const member of recipients.values()) {
     await thread.members.add(member.id);
   }
