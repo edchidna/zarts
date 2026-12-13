@@ -28,6 +28,17 @@ const config = {
   }
 };
 
+test('Administrator and Great Khan can bypass trial eligibility checks for testing', () => {
+  const config = createConfig();
+  const policy = createPermissionPolicy(config);
+  const greatKhan = makeMember('great-khan', [config.roles.greatKhan]);
+  const administrator = makeMember('administrator', [config.roles.administrator]);
+  const highOfficer = makeMember('high-officer', [config.roles.highOfficer]);
+  assert.equal(policy.canBypassTrialEligibility(greatKhan), true);
+  assert.equal(policy.canBypassTrialEligibility(administrator), true);
+  assert.equal(policy.canBypassTrialEligibility(highOfficer), false);
+});
+
 test('main hierarchy permissions include roles above the minimum', () => {
   const policy = createPermissionPolicy(config);
   assert.equal(policy.canManagePoints(member('nco-user', ['nco'])), true);
