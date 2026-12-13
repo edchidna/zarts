@@ -140,6 +140,25 @@ function buildCommands() {
                 { name: 'Sequential', value: 'sequential' }
               ))),
     new SlashCommandBuilder()
+      .setName('hunt-reward')
+      .setDescription('Resolve a Hunt reward role discrepancy (High Officer+).')
+      .addSubcommand(subcommand =>
+        subcommand.setName('resolve').setDescription('Grant or remove a reward role after manual review.')
+          .addIntegerOption(option =>
+            option.setName('submission_id').setDescription('Hunt submission ID').setRequired(true).setMinValue(1))
+          .addUserOption(option =>
+            option.setName('member').setDescription('Affected Hunt completer').setRequired(true))
+          .addRoleOption(option =>
+            option.setName('role').setDescription('Hunt reward role').setRequired(true))
+          .addStringOption(option =>
+            option.setName('action').setDescription('Authorized correction').setRequired(true)
+              .addChoices(
+                { name: 'Grant / Confirm Role', value: 'grant' },
+                { name: 'Remove Role', value: 'remove' }
+              ))
+          .addStringOption(option =>
+            option.setName('reason').setDescription('Reason for the correction').setRequired(true).setMaxLength(500))),
+    new SlashCommandBuilder()
       .setName('double-aarpoints')
       .setDescription('Start or stop the Double AAR Points event.')
       .addSubcommand(subcommand =>
