@@ -5,13 +5,12 @@ const {
   updateGraduationDecree
 } = require('../../database/repositories/role-actions');
 
-// The exact approved decree copy has not been inserted into the source yet.
-// Keep this empty rather than inventing or paraphrasing the Chapter's wording.
-const GRADUATION_DECREE_TEMPLATE = '';
-
 function renderGraduationDecree(template, graduateIds, approvingOfficerId) {
   if (!template || typeof template !== 'string') {
     throw new Error('The approved Neophyte graduation decree template is not configured.');
+  }
+  if (!template.includes('{{GRADUATES}}') || !template.includes('{{APPROVING_OFFICER}}')) {
+    throw new Error('The graduation decree template must include {{GRADUATES}} and {{APPROVING_OFFICER}} placeholders.');
   }
   const graduates = graduateIds.map(id => `<@${id}>`).join(' and ');
   return template
@@ -33,7 +32,8 @@ async function publishPendingGraduationDecrees(client, config) {
     const graduateIds = items.map(item => String(item.user_id));
     const approverId = String(items[0].approving_officer_id);
 
-    if (!GRADUATION_DECREE_TEMPLATE) {
+    const template = config.graduationDecreeTemplate || '';
+    if (!template) {
       for (const item of items) {
         await updateGraduationDecree({
           userId: String(item.user_id),
@@ -53,7 +53,7 @@ async function publishPendingGraduationDecrees(client, config) {
       }
 
       const content = renderGraduationDecree(
-        GRADUATION_DECREE_TEMPLATE,
+        template,
         graduateIds,
         approverId
       );
@@ -93,7 +93,6 @@ function registerGraduationDecreeRecovery(client, config) {
 }
 
 module.exports = {
-  GRADUATION_DECREE_TEMPLATE,
   registerGraduationDecreeRecovery,
   renderGraduationDecree,
   publishPendingGraduationDecrees
