@@ -1,52 +1,116 @@
-# Zarts — White Scars Chapter Bot
+# Zarts
 
-Zarts is the White Scars Chapter Discord bot. It is developed independently from Servitor. The Servitor repository is a read-only reference for selected implementation patterns.
+White Scars Chapter Discord bot for After Action Reports, AAR Points, Hunts, Trials, rank progression, Honors, OrduHistory, leaderboard and audit management.
+
+## Repository workflow
+
+- Working branch: development
+- Protected reference: main
+- Servitor is a read-only implementation reference; Zarts uses its own codebase and a separate Turso database.
+- Do not put production tokens, database credentials or private server configuration in Git.
 
 ## Requirements
 
-- Node.js 22 or newer.
-- A Discord application and bot token.
-- A dedicated Zarts Turso/libSQL database. Do not point Zarts at Servitor's database.
-- A Discord test server for workflow validation.
+- Node.js 22 or newer
+- A Discord application and bot
+- A dedicated Turso/libSQL database for Zarts
+- Discord privileged Server Members Intent enabled for the bot
 
 ## Local setup
 
-1. Clone the repository and check out the `development` branch.
-2. Install dependencies with `npm install`.
-3. Copy `.env.example` to `.env`.
-4. Fill in `DISCORD_TOKEN`, `CLIENT_ID`, `GUILD_ID`, `TURSO_DATABASE_URL`, and `TURSO_AUTH_TOKEN`.
-5. Confirm all channel and role IDs match the intended White Scars server. Known IDs are prefilled in the example; unknown IDs remain blank intentionally.
-6. Run `npm run check:syntax`.
-7. Run `npm test`.
-8. Deploy guild slash commands with `npm run deploy`.
-9. Start the bot with `npm start`.
+1. Clone the repository and switch to development.
+2. Install dependencies:
 
-Never commit `.env`, bot tokens, or Turso credentials.
+   ```powershell
+   npm install
+   ```
 
-## Implemented systems
+3. Copy .env.example to .env.
+4. Fill in the Discord token, application ID, server ID, dedicated Turso URL/token, and the channel/role IDs for the Zarts server.
+5. Validate the code and tests:
 
-- Regular AAR panel and submission workflows for Operations, Stratagems, Siege and PVP.
-- AAR evidence upload, review, approval, rejection and AAR Points ledger.
-- AAR Points manual add/deduct commands for NCO and above.
-- Double AAR Points event with persistent activation and expiry.
-- Neophyte, Advanced and Officer Trial submission/review workflows.
-- Rank progression, promotion history and Discord role reconciliation.
-- Honors and OrduHistory.
-- Top-10 AAR Points leaderboard.
-- Protected audit history, manual cleanup and restricted monthly reminder.
-- Member departure deletion and one-time reconnect member reconciliation.
-- Persistent scheduled work for AAR escalation, leaderboard refresh and audit reminders.
+   ```powershell
+   npm run check:syntax
+   npm test
+   ```
 
-## Deliberately unconfigured content
+6. Deploy guild slash commands:
 
-The White Scars Hunt challenge catalogue and challenge reward roles remain empty until their approved content is supplied. The Hunt submission, review, duplicate-safety and reward-reconciliation foundations are kept separate from the old Servitor challenge catalogue.
+   ```powershell
+   npm run deploy
+   ```
 
-The exact approved Neophyte graduation decree wording has not been inserted into the repository yet. The bot preserves graduation as pending until that approved copy is configured; it must not invent replacement wording.
+7. Start the bot:
 
-Some Discord channel IDs are intentionally blank because they were not supplied. The bot will not silently guess those channels.
+   ```powershell
+   npm start
+   ```
 
-## Validation
+Do not run deployment or startup against the live Chapter server until the test server, database and permission configuration have been checked.
 
-GitHub Actions runs JavaScript syntax checks and the automated test suite on pushes to `development` and `main`, and pull requests targeting those branches.
+## Implemented command groups
 
-Passing CI does not prove live Discord permissions, channel visibility, role hierarchy, evidence uploads or remote Turso behaviour. Those require controlled integration testing in a dedicated test server and disposable database before production deployment.
+| Command | Access |
+|---|---|
+| /ping, /help | Everyone |
+| /orduhistory [member] | Everyone |
+| /aar-panel | Administrator, Great Khan |
+| /aarpoint add, /aarpoint deduct | NCO and above |
+| /promotion main, /promotion officer, /promotion auxiliary | NCO and above |
+| /neophyte-trials-panel, /advanced-trials-panel | Administrator, Great Khan |
+| /double-aarpoints start, /double-aarpoints stop | Great Khan or specifically authorized user |
+| /honor give, remove, list, history | High Officer and above |
+| /honor rename, /honor layout | Administrator, Great Khan |
+| /hunt-reward resolve | High Officer and above |
+| /auditlog view, /auditlog cleanup | Administrator, Great Khan |
+
+The /help output is filtered through the same permission policy used by command handlers.
+
+## Feature notes
+
+- AAR submissions use modal forms, evidence archiving, reaction-based review and an append-only AAR Points ledger.
+- Neophyte Trials track three distinct approved completions. Graduation updates the member's rank and queues the required Discord role changes.
+- Advanced and Officer Trials use eligibility checks, separate approval progress and applicant-only Trial AAR Points.
+- Officer and auxiliary department ranks are stored separately from the main Chapter rank.
+- Hunt submission mechanics are configurable. The challenge catalogue is intentionally empty until challenge names, requirements, scoring, completer rules and reward roles are approved.
+- Hunt duplicate detection flags suspicious submissions for manual review. It does not declare fraud automatically.
+- Hunt reward discrepancies can be resolved only by High Officer and above. NCOs and Auxiliary Officers can investigate but cannot authorize role removal.
+- Member departure removes that member's personal Chapter records in a single database transaction. A changed Discord join timestamp also detects a leave/rejoin cycle missed while the bot was offline.
+- Scheduled work is persisted in Turso: hourly pending AAR escalation, weekly Wednesday 12:00 WIB leaderboard refresh, and the monthly restricted audit cleanup reminder.
+- Audit cleanup is manual, requires confirmation, removes records older than 30 days and retains a protected cleanup record.
+
+## Configuration still required
+
+The .env.example file lists the required Discord and Turso values. The following server-specific channel/role values must be verified before live operation:
+
+- AAR report, AAR review and leaderboard channels
+- Hunt review channel
+- Neophyte and Advanced Trial panel/review channels
+- Gathering of Khans channel and its private-thread permissions
+- Main Chapter, Officer and auxiliary department role IDs
+- Hunt reward role IDs when challenge definitions are added
+
+The report overview and NCO Review channel IDs currently have the previously confirmed defaults in the environment loader. Verify that those IDs still refer to the intended channels in the target server.
+
+## Content deliberately left pending
+
+- Hunt challenge catalogue: no challenge names, requirements, scoring or reward roles have been invented.
+- Neophyte graduation decree: publication remains pending until the exact approved decree wording is added.
+- Promotion decree copy: do not substitute generic lore text for the approved Chapter promotion drafts.
+
+## Validation and release gates
+
+GitHub Actions runs syntax checks and automated tests on Node.js 22 for pushes to development and main.
+
+Before production deployment, also validate against a disposable Turso database and a test Discord server:
+
+- Remote migrations, foreign keys, transaction rollback and restore
+- Role hierarchy and each permission boundary
+- AAR/Hunt evidence upload, review and exactly-once rewards
+- Member departure, missed departure reconciliation and rejoin reset
+- Trial eligibility, review authority, graduation roles and decree recovery
+- Double AAR expiry and restart behaviour
+- Scheduled job recovery and duplicate-notification prevention
+- Audit export and restricted cleanup reminder visibility
+
+Passing automated tests does not, by itself, mean the bot is ready for the live Chapter server.
