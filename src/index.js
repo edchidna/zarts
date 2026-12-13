@@ -73,7 +73,7 @@ async function start() {
   registerAuditCommands(client, permissionPolicy);
   registerDoubleAarCommands(client, permissionPolicy);
   registerHonorCommands(client, permissionPolicy);
-  registerOrduHistoryCommand(client);
+  registerOrduHistoryCommand(client, config);
 
   client.once(Events.ClientReady, readyClient => {
     console.log(`Zarts is online as ${readyClient.user.tag}.`);
