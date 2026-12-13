@@ -109,7 +109,7 @@ function registerTrialReview(client, { config, permissionPolicy }) {
       await interaction.message.edit({ components: [] });
       if (decision === 'approved' && Number(submission.points_per_applicant) > 0) {
         try {
-          await refreshLeaderboard(interaction.client);
+          await refreshLeaderboard(interaction.client, config);
         } catch (error) {
           console.error('Leaderboard refresh after Trial approval failed:', error);
         }
