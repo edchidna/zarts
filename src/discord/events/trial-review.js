@@ -11,6 +11,11 @@ const { publishPendingGraduationDecrees } = require('../../features/neophyte-tri
 const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 const { getSignerRank } = require('../../features/promotions/discord');
 
+function formatPoints(value) {
+  const points = Number(value || 0);
+  return Number.isInteger(points) ? String(points) : String(Number(points.toFixed(1)));
+}
+
 function getReviewChannelId(config, trialSystem) {
   return trialSystem === 'neophyte'
     ? config.channels.neophyteTrialReview
@@ -116,9 +121,13 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         await publishPendingGraduationDecrees(client, config);
       }
 
+      const pointText = result.pointChange
+        ? `\\nApplicant AAR Points: ${formatPoints(result.pointChange.previousTotal)} → ${formatPoints(result.pointChange.newTotal)}.`
+        : '';
+
       await interaction.followUp({
         content: decision === 'approved'
-          ? `Trial submission #${submission.id} approved. Progress has been recorded.`
+          ? `Trial submission #${submission.id} approved. Progress has been recorded.${pointText}`
           : `Trial submission #${submission.id} rejected. No Trial progress was recorded.`,
         ephemeral: true
       });
