@@ -16,6 +16,11 @@ async function removeReaction(reaction, userId) {
   }
 }
 
+function formatPoints(value) {
+  const points = Number(value || 0);
+  return Number.isInteger(points) ? String(points) : String(Number(points.toFixed(1)));
+}
+
 function registerHuntReview(client, { config, permissionPolicy }) {
   client.on(Events.MessageReactionAdd, async (reaction, user) => {
     if (user.bot) return;
