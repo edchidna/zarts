@@ -101,6 +101,15 @@ The report, report overview, Hunt overview, leaderboard, promotion, NCO Review a
 - Promotion decree copy: add the exact approved Chapter promotion draft to `PROMOTION_DECREE_TEMPLATE`, using `{{MEMBER}}`, `{{RANK}}`, `{{BROTHERHOOD}}`, `{{SIGNER}}` and `{{SIGNER_RANK}}`.
 - Brotherhood/affiliation role IDs still missing: Spearpoint Brotherhood and the four auxiliary affiliation roles. Their menu options are defined, but the bot refuses to record a promotion until the selected role ID is configured.
 
+## Database backup and restore
+
+- `npm run backup` creates a logical JSON backup under `backups/`. An optional output path can be supplied after `--`.
+- `npm run restore -- <backup-file.json>` performs a dry run and reports the tables and row counts without changing the database.
+- `npm run restore -- <backup-file.json> --apply` restores into a newly created, empty database. The backup contains the schema and migration history, so the restore tool recreates them before importing rows.
+- Restore deliberately refuses any target that already contains user-defined tables. Do not use it to overwrite a live database.
+- Restore commits data table by table. If a restore fails partway through, discard and recreate the target database before retrying. Run a foreign-key check and application validation before any cutover.
+- Backup files contain Chapter records and must be stored securely. They are excluded from Git by `.gitignore`.
+
 ## Validation and release gates
 
 GitHub Actions runs syntax checks and automated tests on Node.js 22 for pushes to development and main.
