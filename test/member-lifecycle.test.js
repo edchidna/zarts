@@ -44,4 +44,6 @@ test('gateway resume checks only guilds on the resumed shard', async () => {
 
   await resumeHandler(2);
   assert.equal(fetchCount, 1);
+  const reconciliation = await client.waitForMemberReconciliation('guild-1');
+  assert.equal(reconciliation.status, 'incomplete');
 });
