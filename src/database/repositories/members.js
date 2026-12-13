@@ -145,6 +145,14 @@ async function deleteMemberData(userId) {
       sql: "UPDATE neophyte_graduations SET approving_officer_id = 'former_member' WHERE approving_officer_id = ?",
       args: [userId]
     });
+    await tx.execute({
+      sql: "UPDATE honor_awards SET awarded_by = 'former_member' WHERE awarded_by = ?",
+      args: [userId]
+    });
+    await tx.execute({
+      sql: "UPDATE honor_awards SET revoked_by = 'former_member' WHERE revoked_by = ?",
+      args: [userId]
+    });
 
     // Preserve protected audit-cleanup receipts while anonymizing the actor.
     await tx.execute({
