@@ -3,7 +3,7 @@
 Working branch: `development`  
 Repository: `edchidna/zarts`
 
-This checklist is for preparing a private test environment. It does not authorize connecting to the live Chapter server or production database.
+This checklist uses the existing live Chapter Discord server for setup, but keeps testing isolated in a private, access-restricted category. Testing must use a separate test bot application and a disposable Turso database. Do not expose unfinished workflows to ordinary members or alter real members' progression.
 
 ## Account preparation — do this when account setup begins
 
@@ -60,8 +60,9 @@ The Hunt catalogue is intentionally empty until the user supplies and approves t
 
 ## Safe validation sequence
 
-1. Create a private Discord test server and a dedicated test bot application. Enable the Server Members privileged intent. Keep the bot out of the live Chapter server.
-2. Fill the test server's channel and role IDs into the local `.env`.
+1. In the existing Chapter Discord server, create a private category such as `Zarts Test` and restrict it to you and the designated testers. Create test-only channels under it for AAR review, Hunt review, Neophyte Trial panel/review and Advanced Trial panel/review. Do not repurpose public production channels for testing.
+2. Create a separate Zarts test Discord application/bot, enable the Server Members privileged intent, and invite it to the existing Chapter server with access limited to the private test category. Keep the production bot token separate.
+3. Fill the test bot's application ID, live guild ID, private test channel IDs and the required role IDs into a separate local test `.env`.
 3. Create a fresh, empty disposable Turso database for the remote smoke test. Keep it separate from any future production database.
 4. Run locally:
    ```powershell
@@ -69,12 +70,12 @@ The Hunt catalogue is intentionally empty until the user supplies and approves t
    npm test
    npm run test:turso-remote
    ```
-5. Deploy slash commands only to the private test guild, then start the bot against the disposable test database.
-6. Exercise AAR, Hunt framework (after approved challenges exist), Trials, promotion, permissions, member departure/rejoin, scheduler recovery and audit controls.
+5. Deploy the test bot's slash commands to the existing Chapter guild, then start the test bot against the disposable test database. Ensure its channel permissions keep all test output inside the private category.
+6. Exercise AAR, Hunt framework (after approved challenges exist), Trials, promotion, permissions, member departure/rejoin, scheduler recovery and audit controls using test accounts only. Do not run destructive departure/rejoin tests against real members.
 7. Only after test acceptance should production account setup and deployment be considered.
 
 ## Render and Turso deployment stage
 
 Pause before creating either account and remind the user to create the dedicated Zarts email address first. Use it for both services if appropriate, enable strong unique passwords and two-factor authentication, and store recovery details securely.
 
-No production database, live Discord deployment or Render service should be created during the test-environment stage.
+No production database or Render service should be created during the test-environment stage. The test bot may be present in the live Discord server, but it must remain isolated from public channels and real member workflows.
