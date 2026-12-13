@@ -19,7 +19,7 @@ const {
   attachHuntOverviewReference,
   updateHuntEvidenceArchive
 } = require('../../database/repositories/hunts');
-const { ensureMember } = require('../../database/repositories/members');
+const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const { captureDoubleAarEligibility } = require('../../database/repositories/double-aar');
 const {
   calculateOperationsPoints,
@@ -274,7 +274,7 @@ async function submitHunt(interaction, config, challenge) {
       const member = await interaction.guild.members.fetch(userId);
       if (!member || member.user.bot) throw new Error('All Hunt participants must be active human server members.');
       guildMembers.push(member);
-      await ensureMember(member.id, interaction.guild.id, member.joinedAt?.toISOString() || null);
+      await ensureMemberFromDiscord(member, config);
     }
 
     const details = {};
