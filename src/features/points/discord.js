@@ -1,6 +1,6 @@
 'use strict';
 
-const { ensureMember } = require('../../database/repositories/members');
+const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const { adjustAarPoints } = require('../../database/repositories/points');
 const { refreshLeaderboard } = require('../leaderboard/refresh');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
@@ -73,11 +73,7 @@ function registerAarPointCommands(client, config, permissionPolicy) {
         return;
       }
 
-      await ensureMember(
-        member.id,
-        interaction.guild.id,
-        member.joinedAt?.toISOString() || null
-      );
+      await ensureMemberFromDiscord(member, config);
 
       const delta = subcommand === 'add' ? amount : -amount;
       const result = await adjustAarPoints({
