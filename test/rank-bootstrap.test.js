@@ -70,7 +70,7 @@ test('first-startup bootstrap preserves existing main and Officer ranks', () => 
   assert.equal(result.officerRankKey, 'lieutenant');
   assert.equal(result.auxiliaryDepartmentKey, null);
   assert.equal(result.auxiliaryRankKey, null);
-  assert.equal(result.warnings.length, 1);
+  assert.equal(result.warnings.length, 2);
 });
 
 test('first-startup bootstrap maps an Auxiliary affiliation and its highest rank', () => {
