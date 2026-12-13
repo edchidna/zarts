@@ -22,7 +22,10 @@ function canReviewSubmission(policy, member, submission) {
   if (submission.trial_system === 'officer' || submission.trial_key === 'veteran') {
     return policy.canReviewBattleLineTrial(member);
   }
-  if (['bladeguard_veteran', 'sternguard_veteran'].includes(submission.trial_key)) {
+  if (
+    submission.trial_key.startsWith('bladeguard_') ||
+    submission.trial_key.startsWith('sternguard_')
+  ) {
     return policy.canReviewVeteranEliteTrial(member);
   }
   return false;
