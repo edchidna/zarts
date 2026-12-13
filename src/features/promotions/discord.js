@@ -340,7 +340,8 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         });
         roleFailed =
           !refreshedTarget.roles.cache.has(roleId) ||
-          !refreshedTarget.roles.cache.has(additionalRoleId);
+          !refreshedTarget.roles.cache.has(additionalRoleId) ||
+          Boolean(previousRoleId && refreshedTarget.roles.cache.has(previousRoleId));
       } catch (error) {
         roleFailed = true;
         console.error('Could not verify both promotion roles after synchronization:', error);
