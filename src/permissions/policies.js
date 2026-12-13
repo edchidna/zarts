@@ -18,12 +18,6 @@ function createPermissionPolicy(config) {
     role.greatKhan
   ].filter(Boolean);
 
-  const highOfficerAndAbove = [
-    role.highOfficer,
-    role.administrator,
-    role.greatKhan
-  ].filter(Boolean);
-
   const adminAndGreatKhan = [
     role.administrator,
     role.greatKhan
@@ -54,7 +48,11 @@ function createPermissionPolicy(config) {
     canManageAudit: member =>
       hasAnyRole(member, adminAndGreatKhan),
     canManageHonorAwards: member =>
-      hasAnyRole(member, highOfficerAndAbove),
+      isAtLeast(member, role.auxiliaryOfficer),
+    canViewHonorList: member =>
+      isAtLeast(member, role.nco),
+    canViewOtherHonorHistory: member =>
+      isAtLeast(member, role.auxiliaryOfficer),
     canManageHonorSettings: member =>
       hasAnyRole(member, adminAndGreatKhan),
     canReviewAar: member =>
