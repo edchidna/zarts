@@ -13,8 +13,22 @@ async function syncRankRoleGrant({ guild, grant }) {
       throw new Error('Member or configured rank role could not be found.');
     }
 
+    const additionalRole = grant.additional_role_id
+      ? await guild.roles.fetch(String(grant.additional_role_id))
+      : null;
+    if (grant.additional_role_id && !additionalRole) {
+      throw new Error(`Additional promotion role ${grant.additional_role_id} no longer exists.`);
+    }
+
+    // Add all required new roles before removing the previous rank role.
     if (!member.roles.cache.has(role.id)) {
       await member.roles.add(role, `Zarts rank progression: ${grant.rank_key}`);
+    }
+    if (additionalRole && !member.roles.cache.has(String(additionalRole.id))) {
+      await member.roles.add(
+        additionalRole,
+        `Zarts rank progression additional affiliation: ${grant.rank_key}`
+      );
     }
 
     if (
@@ -27,19 +41,6 @@ async function syncRankRoleGrant({ guild, grant }) {
         await member.roles.remove(
           previousRole,
           `Zarts rank progression replaced previous rank: ${grant.rank_key}`
-        );
-      }
-    }
-
-    if (grant.additional_role_id) {
-      const additionalRole = await guild.roles.fetch(String(grant.additional_role_id));
-      if (!additionalRole) {
-        throw new Error(`Additional promotion role ${grant.additional_role_id} no longer exists.`);
-      }
-      if (!member.roles.cache.has(String(additionalRole.id))) {
-        await member.roles.add(
-          additionalRole,
-          `Zarts rank progression additional affiliation: ${grant.rank_key}`
         );
       }
     }
