@@ -45,6 +45,8 @@ function createPermissionPolicy(config) {
 
   return Object.freeze({
     canUseHelp: () => true,
+    canBypassTrialEligibility: member =>
+      hasAnyRole(member, adminAndGreatKhan),
     canManagePoints: member =>
       isAtLeast(member, role.nco),
     canPromote: member =>
