@@ -52,7 +52,8 @@ function loadConfig() {
       neophyteTrialReview: readOptionalId('NEOPHYTE_TRIAL_REVIEW_CHANNEL_ID'),
       advancedTrialPanel: readOptionalId('ADVANCED_TRIAL_PANEL_CHANNEL_ID'),
       advancedTrialReview: readOptionalId('ADVANCED_TRIAL_REVIEW_CHANNEL_ID'),
-      gatheringOfKhans: readOptionalId('GATHERING_OF_KHANS_CHANNEL_ID')
+      gatheringOfKhans: readOptionalId('GATHERING_OF_KHANS_CHANNEL_ID'),
+      promotion: readOptionalId('PROMOTION_CHANNEL_ID') || '1580023411583754280'
     }),
     roles: Object.freeze({
       greatKhan: readOptionalId('GREAT_KHAN_ROLE_ID'),
@@ -62,15 +63,15 @@ function loadConfig() {
       nco: readOptionalId('NCO_ROLE_ID')
     }),
     rankRoles: Object.freeze({
-      neophyte: readOptionalId('NEOPHYTE_ROLE_ID'),
-      scout: readOptionalId('SCOUT_ROLE_ID'),
+      neophyte: readOptionalId('NEOPHYTE_ROLE_ID') || '1579876746235355278',
+      scout: readOptionalId('SCOUT_ROLE_ID') || '1579876846995112080',
       battleBrother: readOptionalId('BATTLE_BROTHER_ROLE_ID') || '1579800789453635614',
-      provenWarrior: readOptionalId('PROVEN_WARRIOR_ROLE_ID'),
-      veteran: readOptionalId('VETERAN_ROLE_ID'),
-      bladeguardVeteran: readOptionalId('BLADEGUARD_VETERAN_ROLE_ID'),
-      sternguardVeteran: readOptionalId('STERNGUARD_VETERAN_ROLE_ID'),
-      whiteScars: readOptionalId('WHITE_SCARS_ROLE_ID'),
-      windspeaker: readOptionalId('WINDSPEAKER_ROLE_ID')
+      provenWarrior: readOptionalId('PROVEN_WARRIOR_ROLE_ID') || '1580594962758631495',
+      veteran: readOptionalId('VETERAN_ROLE_ID') || '1579800897339269180',
+      bladeguardVeteran: readOptionalId('BLADEGUARD_VETERAN_ROLE_ID') || '1580595769914957824',
+      sternguardVeteran: readOptionalId('STERNGUARD_VETERAN_ROLE_ID') || '1580595850986397777',
+      whiteScars: readOptionalId('WHITE_SCARS_ROLE_ID') || '1579799438954725477',
+      windspeaker: readOptionalId('WINDSPEAKER_ROLE_ID') || '1579874768352575740'
     }),
     authorizedUsers: Object.freeze({
       spearpointOfficer: readOptionalId('SPEARPOINT_OFFICER_USER_ID') || '1581332000965656616',
