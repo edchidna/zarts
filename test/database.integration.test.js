@@ -34,7 +34,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: `file:${databasePath}` });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012']);
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
