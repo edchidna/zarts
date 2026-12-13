@@ -12,11 +12,10 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
     const member = memberResult.rows[0];
     if (!member) return { status: 'member_not_found' };
 
-    const rule = AUTOMATIC_PROMOTION_RULES[member.main_rank_key === 'scout'
-      ? 'battle_brother'
-      : member.main_rank_key === 'battle_brother'
-        ? 'proven_warrior'
-        : ''];
+    const nextRankKey = member.main_rank_key === 'battle_brother'
+      ? 'proven_warrior'
+      : null;
+    const rule = nextRankKey ? AUTOMATIC_PROMOTION_RULES[nextRankKey] : null;
     if (!rule || !rule.qualifyingReport(approvedReport)) {
       return { status: 'no_automatic_promotion' };
     }
@@ -30,9 +29,6 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
       return { status: 'insufficient_points', totalPoints, requiredPoints: rule.requiredPoints };
     }
 
-    const nextRankKey = member.main_rank_key === 'scout'
-      ? 'battle_brother'
-      : 'proven_warrior';
     const previousRank = getRank(member.main_rank_key);
     const nextRank = getRank(nextRankKey);
     const roleId = approvedReport.rankRoleIds?.[nextRank.roleConfigKey] || null;
