@@ -140,6 +140,13 @@ async function updateHuntEvidenceArchive(submissionId, archivedFiles) {
   });
 }
 
+async function attachHuntOverviewReference(submissionId, overviewMessageId) {
+  await execute({
+    sql: 'UPDATE hunt_submissions SET overview_message_id = ? WHERE id = ?',
+    args: [overviewMessageId || null, submissionId]
+  });
+}
+
 async function attachHuntReviewReferences(submissionId, { messageId, evidenceThreadId }) {
   await execute({
     sql: `
@@ -281,6 +288,7 @@ module.exports = {
   getHuntRewardGrant,
   getHuntSubmissionByMessageId,
   updateHuntEvidenceArchive,
+  attachHuntOverviewReference,
   attachHuntReviewReferences,
   reviewHuntSubmission,
   updateHuntRewardGrant
