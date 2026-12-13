@@ -17,7 +17,10 @@ async function promoteMember({
   roleId = null,
   previousRoleId = null,
   additionalRoleId = null,
-  departmentKey = null
+  departmentKey = null,
+  affiliationKey = null,
+  affiliationName = null,
+  actorRankName = null
 }) {
   if (!userId || !newRankKey || !actorUserId) {
     throw new TypeError('Member, new rank and promoting officer are required.');
@@ -78,7 +81,7 @@ async function promoteMember({
       ? newRankKey
       : `${categoryPrefix}:${newRankKey}`;
 
-    await tx.execute({
+    const promotionInsert = await tx.execute({
       sql: `
         INSERT INTO promotion_history
           (user_id, previous_rank_key, new_rank_key, actor_user_id, reason)
@@ -86,6 +89,30 @@ async function promoteMember({
       `,
       args: [userId, storedPrevious, storedNew, actorUserId, reason]
     });
+    const promotionId = Number(promotionInsert.lastInsertRowid);
+    let decreeId = null;
+
+    if (additionalRoleId && affiliationKey && affiliationName && actorRankName) {
+      const decreeInsert = await tx.execute({
+        sql: `
+          INSERT INTO promotion_decrees
+            (promotion_id, user_id, rank_key, rank_name, affiliation_key,
+             affiliation_name, actor_user_id, actor_rank_name, status)
+          VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending_template')
+        `,
+        args: [
+          promotionId,
+          userId,
+          storedNew,
+          newRankKey.replaceAll('_', ' '),
+          affiliationKey,
+          affiliationName,
+          actorUserId,
+          actorRankName
+        ]
+      });
+      decreeId = Number(decreeInsert.lastInsertRowid);
+    }
 
     if (roleId) {
       await tx.execute({
@@ -121,7 +148,10 @@ async function promoteMember({
           newRankKey,
           reason,
           roleId,
-          additionalRoleId
+          additionalRoleId,
+          affiliationKey,
+          affiliationName,
+          actorRankName
         })
       ]
     });
@@ -134,7 +164,11 @@ async function promoteMember({
       newRankKey,
       roleId,
       previousRoleId: previousRoleId || null,
-      additionalRoleId: additionalRoleId || null
+      additionalRoleId: additionalRoleId || null,
+      affiliationKey: affiliationKey || null,
+      affiliationName: affiliationName || null,
+      promotionId,
+      decreeId
     };
   });
 }
@@ -151,4 +185,47 @@ async function getPromotionHistory(userId) {
   return result.rows;
 }
 
-module.exports = { promoteMember, getPromotionHistory };
+
+async function getPromotionDecree(decreeId) {
+  const result = await execute({
+    sql: 'SELECT * FROM promotion_decrees WHERE id = ? LIMIT 1',
+    args: [Number(decreeId)]
+  });
+  return result.rows[0] || null;
+}
+
+async function getPendingPromotionDecrees() {
+  const result = await execute({
+    sql: `
+      SELECT id FROM promotion_decrees
+      WHERE status IN ('pending_template', 'pending_publish', 'failed')
+      ORDER BY created_at ASC, id ASC
+    `
+  });
+  return result.rows;
+}
+
+async function updatePromotionDecree({ id, status, messageId = null, error = null }) {
+  if (!['pending_template', 'pending_publish', 'published', 'failed'].includes(status)) {
+    throw new TypeError('Invalid promotion decree status.');
+  }
+  await execute({
+    sql: `
+      UPDATE promotion_decrees
+      SET status = ?,
+          message_id = COALESCE(?, message_id),
+          last_error = ?,
+          published_at = CASE WHEN ? = 'published' THEN CURRENT_TIMESTAMP ELSE published_at END
+      WHERE id = ?
+    `,
+    args: [status, messageId, error, status, Number(id)]
+  });
+}
+
+module.exports = {
+  promoteMember,
+  getPromotionHistory,
+  getPromotionDecree,
+  getPendingPromotionDecrees,
+  updatePromotionDecree
+};
