@@ -90,7 +90,9 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       sql: 'SELECT details_json FROM aar_reports WHERE id = ?',
       args: [reportId]
     });
-    assert.equal(details.rows[0].details_json.includes('participant'), false);
+    assert.deepEqual(JSON.parse(details.rows[0].details_json), {
+      participantIds: ['submitter']
+    });
   } finally {
     await database.closeDatabase();
     fs.rmSync(directory, { recursive: true, force: true });
