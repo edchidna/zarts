@@ -25,6 +25,7 @@ const hunts = require('../src/database/repositories/hunts');
 const rankProgression = require('../src/database/repositories/rank-progression');
 const trials = require('../src/database/repositories/trials');
 const trialEligibility = require('../src/features/trials/eligibility');
+const auditRepository = require('../src/database/repositories/audit');
 const promotionRepository = require('../src/database/repositories/promotions');
 const { syncPendingRankRoles } = require('../src/features/ranks/role-sync');
 
@@ -353,6 +354,34 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       )).eligible,
       false
     );
+
+    await database.execute({
+      sql: `
+        INSERT INTO audit_log (event_type, actor_user_id, details_json, created_at)
+        VALUES ('test_old_audit', 'old-actor', '{}', datetime('now', '-31 days'))
+      `
+    });
+    await database.execute({
+      sql: `
+        INSERT INTO audit_log (event_type, actor_user_id, details_json)
+        VALUES ('test_recent_audit', 'recent-actor', '{}')
+      `
+    });
+    const cleanupPreview = await auditRepository.previewAuditCleanup(30);
+    assert.ok(cleanupPreview >= 1);
+    const cleanupResult = await auditRepository.cleanupAuditLog({
+      actorUserId: 'admin-test',
+      days: 30
+    });
+    assert.ok(cleanupResult.deletedCount >= 1);
+    const oldAudit = await database.execute({
+      sql: "SELECT COUNT(*) AS count FROM audit_log WHERE event_type = 'test_old_audit'"
+    });
+    assert.equal(Number(oldAudit.rows[0].count), 0);
+    const cleanupRecord = await database.execute({
+      sql: "SELECT COUNT(*) AS count FROM audit_log WHERE event_type = 'audit_cleanup' AND actor_user_id = 'admin-test'"
+    });
+    assert.equal(Number(cleanupRecord.rows[0].count), 1);
 
     const roleIds = {
       neophyte: 'role-neophyte',
