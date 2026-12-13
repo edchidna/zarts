@@ -50,6 +50,14 @@ const OPERATION_NAMES = [
   'Purgation'
 ];
 
+const CHAOS_OPERATION_NAMES = [
+  'Vox Liberatis',
+  'Reliquary',
+  'Fall of Atreus',
+  'Obelisk',
+  'Vortex'
+];
+
 const KHAN_STRATAGEMS = [
   { label: 'Inferno', value: 'khan_inferno' },
   { label: 'Decapitation', value: 'khan_decapitation' },
@@ -219,7 +227,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
     );
   } else if (trialKey === 'veteran_sergeant') {
     components.push(
-      selectField('trial_operation', 'Operation Type', ['Chaos']),
+      selectField('trial_operation', 'Absolute Chaos Operation', CHAOS_OPERATION_NAMES),
       textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter three numbers, one per brother, separated by commas. Maximum 1 each.', 'Example: 1,0,0'),
       userField('trial_squad', 'Squad Members', 2, 2, 'Veteran Sergeant Trial requires a full three-member White Scars squad.'),
       evidenceField()
