@@ -216,13 +216,13 @@ async function checkPromotionEligibility(userId, targetRankKey) {
   };
 
   const officerRequirements = {
-    sergeant: { currentRank: 'none', points: 250, keys: ['sergeant'] },
-    veteran_sergeant: { currentRank: 'sergeant', points: 500, keys: ['veteran_sergeant'] },
-    lieutenant: { currentRank: 'veteran_sergeant', points: 1000, keys: ['lieutenant'] },
+    sergeant: { currentRank: 'none', points: 250, trialKeys: ['sergeant'] },
+    veteran_sergeant: { currentRank: 'sergeant', points: 500, trialKeys: ['veteran_sergeant'] },
+    lieutenant: { currentRank: 'veteran_sergeant', points: 1000, trialKeys: ['lieutenant'] },
     khan: {
       currentRank: 'lieutenant',
       points: 1500,
-      keys: ['khan_inferno', 'khan_decapitation', 'khan_fall_of_atreus', 'khan_vortex']
+      trialKeys: ['khan_inferno', 'khan_decapitation', 'khan_fall_of_atreus', 'khan_vortex']
     }
   };
 
