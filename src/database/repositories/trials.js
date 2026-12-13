@@ -1,6 +1,7 @@
 'use strict';
 
 const { execute, withTransaction } = require('../client');
+const { addPointLedgerEntry } = require('./points');
 
 function uniqueIds(values, label) {
   if (!Array.isArray(values)) throw new TypeError(`${label} must be an array.`);
@@ -13,6 +14,10 @@ async function createTrialSubmission(input) {
   }
   if (!['neophyte', 'advanced', 'officer'].includes(input.trialSystem)) {
     throw new TypeError('Invalid trial system.');
+  }
+  const pointsPerApplicant = Number(input.pointsPerApplicant || 0);
+  if (!Number.isFinite(pointsPerApplicant) || pointsPerApplicant < 0) {
+    throw new TypeError('Trial AAR Points must be a non-negative number.');
   }
 
   const completerIds = uniqueIds(input.completerIds || [], 'Completers');
@@ -48,8 +53,8 @@ async function createTrialSubmission(input) {
       sql: `
         INSERT INTO trial_submissions
           (trial_system, trial_key, submitter_id, completers_json,
-           participants_json, details_json)
-        VALUES (?, ?, ?, ?, ?, ?)
+           participants_json, details_json, points_per_applicant)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
       `,
       args: [
         input.trialSystem,
@@ -57,7 +62,8 @@ async function createTrialSubmission(input) {
         input.submitterId,
         JSON.stringify(completerIds),
         JSON.stringify(participantIds),
-        JSON.stringify(input.details || {})
+        JSON.stringify(input.details || {}),
+        pointsPerApplicant
       ]
     });
     const submissionId = Number(inserted.lastInsertRowid);
@@ -108,6 +114,29 @@ async function getTrialSubmissionByMessageId(messageId) {
     args: [messageId]
   });
   return result.rows[0] || null;
+}
+
+async function updateTrialEvidenceArchive(submissionId, archivedFiles) {
+  if (!Array.isArray(archivedFiles)) throw new TypeError('Archived Trial evidence must be an array.');
+
+  await withTransaction(async tx => {
+    for (const file of archivedFiles) {
+      await tx.execute({
+        sql: `
+          UPDATE trial_evidence
+          SET file_url = ?, content_type = ?, file_size = ?
+          WHERE submission_id = ? AND file_name = ?
+        `,
+        args: [
+          file.fileUrl,
+          file.contentType || null,
+          Number.isInteger(file.fileSize) ? file.fileSize : null,
+          submissionId,
+          file.fileName
+        ]
+      });
+    }
+  });
 }
 
 async function attachTrialReviewReferences(submissionId, { messageId, evidenceThreadId }) {
@@ -178,6 +207,17 @@ async function reviewTrialSubmission({
     let progressAdded = 0;
 
     if (decision === 'approved') {
+      if (Number(submission.points_per_applicant) > 0) {
+        await addPointLedgerEntry(tx, {
+          userId: String(submission.submitter_id),
+          sourceType: 'trial_submission',
+          sourceId: submissionId,
+          points: Number(submission.points_per_applicant),
+          reason: `Approved ${submission.trial_system} Trial #${submissionId}`,
+          actorUserId: reviewerId
+        });
+      }
+
       const completers = members.filter(member => member.isCompleter);
       for (const completer of completers) {
         const insertedProgress = await tx.execute({
@@ -297,6 +337,7 @@ async function reviewTrialSubmission({
 module.exports = {
   createTrialSubmission,
   getTrialSubmissionByMessageId,
+  updateTrialEvidenceArchive,
   attachTrialReviewReferences,
   reviewTrialSubmission
 };
