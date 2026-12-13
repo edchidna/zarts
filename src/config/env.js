@@ -44,7 +44,7 @@ function loadConfig() {
   }
 
   const invalidDiscordIds = ['CLIENT_ID', 'GUILD_ID'].filter(name =>
-    !/^\\d{17,20}$/.test(process.env[name].trim())
+    !/^\d{17,20}$/.test(process.env[name].trim())
   );
   if (invalidDiscordIds.length > 0) {
     throw new Error(
