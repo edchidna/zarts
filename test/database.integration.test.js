@@ -1008,29 +1008,42 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       actorUserId: 'reviewer'
     });
     assert.equal(firstHonor.status, 'awarded');
-    assert.equal(secondHonor.status, 'awarded');
-    assert.notEqual(firstHonor.awardId, secondHonor.awardId);
+    assert.equal(secondHonor.status, 'already_active');
+    assert.equal(secondHonor.awardId, firstHonor.awardId);
     assert.equal((await honors.revokeHonor({
       awardId: firstHonor.awardId,
       userId: 'submitter',
       actorUserId: 'reviewer'
     })).status, 'revoked');
-    await honors.giveHonor({
+    const reawardedHonor = await honors.giveHonor({
+      honorKey: 'honor_1',
+      userId: 'submitter',
+      actorUserId: 'reviewer'
+    });
+    assert.equal(reawardedHonor.status, 'awarded');
+    assert.notEqual(reawardedHonor.awardId, firstHonor.awardId);
+
+    const firstHonorTwo = await honors.giveHonor({
       honorKey: 'honor_2',
       userId: 'submitter',
       actorUserId: 'reviewer'
     });
-    await honors.giveHonor({
+    const duplicateHonorTwo = await honors.giveHonor({
       honorKey: 'honor_2',
       userId: 'submitter',
       actorUserId: 'reviewer'
     });
+    assert.equal(firstHonorTwo.status, 'awarded');
+    assert.equal(duplicateHonorTwo.status, 'already_active');
+    assert.equal(duplicateHonorTwo.awardId, firstHonorTwo.awardId);
+
     const honorCardLayout = await honors.getMemberHonorDisplayLayout('submitter');
     assert.equal(honorCardLayout.layoutMode, 'fixed');
     assert.equal(honorCardLayout.leftColumn[0].display_name, 'Honor 1');
+    assert.equal(honorCardLayout.leftColumn[0].count, 1);
     assert.equal(honorCardLayout.leftColumn[1].display_name, 'Honor 2');
-    assert.equal(honorCardLayout.leftColumn[1].count, 2);
-    assert.equal((await honors.getMemberHonorHistory('submitter')).length, 4);
+    assert.equal(honorCardLayout.leftColumn[1].count, 1);
+    assert.equal((await honors.getMemberHonorHistory('submitter')).length, 3);
 
     const promotion = await promotions.promoteMember({
       userId: 'submitter',
@@ -1172,7 +1185,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       `
     });
     assert.equal(Number(honorActorReferences.rows[0].old_refs || 0), 0);
-    assert.equal(Number(honorActorReferences.rows[0].awarded_refs), 4);
+    assert.equal(Number(honorActorReferences.rows[0].awarded_refs), 3);
     assert.equal(Number(honorActorReferences.rows[0].revoked_refs), 1);
 
     await deleteMemberData('submitter');
