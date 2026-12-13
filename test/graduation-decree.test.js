@@ -7,7 +7,7 @@ const { APPROVED_GRADUATION_DECREE_TEMPLATE } = require('../src/features/neophyt
 
 test('graduation decree substitutes graduates and the third-trial approving officer', () => {
   const rendered = renderGraduationDecree(
-    'The following Neophytes are elevated: {{GRADUATES}}. Approved by {{APPROVING_OFFICER}}, {{APPROVING_OFFICER_RANK}}.',
+    'The following Neophytes are elevated: {{GRADUATES}}. Approved by {{APPROVING_OFFICER}}, {{APPROVING_OFFICER_RANK}} of {{WINDSPEAKER_BROTHERHOOD}}.',
     ['graduate-1', 'graduate-2'],
     'approving-officer',
     'High Officer',
@@ -15,7 +15,7 @@ test('graduation decree substitutes graduates and the third-trial approving offi
   );
   assert.equal(
     rendered,
-    'The following Neophytes are elevated: <@graduate-1> & <@graduate-2>. Approved by <@approving-officer>, High Officer.'
+    'The following Neophytes are elevated: <@graduate-1> & <@graduate-2>. Approved by <@approving-officer>, High Officer of <@&windspeaker-role>.'
   );
 });
 
