@@ -240,6 +240,21 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       decision: 'approved'
     });
     assert.equal(approved.status, 'approved');
+    assert.deepEqual(
+      approved.pointChanges
+        .map(change => ({
+          userId: change.userId,
+          previousTotal: change.previousTotal,
+          awardedPoints: change.awardedPoints,
+          newTotal: change.newTotal
+        }))
+        .sort((a, b) => a.userId.localeCompare(b.userId)),
+      [
+        { userId: 'aar-shared-survivor', previousTotal: 0, awardedPoints: 5, newTotal: 5 },
+        { userId: 'participant', previousTotal: 0, awardedPoints: 5, newTotal: 5 },
+        { userId: 'submitter', previousTotal: 0, awardedPoints: 5, newTotal: 5 }
+      ]
+    );
     assert.equal(await getMemberAarPoints('submitter'), 5);
     assert.equal(await getMemberAarPoints('participant'), 5);
     assert.deepEqual(await getMemberResourceTotals('participant'), { geneSeed: 1, armouryData: 1 });
