@@ -114,6 +114,8 @@ The report, report overview, Hunt overview, leaderboard, promotion, NCO Review a
 
 GitHub Actions runs syntax checks and automated tests on Node.js 22 for pushes to development and main.
 
+The optional `npm run test:turso-remote` command checks migrations, foreign keys, transaction rollback, AAR Points persistence and member-departure cleanup against a dedicated empty Turso database. It requires `ZARTS_TEST_TURSO_DATABASE_URL`, `ZARTS_TEST_TURSO_AUTH_TOKEN` and `ZARTS_TEST_DATABASE_CONFIRMATION=DISPOSABLE`. It refuses to run if the test URL matches the configured production URL. Never point it at production data.
+
 Before production deployment, also validate against a disposable Turso database and a test Discord server:
 
 - Remote migrations, foreign keys, transaction rollback and restore
