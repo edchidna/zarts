@@ -11,6 +11,8 @@
     "start": "node src/index.js",
     "deploy": "node src/deploy-commands.js",
     "check:syntax": "node scripts/check-syntax.js",
+    "backup": "node scripts/backup-database.js",
+    "restore": "node scripts/restore-database.js",
     "test": "node --test"
   },
   "dependencies": {
