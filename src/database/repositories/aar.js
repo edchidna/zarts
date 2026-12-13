@@ -112,6 +112,13 @@ async function updateAarEvidenceArchive(reportId, archivedFiles) {
   });
 }
 
+async function attachAarOverviewReference(reportId, overviewMessageId) {
+  await execute({
+    sql: 'UPDATE aar_reports SET overview_message_id = ? WHERE id = ?',
+    args: [overviewMessageId || null, reportId]
+  });
+}
+
 async function attachAarReviewReferences(reportId, { messageId, evidenceThreadId }) {
   await execute({
     sql: `
@@ -201,6 +208,7 @@ module.exports = {
   createAarReport,
   getAarReportByReviewMessageId,
   updateAarEvidenceArchive,
+  attachAarOverviewReference,
   attachAarReviewReferences,
   reviewAarReport,
   normalizeParticipants
