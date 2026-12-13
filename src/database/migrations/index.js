@@ -10,9 +10,9 @@ function splitMigrationStatements(sql) {
   return String(sql)
     .split(';')
     .map(statement => statement
-      .split(/\\r?\\n/)
+      .split(/\r?\n/)
       .filter(line => !line.trimStart().startsWith('--'))
-      .join('\\n')
+      .join('\n')
       .trim()
     )
     .filter(Boolean);
