@@ -37,7 +37,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: `file:${databasePath}` });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022']);
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
@@ -583,7 +583,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
         submissionId: trialId,
         reviewerId: trialKey === 'trial_1' ? 'neophyte-test' : 'reviewer',
         decision: 'approved',
-        roleIds
+        roleIds,
+        approverRankName: trialKey === 'trial_1' ? null : 'High Officer'
       });
       assert.equal(trialReview.status, 'approved');
       if (trialKey === 'trial_3') {
@@ -598,6 +599,10 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       sql: "SELECT COUNT(*) AS count FROM role_reconciliation_actions WHERE user_id = 'neophyte-test'"
     });
     assert.equal(Number(graduationActions.rows[0].count), 4);
+    const graduationSigner = await database.execute({
+      sql: "SELECT approving_officer_rank FROM neophyte_graduations WHERE user_id = 'neophyte-test'"
+    });
+    assert.equal(graduationSigner.rows[0].approving_officer_rank, 'High Officer');
 
     const sharedTrialId = await trials.createTrialSubmission({
       trialSystem: 'neophyte',
@@ -615,7 +620,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       submissionId: sharedTrialId,
       reviewerId: 'reviewer',
       decision: 'approved',
-      roleIds
+      roleIds,
+      approverRankName: 'High Officer'
     });
 
     const activeEvent = await doubleAar.startDoubleAarEvent({
