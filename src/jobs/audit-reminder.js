@@ -22,18 +22,6 @@ async function runAuditCleanupReminder(client, config) {
     throw new Error('Gathering of Khans cannot host a private reminder thread.');
   }
 
-  const highOfficerRole = config.roles.highOfficer
-    ? await guild.roles.fetch(config.roles.highOfficer)
-    : null;
-
-  // Private threads are also visible to members with ManageThreads. If High
-  // Officers have that permission, do not risk exposing this reminder to them.
-  if (
-    highOfficerRole?.permissions?.has(PermissionsBitField.Flags.ManageThreads)
-  ) {
-    throw new Error('High Officer role can manage private threads; cannot guarantee the audit reminder is restricted to Admin and Great Khan.');
-  }
-
   const members = await guild.members.fetch();
   if (
     !members ||
@@ -47,8 +35,25 @@ async function runAuditCleanupReminder(client, config) {
     config.roles.administrator,
     config.roles.greatKhan
   ].filter(Boolean);
+  const canManagePrivateThreads = PermissionsBitField.Flags.ManageThreads;
+  const canBypassPrivateThreads = PermissionsBitField.Flags.Administrator;
+  const unauthorizedManagers = members.filter(member => {
+    if (member.user.bot || member.id === guild.ownerId) return false;
+    const authorized = authorizedRoleIds.some(roleId => member.roles.cache.has(roleId));
+    if (authorized) return false;
+    const effective = channel.permissionsFor(member);
+    return Boolean(
+      effective &&
+      (effective.has(canManagePrivateThreads) || effective.has(canBypassPrivateThreads))
+    );
+  });
+  if (unauthorizedManagers.size > 0) {
+    throw new Error('A member outside Administrator/Great Khan can manage or bypass private threads in Gathering of Khans; refusing to publish the restricted audit reminder.');
+  }
+
   const recipients = members.filter(member =>
-    authorizedRoleIds.some(roleId => member.roles.cache.has(roleId))
+    authorizedRoleIds.some(roleId => member.roles.cache.has(roleId)) ||
+    member.id === guild.ownerId
   );
 
   if (recipients.size === 0) {
