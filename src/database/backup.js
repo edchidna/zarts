@@ -120,6 +120,13 @@ function validateBackup(backup) {
   const dataTables = Object.keys(backup.tables).sort();
   const declaredTables = Array.isArray(backup.tableNames) ? [...backup.tableNames].sort() : [];
 
+  if (!schemaTables.includes('schema_migrations')) {
+    throw new Error('The backup does not contain schema_migrations.');
+  }
+  if (backup.schemaVersion === undefined || backup.schemaVersion === null) {
+    throw new Error('The backup does not contain a schema version.');
+  }
+
   if (
     schemaTables.length !== dataTables.length ||
     schemaTables.some((name, index) => name !== dataTables[index]) ||
