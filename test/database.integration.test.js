@@ -148,6 +148,27 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       false
     );
 
+    const rejectedLethalReportId = await createAarReport({
+      submitterId: 'battle-brother-candidate',
+      guildId: 'guild-1',
+      gameMode: 'operations',
+      operationName: 'Inferno',
+      difficulty: 'Absolute',
+      pointsPerParticipant: 0.5,
+      participantIds: [],
+      evidence: [{ fileName: 'rejected-absolute.png', fileUrl: 'https://example.invalid/rejected-absolute.png' }]
+    });
+    assert.equal((await reviewAarReport({
+      reportId: rejectedLethalReportId,
+      reviewerId: 'reviewer',
+      decision: 'rejected'
+    })).status, 'rejected');
+    assert.equal(await getMemberAarPoints('battle-brother-candidate'), 50);
+    assert.equal(
+      (await trialEligibility.checkPromotionEligibility('battle-brother-candidate', 'battle_brother')).eligible,
+      false
+    );
+
     const lethalReportId = await createAarReport({
       submitterId: 'battle-brother-candidate',
       guildId: 'guild-1',
