@@ -21,6 +21,7 @@ const doubleAar = require('../src/database/repositories/double-aar');
 const honors = require('../src/database/repositories/honors');
 const promotions = require('../src/database/repositories/promotions');
 const audit = require('../src/database/repositories/audit');
+const hunts = require('../src/database/repositories/hunts');
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zarts-test-'));
@@ -29,11 +30,13 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: `file:${databasePath}` });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006']);
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('reviewer', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('hunt-submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('hunt-completer', 'guild-1', '2026-01-01T00:00:00.000Z');
 
     const reportId = await createAarReport({
       submitterId: 'submitter',
@@ -79,6 +82,67 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       }),
       /between one and six evidence files/
     );
+
+    const hunt = await hunts.createHuntSubmission({
+      challengeKey: 'white_scars_test_challenge',
+      submitterId: 'hunt-submitter',
+      reviewChannelId: 'hunt-review-channel',
+      completerIds: ['hunt-completer'],
+      participantIds: ['hunt-completer'],
+      details: { testField: 'complete' },
+      pointsPerParticipant: 7,
+      doubleAarApplied: true,
+      rewardRoleId: 'test-reward-role',
+      evidence: [{
+        fileName: 'hunt-proof.png',
+        fileUrl: 'https://example.invalid/hunt-proof.png',
+        contentType: 'image/png',
+        fileSize: 100
+      }]
+    });
+    assert.equal(hunt.status, 'pending');
+    assert.equal((await hunts.reviewHuntSubmission({
+      submissionId: hunt.submissionId,
+      reviewerId: 'hunt-completer',
+      decision: 'approved'
+    })).status, 'self_review');
+    const huntApproved = await hunts.reviewHuntSubmission({
+      submissionId: hunt.submissionId,
+      reviewerId: 'reviewer',
+      decision: 'approved'
+    });
+    assert.equal(huntApproved.status, 'approved');
+    assert.equal(await getMemberAarPoints('hunt-completer'), 7);
+
+    const huntGrant = await database.execute({
+      sql: 'SELECT grant_status FROM hunt_reward_grants WHERE submission_id = ?',
+      args: [hunt.submissionId]
+    });
+    assert.equal(huntGrant.rows[0].grant_status, 'pending');
+    await hunts.updateHuntRewardGrant({
+      submissionId: hunt.submissionId,
+      userId: 'hunt-completer',
+      roleId: 'test-reward-role',
+      status: 'granted'
+    });
+
+    const duplicateHunt = await hunts.createHuntSubmission({
+      challengeKey: 'white_scars_test_challenge',
+      submitterId: 'hunt-submitter',
+      reviewChannelId: 'hunt-review-channel',
+      completerIds: ['hunt-completer'],
+      participantIds: ['hunt-completer'],
+      details: {},
+      pointsPerParticipant: 7,
+      rewardRoleId: 'test-reward-role',
+      evidence: [{
+        fileName: 'hunt-proof-2.png',
+        fileUrl: 'https://example.invalid/hunt-proof-2.png',
+        fileSize: 100
+      }]
+    });
+    assert.equal(duplicateHunt.status, 'flagged');
+    assert.deepEqual(duplicateHunt.duplicateIds, [hunt.submissionId]);
 
     const activeEvent = await doubleAar.startDoubleAarEvent({
       actorUserId: 'reviewer',
