@@ -1,6 +1,7 @@
 'use strict';
 
 const test = require('node:test');
+const { Events } = require('discord.js');
 const assert = require('node:assert/strict');
 const fs = require('node:fs');
 const os = require('node:os');
@@ -30,6 +31,7 @@ const auditRepository = require('../src/database/repositories/audit');
 const promotionRepository = require('../src/database/repositories/promotions');
 const { syncPendingRankRoles } = require('../src/features/ranks/role-sync');
 const { runPendingAarEscalation } = require('../src/jobs/pending-aar-escalation');
+const { registerMemberLifecycle } = require('../src/discord/events/member-lifecycle');
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zarts-test-'));
@@ -60,6 +62,33 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.deepEqual(escalationChannels, ['aar-review-channel']);
     assert.deepEqual(escalationResult, { checked: 0, notified: 0 });
+
+    await ensureMember('secondary-server-user', 'guild-1', '2026-01-01T00:00:00.000Z');
+    const memberLifecycleHandlers = new Map();
+    const memberLifecycleClient = {
+      on(event, callback) { memberLifecycleHandlers.set(event, callback); },
+      once(event, callback) { memberLifecycleHandlers.set(event, callback); }
+    };
+    registerMemberLifecycle(memberLifecycleClient, {
+      discord: { guildId: 'guild-1' },
+      rankRoles: { neophyte: null }
+    });
+    await memberLifecycleHandlers.get(Events.GuildMemberRemove)({
+      id: 'secondary-server-user',
+      guild: { id: 'other-guild' }
+    });
+    let secondaryMemberRecord = await database.execute({
+      sql: "SELECT user_id FROM members WHERE user_id = 'secondary-server-user'"
+    });
+    assert.equal(secondaryMemberRecord.rows.length, 1);
+    await memberLifecycleHandlers.get(Events.GuildMemberRemove)({
+      id: 'secondary-server-user',
+      guild: { id: 'guild-1' }
+    });
+    secondaryMemberRecord = await database.execute({
+      sql: "SELECT user_id FROM members WHERE user_id = 'secondary-server-user'"
+    });
+    assert.equal(secondaryMemberRecord.rows.length, 0);
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
