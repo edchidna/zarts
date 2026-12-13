@@ -212,14 +212,15 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
         const pointClaim = await tx.execute({
           sql: `
             INSERT OR IGNORE INTO hunt_point_awards
-              (challenge_key, user_id, submission_id, points_awarded)
-            VALUES (?, ?, ?, ?)
+              (challenge_key, user_id, submission_id, points_awarded, details_json)
+            VALUES (?, ?, ?, ?, ?)
           `,
           args: [
             String(submission.challenge_key),
             participant.userId,
             Number(submissionId),
-            Number(submission.points_per_participant)
+            Number(submission.points_per_participant),
+            String(submission.details_json || '{}')
           ]
         });
         participant.pointsAwarded = Number(pointClaim.rowsAffected || 0) === 1;
