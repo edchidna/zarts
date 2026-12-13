@@ -7,6 +7,11 @@ const {
   createPanel,
   createAarModal
 } = require('../src/features/aar/discord');
+const {
+  createNeophytePanel,
+  createAdvancedPanel,
+  createTrialModal
+} = require('../src/features/trials/discord');
 
 test('all deployed slash commands serialize successfully', () => {
   const commands = buildCommands();
@@ -17,6 +22,8 @@ test('all deployed slash commands serialize successfully', () => {
     'help',
     'aar-panel',
     'promotion',
+    'neophyte-trials-panel',
+    'advanced-trials-panel',
     'orduhistory',
     'honor',
     'double-aarpoints',
@@ -25,6 +32,27 @@ test('all deployed slash commands serialize successfully', () => {
   for (const command of commands) {
     assert.equal(typeof command.name, 'string');
     assert.ok(command.name.length > 0);
+  }
+});
+
+test('Neophyte, Advanced and Officer Trial panels and modals serialize successfully', () => {
+  assert.doesNotThrow(() => createNeophytePanel().embeds[0].toJSON());
+  assert.doesNotThrow(() => createNeophytePanel().components[0].toJSON());
+  assert.doesNotThrow(() => createAdvancedPanel().components[0].toJSON());
+
+  const trialForms = [
+    ['neophyte', 'trial_1'],
+    ['advanced', 'veteran'],
+    ['advanced', 'bladeguard_chaos', 'chaos'],
+    ['advanced', 'sternguard_tyranids', 'tyranids'],
+    ['officer', 'sergeant'],
+    ['officer', 'veteran_sergeant'],
+    ['officer', 'lieutenant'],
+    ['officer', 'khan_inferno']
+  ];
+
+  for (const args of trialForms) {
+    assert.doesNotThrow(() => createTrialModal(...args).toJSON());
   }
 });
 
