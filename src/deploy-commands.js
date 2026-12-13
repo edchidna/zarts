@@ -18,27 +18,70 @@ async function deployCommands() {
     new SlashCommandBuilder()
       .setName('promotion')
       .setDescription('Promote a Chapter member after checking rank and Trial eligibility.')
-      .addUserOption(option =>
-        option.setName('member').setDescription('Member receiving the promotion').setRequired(true))
-      .addStringOption(option =>
-        option.setName('category').setDescription('Rank progression category').setRequired(true)
-          .addChoices(
-            { name: 'Main Chapter Rank', value: 'main' },
-            { name: 'Officer Rank', value: 'officer' },
-            { name: 'Auxiliary Department Rank', value: 'auxiliary' }
-          ))
-      .addStringOption(option =>
-        option.setName('rank').setDescription('Target rank key').setRequired(true).setMaxLength(64))
-      .addStringOption(option =>
-        option.setName('department').setDescription('Required for Auxiliary promotions').setRequired(false)
-          .addChoices(
-            { name: 'Techmarines', value: 'techmarines' },
-            { name: 'Chaplains', value: 'chaplains' },
-            { name: 'Stormseers', value: 'stormseers' },
-            { name: 'Emchis', value: 'emchis' }
-          ))
-      .addStringOption(option =>
-        option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500))
+      .addSubcommand(subcommand =>
+        subcommand.setName('main').setDescription('Promote a main Chapter rank.')
+          .addUserOption(option =>
+            option.setName('member').setDescription('Member receiving the promotion').setRequired(true))
+          .addStringOption(option =>
+            option.setName('rank').setDescription('Target main rank').setRequired(true)
+              .addChoices(
+                { name: 'Veteran', value: 'veteran' },
+                { name: 'Bladeguard Veteran', value: 'bladeguard_veteran' },
+                { name: 'Sternguard Veteran', value: 'sternguard_veteran' }
+              ))
+          .addStringOption(option =>
+            option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500)))
+      .addSubcommand(subcommand =>
+        subcommand.setName('officer').setDescription('Promote an Officer rank.')
+          .addUserOption(option =>
+            option.setName('member').setDescription('Member receiving the promotion').setRequired(true))
+          .addStringOption(option =>
+            option.setName('rank').setDescription('Target Officer rank').setRequired(true)
+              .addChoices(
+                { name: 'Sergeant', value: 'sergeant' },
+                { name: 'Veteran Sergeant', value: 'veteran_sergeant' },
+                { name: 'Lieutenant', value: 'lieutenant' },
+                { name: 'Khan', value: 'khan' }
+              ))
+          .addStringOption(option =>
+            option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500)))
+      .addSubcommand(subcommand =>
+        subcommand.setName('auxiliary').setDescription('Promote an Auxiliary Department rank.')
+          .addUserOption(option =>
+            option.setName('member').setDescription('Member receiving the promotion').setRequired(true))
+          .addStringOption(option =>
+            option.setName('department').setDescription('Auxiliary Department').setRequired(true)
+              .addChoices(
+                { name: 'Techmarines', value: 'techmarines' },
+                { name: 'Chaplains', value: 'chaplains' },
+                { name: 'Stormseers', value: 'stormseers' },
+                { name: 'Emchis', value: 'emchis' }
+              ))
+          .addStringOption(option =>
+            option.setName('rank').setDescription('Target Auxiliary rank').setRequired(true)
+              .addChoices(
+                { name: 'Master of the Forge', value: 'master_of_the_forge' },
+                { name: 'Forge Lord', value: 'forge_lord' },
+                { name: 'Senior Techmarine', value: 'senior_techmarine' },
+                { name: 'Techmarine', value: 'techmarine' },
+                { name: 'Tech Aspirant', value: 'tech_aspirant' },
+                { name: 'Voice of the Storm', value: 'voice_of_the_storm' },
+                { name: 'Reclusiarch', value: 'reclusiarch' },
+                { name: 'Senior Chaplain', value: 'senior_chaplain' },
+                { name: 'Chaplain', value: 'chaplain' },
+                { name: 'Judiciar', value: 'judiciar' },
+                { name: 'Master of Lore', value: 'master_of_lore' },
+                { name: 'High Stormseer', value: 'high_stormseer' },
+                { name: 'Senior Stormseer', value: 'senior_stormseer' },
+                { name: 'Stormseer', value: 'stormseer' },
+                { name: 'Storm Aspirant', value: 'storm_aspirant' },
+                { name: 'Chief Emchi', value: 'chief_emchi' },
+                { name: 'Senior Emchi', value: 'senior_emchi' },
+                { name: 'Emchi', value: 'emchi' },
+                { name: 'Emchi Aspirant', value: 'emchi_aspirant' }
+              ))
+          .addStringOption(option =>
+            option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500)))
   ].map(command => command.toJSON());
 
   const rest = new REST({ version: '10' }).setToken(config.discord.token);
