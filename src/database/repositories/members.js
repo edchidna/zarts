@@ -46,7 +46,7 @@ function removeUserFromJson(value, userId) {
 }
 
 async function scrubJsonColumn(tx, table, column, userId) {
-  const result = await tx.execute(`SELECT rowid, ${column} AS payload FROM ${table}`);
+  const result = await tx.execute(`SELECT id, ${column} AS payload FROM ${table}`);
   for (const row of result.rows) {
     if (typeof row.payload !== 'string') continue;
     let parsed;
@@ -58,8 +58,8 @@ async function scrubJsonColumn(tx, table, column, userId) {
     const cleaned = removeUserFromJson(parsed, userId);
     if (JSON.stringify(cleaned) === JSON.stringify(parsed)) continue;
     await tx.execute({
-      sql: `UPDATE ${table} SET ${column} = ? WHERE rowid = ?`,
-      args: [JSON.stringify(cleaned), row.rowid]
+      sql: `UPDATE ${table} SET ${column} = ? WHERE id = ?`,
+      args: [JSON.stringify(cleaned), row.id]
     });
   }
 }
