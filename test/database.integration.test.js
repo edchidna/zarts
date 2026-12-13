@@ -29,7 +29,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: `file:${databasePath}` });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005']);
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
@@ -98,22 +98,25 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
 
     const honorList = await honors.listHonors();
     assert.equal(honorList.length, 10);
-    assert.equal((await honors.giveHonor({
+    const firstHonor = await honors.giveHonor({
       honorKey: 'honor_1',
       userId: 'submitter',
       actorUserId: 'reviewer'
-    })).status, 'awarded');
-    assert.equal((await honors.giveHonor({
+    });
+    const secondHonor = await honors.giveHonor({
       honorKey: 'honor_1',
       userId: 'submitter',
       actorUserId: 'reviewer'
-    })).status, 'already_active');
+    });
+    assert.equal(firstHonor.status, 'awarded');
+    assert.equal(secondHonor.status, 'awarded');
+    assert.notEqual(firstHonor.awardId, secondHonor.awardId);
     assert.equal((await honors.revokeHonor({
-      honorKey: 'honor_1',
+      awardId: firstHonor.awardId,
       userId: 'submitter',
       actorUserId: 'reviewer'
     })).status, 'revoked');
-    assert.equal((await honors.getMemberHonorHistory('submitter')).length, 1);
+    assert.equal((await honors.getMemberHonorHistory('submitter')).length, 2);
 
     const promotion = await promotions.promoteMember({
       userId: 'submitter',
