@@ -92,6 +92,14 @@ function registerHuntReview(client, { config, permissionPolicy }) {
       const pointsAwardedCount = result.participants.filter(item => item.pointsAwarded).length;
       const duplicatePointsCount = result.alreadyAwardedUserIds?.length || 0;
       const duplicateRewardsCount = result.alreadyRewardedUserIds?.length || 0;
+      const pointLines = result.participants
+        .filter(item => item.pointsAwarded && item.pointChange)
+        .map(item =>
+          `<@${item.userId}>: ${formatPoints(item.pointChange.previousTotal)} → ${formatPoints(item.pointChange.newTotal)}`
+        );
+      const pointText = pointLines.length
+        ? `\\n**AAR Points (old → new):**\\n${pointLines.join('\\n')}`
+        : '';
       const safetyText = result.safetyFlag
         ? '\n**Safety flag:** This submission had a completer-overlap warning and was reviewed manually.'
         : '';
@@ -104,9 +112,9 @@ function registerHuntReview(client, { config, permissionPolicy }) {
 
       await message.reply({
         content: decision === 'approved'
-          ? `Hunt #${submission.id} approved by <@${user.id}>. AAR Points were awarded to ${pointsAwardedCount} eligible participant(s).${safetyText}${duplicateAwardText}${rewardText}`
+          ? `Hunt #${submission.id} approved by <@${user.id}>. AAR Points were awarded to ${pointsAwardedCount} eligible participant(s).${pointText}${safetyText}${duplicateAwardText}${rewardText}`
           : `Hunt #${submission.id} rejected by <@${user.id}>. No AAR Points or reward roles were awarded.${safetyText}`,
-        allowedMentions: { users: [user.id] }
+        allowedMentions: { parse: [], users: [user.id] }
       });
     } catch (error) {
       console.error('Hunt review reaction could not be processed:', error);
