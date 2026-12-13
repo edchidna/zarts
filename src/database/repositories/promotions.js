@@ -89,17 +89,18 @@ async function promoteMember({
     if (roleId) {
       await tx.execute({
         sql: `
-          INSERT INTO rank_role_grants (user_id, rank_key, role_id)
-          VALUES (?, ?, ?)
+          INSERT INTO rank_role_grants (user_id, rank_key, role_id, previous_role_id)
+          VALUES (?, ?, ?, ?)
           ON CONFLICT(user_id, rank_key) DO UPDATE SET
             role_id = excluded.role_id,
+            previous_role_id = excluded.previous_role_id,
             grant_status = CASE
               WHEN rank_role_grants.grant_status = 'granted' THEN 'granted'
               ELSE 'pending'
             END,
             updated_at = CURRENT_TIMESTAMP
         `,
-        args: [userId, storedNew, roleId]
+        args: [userId, storedNew, roleId, previousRoleId]
       });
     }
 
