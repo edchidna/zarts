@@ -17,6 +17,10 @@ const {
   reviewAarReport
 } = require('../src/database/repositories/aar');
 const { getMemberAarPoints } = require('../src/database/repositories/points');
+const doubleAar = require('../src/database/repositories/double-aar');
+const honors = require('../src/database/repositories/honors');
+const promotions = require('../src/database/repositories/promotions');
+const audit = require('../src/database/repositories/audit');
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zarts-test-'));
@@ -75,6 +79,65 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       }),
       /between one and six evidence files/
     );
+
+    const activeEvent = await doubleAar.startDoubleAarEvent({
+      actorUserId: 'reviewer',
+      durationHours: 2
+    });
+    assert.equal(activeEvent.status, 'started');
+    assert.equal(
+      (await doubleAar.startDoubleAarEvent({
+        actorUserId: 'reviewer',
+        durationHours: 2
+      })).status,
+      'already_active'
+    );
+    assert.equal((await doubleAar.getActiveDoubleAarEvent()).id, activeEvent.event.id);
+    assert.equal((await doubleAar.stopDoubleAarEvent('reviewer')).status, 'stopped');
+    assert.equal(await doubleAar.getActiveDoubleAarEvent(), null);
+
+    const honorList = await honors.listHonors();
+    assert.equal(honorList.length, 10);
+    assert.equal((await honors.giveHonor({
+      honorKey: 'honor_1',
+      userId: 'submitter',
+      actorUserId: 'reviewer'
+    })).status, 'awarded');
+    assert.equal((await honors.giveHonor({
+      honorKey: 'honor_1',
+      userId: 'submitter',
+      actorUserId: 'reviewer'
+    })).status, 'already_active');
+    assert.equal((await honors.revokeHonor({
+      honorKey: 'honor_1',
+      userId: 'submitter',
+      actorUserId: 'reviewer'
+    })).status, 'revoked');
+    assert.equal((await honors.getMemberHonorHistory('submitter')).length, 1);
+
+    const promotion = await promotions.promoteMember({
+      userId: 'submitter',
+      newRankKey: 'battle_brother',
+      actorUserId: 'reviewer',
+      reason: 'integration test'
+    });
+    assert.equal(promotion.status, 'promoted');
+
+    await database.execute({
+      sql: `INSERT INTO audit_log (event_type, created_at)
+            VALUES ('old_test_event', datetime('now', '-31 days'))`
+    });
+    assert.equal(await audit.previewAuditCleanup(30), 1);
+    const cleanup = await audit.cleanupAuditLog({
+      actorUserId: 'reviewer',
+      days: 30
+    });
+    assert.equal(cleanup.deletedCount, 1);
+    const cleanupReceipt = await database.execute({
+      sql: `SELECT COUNT(*) AS count FROM audit_log
+            WHERE event_type = 'audit_cleanup'`
+    });
+    assert.equal(Number(cleanupReceipt.rows[0].count), 1);
 
     const deleted = await deleteMemberData('participant');
     assert.equal(deleted, true);
