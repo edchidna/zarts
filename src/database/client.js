@@ -34,7 +34,7 @@ async function initializeDatabase(config) {
       console.log('Zarts database connection established.');
       return client;
     } catch (error) {
-      nextClient.close();
+      await nextClient.close();
       console.error('Zarts database connection failed:', error.message);
       throw new Error('Could not initialize the Zarts database.', { cause: error });
     } finally {
@@ -153,7 +153,7 @@ async function closeDatabase() {
       await new Promise(resolve => operationDrainWaiters.push(resolve));
     }
     if (client) {
-      client.close();
+      await client.close();
       client = null;
     }
   })();
