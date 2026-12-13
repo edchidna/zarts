@@ -21,7 +21,10 @@ const config = {
     nco: 'nco',
     spearpointOfficer: 'spear'
   },
-  authorizedUsers: { doubleAar: 'special-user' }
+  authorizedUsers: {
+    doubleAar: 'special-user',
+    spearpointOfficer: 'spear-user'
+  }
 };
 
 test('main hierarchy permissions include roles above the minimum', () => {
@@ -49,5 +52,5 @@ test('trial reviewer authorities remain separate', () => {
   const policy = createPermissionPolicy(config);
   assert.equal(policy.canReviewBattleLineTrial(member('nco-user', ['nco'])), true);
   assert.equal(policy.canReviewVeteranEliteTrial(member('nco-user', ['nco'])), false);
-  assert.equal(policy.canReviewVeteranEliteTrial(member('spear-user', ['spear'])), true);
+  assert.equal(policy.canReviewVeteranEliteTrial(member('spear-user')), true);
 });
