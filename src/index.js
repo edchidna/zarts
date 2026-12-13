@@ -21,6 +21,7 @@ const { registerRankRoleSync } = require('./features/ranks/role-sync');
 const { registerRoleActionSync } = require('./features/ranks/role-actions');
 const { registerTrialReview } = require('./discord/events/trial-review');
 const { registerPromotionCommands } = require('./features/promotions/discord');
+const { registerAuditCommands } = require('./features/audit/discord');
 
 let client;
 let shuttingDown = false;
@@ -55,6 +56,7 @@ async function start() {
   registerRoleActionSync(client, config);
   registerTrialReview(client, { config, permissionPolicy });
   registerPromotionCommands(client, config, permissionPolicy);
+  registerAuditCommands(client, permissionPolicy);
 
   client.once(Events.ClientReady, readyClient => {
     console.log(`Zarts is online as ${readyClient.user.tag}.`);
@@ -62,7 +64,7 @@ async function start() {
 
   client.on(Events.InteractionCreate, async interaction => {
     if (!interaction.isChatInputCommand()) return;
-    if (['aar-panel', 'promotion'].includes(interaction.commandName)) return;
+    if (['aar-panel', 'promotion', 'auditlog'].includes(interaction.commandName)) return;
 
     if (!isCommandAllowed(interaction, permissionPolicy)) {
       await denyInteraction(interaction);
