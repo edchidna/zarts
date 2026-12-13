@@ -122,7 +122,7 @@ function registerTrialReview(client, { config, permissionPolicy }) {
       }
 
       const pointText = result.pointChange
-        ? `\\nApplicant AAR Points: ${formatPoints(result.pointChange.previousTotal)} → ${formatPoints(result.pointChange.newTotal)}.`
+        ? `\nApplicant AAR Points: ${formatPoints(result.pointChange.previousTotal)} → ${formatPoints(result.pointChange.newTotal)}.`
         : '';
 
       await interaction.followUp({
