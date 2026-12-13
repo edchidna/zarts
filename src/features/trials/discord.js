@@ -181,7 +181,7 @@ function createOperationTypeMenu(trialCategory) {
   return new ActionRowBuilder().addComponents(menu);
 }
 
-function createTrialModal(system, trialKey, operationType = null) {
+function createTrialModal(system, trialKey, operationType = null, eligibilityBypass = false) {
   const components = [];
 
   if (system === 'neophyte') {
@@ -243,7 +243,7 @@ function createTrialModal(system, trialKey, operationType = null) {
 
   const modal = new ModalBuilder()
     .setCustomId(`zarts_trial_submit:${system}:${trialKey}`)
-    .setTitle(`${system === 'neophyte' ? 'Neophyte' : system === 'officer' ? 'Officer' : 'Advanced'} Trial Submission`);
+    .setTitle(`${system === 'neophyte' ? 'Neophyte' : system === 'officer' ? 'Officer' : 'Advanced'} Trial Submission${eligibilityBypass ? ' (Testing)' : ''}`);
   modal.addLabelComponents(...components);
   return modal;
 }
@@ -449,7 +449,7 @@ async function publishTrialSubmission(interaction, config, system, trialKey, com
   return submissionId;
 }
 
-async function handleTrialModal(interaction, config) {
+async function handleTrialModal(interaction, config, permissionPolicy) {
   await interaction.deferReply({ ephemeral: true });
 
   try {
@@ -636,13 +636,17 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             config.rankRoles,
             [...member.roles.cache.keys()]
           );
-          if (!eligibility.eligible) {
+          const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(member);
+          if (!eligibility.eligible && !eligibilityBypass) {
             await interaction.reply({
               content: `**Not eligible for ${eligibility.trialName}.**\nRequired rank: ${eligibility.requiredRank}\nCurrent rank: ${eligibility.currentRank}\nRequired AAR Points: ${eligibility.requiredPoints}\nCurrent AAR Points: ${eligibility.currentPoints}`,
               ephemeral: true
             });
             return;
           }
+          const eligibilityNote = !eligibility.eligible && eligibilityBypass
+            ? '\n\nTesting access: rank/points eligibility bypassed. Trial evidence requirements, review and promotion rules still apply.'
+            : '';
 
           if (selection === 'bladeguard_veteran' || selection === 'sternguard_veteran') {
             await interaction.reply({
@@ -653,7 +657,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             return;
           }
 
-          await interaction.showModal(createTrialModal('advanced', selection));
+          await interaction.showModal(createTrialModal('advanced', selection, null, eligibilityBypass));
           return;
         }
 
@@ -669,7 +673,9 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             });
             return;
           }
-          await interaction.showModal(createTrialModal('advanced', trialKey, operationType));
+          const submitterMember = await interaction.guild.members.fetch(interaction.user.id);
+          const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(submitterMember);
+          await interaction.showModal(createTrialModal('advanced', trialKey, operationType, eligibilityBypass));
           return;
         }
 
@@ -700,17 +706,17 @@ function registerTrialInteractions(client, config, permissionPolicy) {
               });
               return;
             }
-            await interaction.showModal(createTrialModal('officer', outstanding.value));
+            await interaction.showModal(createTrialModal('officer', outstanding.value, null, eligibilityBypass));
             return;
           }
 
-          await interaction.showModal(createTrialModal('officer', selection));
+          await interaction.showModal(createTrialModal('officer', selection, null, eligibilityBypass));
           return;
         }
       }
 
       if (interaction.isModalSubmit() && interaction.customId.startsWith('zarts_trial_submit:')) {
-        await handleTrialModal(interaction, config);
+        await handleTrialModal(interaction, config, permissionPolicy);
       }
     } catch (error) {
       console.error('Trial interaction failed:', error);
