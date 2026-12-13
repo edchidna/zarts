@@ -1,0 +1,136 @@
+'use strict';
+
+const { execute, withTransaction } = require('../client');
+const { AUTOMATIC_PROMOTION_RULES, getRank } = require('../../features/ranks/ranks');
+
+async function evaluateAutomaticPromotion({ userId, approvedReport }) {
+  return withTransaction(async tx => {
+    const memberResult = await tx.execute({
+      sql: 'SELECT main_rank_key FROM members WHERE user_id = ? AND membership_status = ?',
+      args: [userId, 'active']
+    });
+    const member = memberResult.rows[0];
+    if (!member) return { status: 'member_not_found' };
+
+    const rule = AUTOMATIC_PROMOTION_RULES[member.main_rank_key === 'scout'
+      ? 'battle_brother'
+      : member.main_rank_key === 'battle_brother'
+        ? 'proven_warrior'
+        : ''];
+    if (!rule || !rule.qualifyingReport(approvedReport)) {
+      return { status: 'no_automatic_promotion' };
+    }
+
+    const totalResult = await tx.execute({
+      sql: 'SELECT COALESCE(SUM(points), 0) AS total FROM aar_point_ledger WHERE user_id = ?',
+      args: [userId]
+    });
+    const totalPoints = Number(totalResult.rows[0]?.total || 0);
+    if (totalPoints < rule.requiredPoints) {
+      return { status: 'insufficient_points', totalPoints, requiredPoints: rule.requiredPoints };
+    }
+
+    const nextRankKey = member.main_rank_key === 'scout'
+      ? 'battle_brother'
+      : 'proven_warrior';
+    const nextRank = getRank(nextRankKey);
+    const roleId = approvedReport.rankRoleIds?.[nextRank.roleConfigKey] || null;
+
+    await tx.execute({
+      sql: `
+        UPDATE members SET main_rank_key = ?, updated_at = CURRENT_TIMESTAMP
+        WHERE user_id = ?
+      `,
+      args: [nextRankKey, userId]
+    });
+
+    await tx.execute({
+      sql: `
+        INSERT INTO promotion_history
+          (user_id, previous_rank_key, new_rank_key, actor_user_id, reason)
+        VALUES (?, ?, ?, ?, ?)
+      `,
+      args: [
+        userId,
+        member.main_rank_key,
+        nextRankKey,
+        approvedReport.reviewerId,
+        'Automatic rank progression after approved AAR'
+      ]
+    });
+
+    if (roleId) {
+      await tx.execute({
+        sql: `
+          INSERT INTO rank_role_grants (user_id, rank_key, role_id)
+          VALUES (?, ?, ?)
+          ON CONFLICT(user_id, rank_key) DO UPDATE SET
+            role_id = excluded.role_id,
+            grant_status = CASE
+              WHEN rank_role_grants.grant_status = 'granted' THEN 'granted'
+              ELSE 'pending'
+            END,
+            updated_at = CURRENT_TIMESTAMP
+        `,
+        args: [userId, nextRankKey, roleId]
+      });
+    }
+
+    await tx.execute({
+      sql: `
+        INSERT INTO audit_log (event_type, actor_user_id, target_user_id, details_json)
+        VALUES ('automatic_promotion', ?, ?, ?)
+      `,
+      args: [
+        approvedReport.reviewerId,
+        userId,
+        JSON.stringify({
+          previousRankKey: member.main_rank_key,
+          newRankKey: nextRankKey,
+          totalPoints,
+          reportId: approvedReport.reportId
+        })
+      ]
+    });
+
+    return {
+      status: 'promoted',
+      previousRankKey: member.main_rank_key,
+      newRankKey: nextRankKey,
+      roleId
+    };
+  });
+}
+
+async function getPendingRankRoleGrants() {
+  const result = await execute({
+    sql: `
+      SELECT id, user_id, rank_key, role_id, attempts
+      FROM rank_role_grants
+      WHERE grant_status IN ('pending', 'failed')
+      ORDER BY created_at ASC, id ASC
+    `
+  });
+  return result.rows;
+}
+
+async function updateRankRoleGrant({ id, status, error = null }) {
+  if (!['granted', 'failed'].includes(status)) {
+    throw new TypeError('Invalid rank role grant status.');
+  }
+  await execute({
+    sql: `
+      UPDATE rank_role_grants
+      SET grant_status = ?, attempts = attempts + 1,
+          last_error = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `,
+    args: [status, error, id]
+  });
+}
+
+module.exports = {
+  evaluateAutomaticPromotion,
+  getPendingRankRoleGrants,
+  updateRankRoleGrant
+};
