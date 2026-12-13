@@ -1,17 +1,11 @@
 'use strict';
 
-const { PermissionsBitField } = require('discord.js');
-
 function hasRole(member, roleId) {
   return Boolean(roleId && member?.roles?.cache?.has(roleId));
 }
 
 function hasAnyRole(member, roleIds) {
   return roleIds.some(roleId => hasRole(member, roleId));
-}
-
-function hasAdministratorPermission(member) {
-  return Boolean(member?.permissions?.has(PermissionsBitField.Flags.Administrator));
 }
 
 function createPermissionPolicy(config) {
@@ -52,21 +46,23 @@ function createPermissionPolicy(config) {
   return Object.freeze({
     canUseHelp: () => true,
     canManagePoints: member =>
-      hasAdministratorPermission(member) || isAtLeast(member, role.nco),
+      isAtLeast(member, role.nco),
     canPromote: member =>
-      hasAdministratorPermission(member) || isAtLeast(member, role.nco),
+      isAtLeast(member, role.nco),
     canManagePanels: member =>
-      hasAdministratorPermission(member) || hasAnyRole(member, adminAndGreatKhan),
+      hasAnyRole(member, adminAndGreatKhan),
     canManageAudit: member =>
-      hasAdministratorPermission(member) || hasAnyRole(member, adminAndGreatKhan),
+      hasAnyRole(member, adminAndGreatKhan),
     canManageHonorAwards: member =>
-      hasAdministratorPermission(member) || hasAnyRole(member, highOfficerAndAbove),
+      hasAnyRole(member, highOfficerAndAbove),
     canManageHonorSettings: member =>
-      hasAdministratorPermission(member) || hasAnyRole(member, adminAndGreatKhan),
+      hasAnyRole(member, adminAndGreatKhan),
+    canReviewAar: member =>
+      hasAnyRole(member, adminAndGreatKhan),
     canReviewHuntSafety: member =>
-      hasAdministratorPermission(member) || hasAnyRole(member, huntReviewRoles),
+      hasAnyRole(member, huntReviewRoles),
     canResolveHuntRewardConflict: member =>
-      hasAdministratorPermission(member) || hasAnyRole(member, highOfficerAndAbove),
+      hasAnyRole(member, highOfficerAndAbove),
     canActivateDoubleAar: member =>
       hasRole(member, role.greatKhan) ||
       member?.id === config.authorizedUsers.doubleAar,
