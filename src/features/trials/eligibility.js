@@ -80,7 +80,7 @@ async function getTrialKeys(userId, trialSystem) {
   return new Set(result.rows.map(row => String(row.trial_key)));
 }
 
-async function checkAdvancedTrialEligibility(userId, trialKey, rankRoles) {
+async function checkAdvancedTrialEligibility(userId, trialKey, rankRoles, memberRoleIds = []) {
   const rule = ADVANCED_TRIAL_RULES[trialKey];
   if (!rule) return { eligible: false, reason: 'Unknown Advanced Trial.' };
 
@@ -89,9 +89,7 @@ async function checkAdvancedTrialEligibility(userId, trialKey, rankRoles) {
 
   const hasRequiredRank = member.main_rank_key === rule.requiredMainRank;
   const roleId = rankRoles?.[rule.requiredRoleKey];
-  const hasRequiredRole = !roleId || Boolean(
-    member.discordRoleIds?.includes(roleId)
-  );
+  const hasRequiredRole = !roleId || memberRoleIds.includes(roleId);
   const eligible = member.points >= rule.requiredPoints && hasRequiredRank && hasRequiredRole;
 
   return {
