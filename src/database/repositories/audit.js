@@ -1,6 +1,6 @@
 'use strict';
 
-const { execute } = require('../client');
+const { execute, withTransaction } = require('../client');
 
 async function recordPermissionDenial(interaction, reason = 'permission_denied') {
   await execute({
@@ -45,6 +45,37 @@ async function getAuditEntries({ olderThanDays = null, limit = 100 } = {}) {
   return result.rows;
 }
 
+async function cleanupAuditLog({ actorUserId, days = 30 }) {
+  if (!actorUserId) throw new TypeError('An authorized cleanup actor is required.');
+  if (!Number.isInteger(days) || days < 1) {
+    throw new RangeError('Cleanup age must be a positive whole number of days.');
+  }
+
+  return withTransaction(async tx => {
+    const countResult = await tx.execute({
+      sql: `SELECT COUNT(*) AS count FROM audit_log
+            WHERE created_at < datetime('now', ?)`,
+      args: [`-${days} days`]
+    });
+    const deletedCount = Number(countResult.rows[0]?.count || 0);
+
+    await tx.execute({
+      sql: `DELETE FROM audit_log WHERE created_at < datetime('now', ?)`,
+      args: [`-${days} days`]
+    });
+
+    await tx.execute({
+      sql: `
+        INSERT INTO audit_log (event_type, actor_user_id, details_json)
+        VALUES ('audit_cleanup', ?, ?)
+      `,
+      args: [actorUserId, JSON.stringify({ days, deletedCount })]
+    });
+
+    return { deletedCount, days };
+  });
+}
+
 async function previewAuditCleanup(days = 30) {
   if (!Number.isInteger(days) || days < 1) {
     throw new RangeError('Cleanup age must be a positive whole number of days.');
@@ -60,5 +91,6 @@ async function previewAuditCleanup(days = 30) {
 module.exports = {
   recordPermissionDenial,
   getAuditEntries,
-  previewAuditCleanup
+  previewAuditCleanup,
+  cleanupAuditLog
 };
