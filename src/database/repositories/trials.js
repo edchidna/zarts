@@ -49,6 +49,20 @@ async function createTrialSubmission(input) {
   }
 
   return withTransaction(async tx => {
+    for (const completerId of completerIds) {
+      const completed = await tx.execute({
+        sql: `
+          SELECT 1 FROM trial_progress
+          WHERE user_id = ? AND trial_system = ? AND trial_key = ?
+          LIMIT 1
+        `,
+        args: [completerId, input.trialSystem, input.trialKey]
+      });
+      if (completed.rows.length > 0) {
+        throw new Error(`Member ${completerId} has already completed this Trial.`);
+      }
+    }
+
     const inserted = await tx.execute({
       sql: `
         INSERT INTO trial_submissions
@@ -81,6 +95,17 @@ async function createTrialSubmission(input) {
           completerIds.includes(userId) ? 1 : 0,
           userId === input.submitterId ? 1 : 0
         ]
+      });
+    }
+
+    for (const completerId of completerIds) {
+      await tx.execute({
+        sql: `
+          INSERT INTO trial_pending_completers
+            (user_id, trial_system, trial_key, submission_id)
+          VALUES (?, ?, ?, ?)
+        `,
+        args: [completerId, input.trialSystem, input.trialKey, submissionId]
       });
     }
 
@@ -193,6 +218,28 @@ async function reviewTrialSubmission({
       return { status: 'self_review' };
     }
 
+    const completers = members.filter(member => member.isCompleter);
+    const claimsResult = await tx.execute({
+      sql: `
+        SELECT user_id FROM trial_pending_completers
+        WHERE submission_id = ?
+      `,
+      args: [Number(submissionId)]
+    });
+    const claimedCompleters = new Set(
+      claimsResult.rows.map(row => String(row.user_id))
+    );
+    const unclaimedCompleters = completers
+      .filter(member => !claimedCompleters.has(member.userId))
+      .map(member => member.userId);
+
+    if (decision === 'approved' && unclaimedCompleters.length > 0) {
+      return {
+        status: 'duplicate_pending',
+        unclaimedCompleterIds: unclaimedCompleters
+      };
+    }
+
     const updated = await tx.execute({
       sql: `
         UPDATE trial_submissions
@@ -207,18 +254,6 @@ async function reviewTrialSubmission({
     let progressAdded = 0;
 
     if (decision === 'approved') {
-      if (Number(submission.points_per_applicant) > 0) {
-        await addPointLedgerEntry(tx, {
-          userId: String(submission.submitter_id),
-          sourceType: 'trial_submission',
-          sourceId: submissionId,
-          points: Number(submission.points_per_applicant),
-          reason: `Approved ${submission.trial_system} Trial #${submissionId}`,
-          actorUserId: reviewerId
-        });
-      }
-
-      const completers = members.filter(member => member.isCompleter);
       for (const completer of completers) {
         const insertedProgress = await tx.execute({
           sql: `
@@ -305,6 +340,23 @@ async function reviewTrialSubmission({
         }
       }
     }
+
+    if (decision === 'approved' && progressAdded > 0 &&
+        Number(submission.points_per_applicant) > 0) {
+      await addPointLedgerEntry(tx, {
+        userId: String(submission.submitter_id),
+        sourceType: 'trial_submission',
+        sourceId: submissionId,
+        points: Number(submission.points_per_applicant),
+        reason: `Approved ${submission.trial_system} Trial #${submissionId}`,
+        actorUserId: reviewerId
+      });
+    }
+
+    await tx.execute({
+      sql: 'DELETE FROM trial_pending_completers WHERE submission_id = ?',
+      args: [Number(submissionId)]
+    });
 
     await tx.execute({
       sql: `
