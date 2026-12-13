@@ -1,0 +1,77 @@
+'use strict';
+
+const {
+  MAIN_RANKS,
+  OFFICER_RANKS,
+  AUXILIARY_DEPARTMENTS
+} = require('./ranks');
+
+function hasRole(member, roleId) {
+  return Boolean(roleId && member?.roles?.cache?.has(roleId));
+}
+
+function inferMemberProgressionFromRoles(member, config) {
+  const warnings = [];
+
+  const matchingMainRanks = MAIN_RANKS.filter(rank =>
+    hasRole(member, config.rankRoles?.[rank.roleConfigKey])
+  );
+  const mainRank = matchingMainRanks[matchingMainRanks.length - 1] || null;
+  if (matchingMainRanks.length > 1) {
+    warnings.push(
+      `Member ${member.id} has multiple main rank roles; using highest configured rank ${mainRank.key}.`
+    );
+  }
+
+  const matchingOfficerRanks = OFFICER_RANKS.filter(rank =>
+    hasRole(member, config.rankRoles?.[rank.roleConfigKey])
+  );
+  const officerRank = matchingOfficerRanks[matchingOfficerRanks.length - 1] || null;
+  if (matchingOfficerRanks.length > 1) {
+    warnings.push(
+      `Member ${member.id} has multiple Officer rank roles; using highest configured rank ${officerRank.key}.`
+    );
+  }
+
+  const auxiliaryCandidates = [];
+  for (const [departmentKey, ranks] of Object.entries(AUXILIARY_DEPARTMENTS)) {
+    const hasAffiliation = hasRole(
+      member,
+      config.auxiliaryAffiliationRoles?.[departmentKey]
+    );
+    const matchingRanks = ranks.filter(rank =>
+      hasRole(member, config.auxiliaryRoles?.[departmentKey]?.[rank.roleConfigKey])
+    );
+
+    if (hasAffiliation || matchingRanks.length > 0) {
+      auxiliaryCandidates.push({
+        departmentKey,
+        ranks,
+        matchingRanks
+      });
+    }
+  }
+
+  let auxiliaryDepartmentKey = null;
+  let auxiliaryRankKey = null;
+
+  if (auxiliaryCandidates.length === 1) {
+    auxiliaryDepartmentKey = auxiliaryCandidates[0].departmentKey;
+    // Auxiliary rank arrays are ordered highest to lowest.
+    auxiliaryRankKey = auxiliaryCandidates[0].matchingRanks[0]?.key || null;
+  } else if (auxiliaryCandidates.length > 1) {
+    warnings.push(
+      `Member ${member.id} has roles in multiple Auxiliary departments; no Auxiliary department was inferred.`
+    );
+  }
+
+  return {
+    mainRankKey: mainRank?.key || 'neophyte',
+    officerRankKey: officerRank?.key || null,
+    auxiliaryDepartmentKey,
+    auxiliaryRankKey,
+    warnings
+  };
+}
+
+module.exports = { inferMemberProgressionFromRoles };
