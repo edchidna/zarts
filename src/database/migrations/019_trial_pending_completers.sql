@@ -8,9 +8,6 @@ CREATE TABLE IF NOT EXISTS trial_pending_completers (
   UNIQUE(submission_id, user_id)
 );
 
--- Reserve every completer's Trial key while a submission awaits review.
--- If old pending duplicates exist, the oldest submission receives the claim;
--- later duplicates cannot be approved by the repository.
 INSERT OR IGNORE INTO trial_pending_completers
   (user_id, trial_system, trial_key, submission_id)
 SELECT tsm.user_id, ts.trial_system, ts.trial_key, ts.id
