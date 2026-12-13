@@ -4,7 +4,7 @@ const { getWeeklyLeaderboard } = require('../../database/repositories/points');
 const { getSetting, setSetting } = require('../../database/repositories/settings');
 
 function formatLeaderboard(entries) {
-  if (entries.length === 0) return 'No AAR Points have been recorded yet.';
+  if (entries.length === 0) return 'No AAR Points have been recorded this week.';
 
   return entries.map(entry =>
     `**#${entry.position}** <@${entry.userId}> — **${Number(entry.points.toFixed(2)).toString()} AAR Points**`
