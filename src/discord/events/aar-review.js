@@ -17,6 +17,11 @@ async function removeReaction(reaction, userId) {
   }
 }
 
+function formatPoints(value) {
+  const points = Number(value || 0);
+  return Number.isInteger(points) ? String(points) : String(Number(points.toFixed(1)));
+}
+
 function registerAarReview(client, { config, permissionPolicy }) {
   client.on(Events.MessageReactionAdd, async (reaction, user) => {
     if (user.bot) return;
@@ -97,14 +102,17 @@ function registerAarReview(client, { config, permissionPolicy }) {
       const promotionText = promotionResults.some(item => item.status === 'promoted')
         ? '\n**Rank progression:** An automatic Chapter rank progression was recorded.'
         : '';
+      const pointLines = (result.pointChanges || []).map(change =>
+        `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)}`
+      ).join('\n');
 
       const receipt = decision === 'approved'
-        ? `AAR #${report.id} approved by <@${user.id}>. AAR Points have been awarded.${promotionText}`
+        ? `AAR #${report.id} approved by <@${user.id}>.\\n**AAR Points (old → new):**\\n${pointLines}${promotionText}`
         : `AAR #${report.id} rejected by <@${user.id}>. No AAR Points were awarded.`;
 
       await message.reply({
         content: receipt,
-        allowedMentions: { users: [user.id] }
+        allowedMentions: { parse: [], users: [user.id] }
       });
     } catch (error) {
       console.error('AAR review reaction could not be processed:', error);
