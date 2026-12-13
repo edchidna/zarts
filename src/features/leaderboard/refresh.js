@@ -1,6 +1,6 @@
 'use strict';
 
-const { getLeaderboard } = require('../../database/repositories/points');
+const { getWeeklyLeaderboard } = require('../../database/repositories/points');
 const { getSetting, setSetting } = require('../../database/repositories/settings');
 
 function formatLeaderboard(entries) {
@@ -20,9 +20,9 @@ async function refreshLeaderboard(client, config) {
     throw new Error('Leaderboard channel is unavailable.');
   }
 
-  const entries = await getLeaderboard(10);
+  const entries = await getWeeklyLeaderboard(10);
   const content = [
-    '**WHITE SCARS — AAR POINTS LEADERBOARD**',
+    '**WHITE SCARS — WEEKLY AAR POINTS TOP 10**',
     '',
     formatLeaderboard(entries),
     '',
