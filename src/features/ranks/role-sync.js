@@ -17,6 +17,20 @@ async function syncRankRoleGrant({ guild, grant }) {
       await member.roles.add(role, `Zarts rank progression: ${grant.rank_key}`);
     }
 
+    if (
+      grant.previous_role_id &&
+      String(grant.previous_role_id) !== String(role.id) &&
+      member.roles.cache.has(String(grant.previous_role_id))
+    ) {
+      const previousRole = await guild.roles.fetch(String(grant.previous_role_id));
+      if (previousRole) {
+        await member.roles.remove(
+          previousRole,
+          `Zarts rank progression replaced previous rank: ${grant.rank_key}`
+        );
+      }
+    }
+
     await updateRankRoleGrant({ id: Number(grant.id), status: 'granted' });
     return { status: 'granted', userId: String(grant.user_id), rankKey: String(grant.rank_key) };
   } catch (error) {
