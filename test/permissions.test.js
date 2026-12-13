@@ -20,7 +20,8 @@ const config = {
     highOfficer: 'high',
     auxiliaryOfficer: 'aux',
     nco: 'nco',
-    spearpointOfficer: 'spear'
+    spearpointOfficer: 'spear',
+    doubleAarAuthorized: 'double-aar-role'
   },
   authorizedUsers: {
     doubleAar: 'special-user',
@@ -52,10 +53,11 @@ test('hunt safety review treats NCO and Auxiliary Officer equally', () => {
   assert.equal(policy.canResolveHuntRewardConflict(member('aux-user', ['aux'])), false);
 });
 
-test('Double AAR accepts Great Khan or the explicitly authorized user only', () => {
+test('Double AAR accepts Great Khan, authorized user, or configured authorized role', () => {
   const policy = createPermissionPolicy(config);
   assert.equal(policy.canActivateDoubleAar(member('great-user', ['great'])), true);
   assert.equal(policy.canActivateDoubleAar(member('special-user')), true);
+  assert.equal(policy.canActivateDoubleAar(member('role-authorized', ['double-aar-role'])), true);
   assert.equal(policy.canActivateDoubleAar(member('other-user', ['admin'])), false);
 });
 
