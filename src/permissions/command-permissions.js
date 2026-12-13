@@ -11,6 +11,7 @@ const COMMAND_POLICY = Object.freeze({
   promotion: 'promotion',
   aarpoint: 'points',
   'double-aarpoints': 'doubleAar',
+  'hunt-reward': 'huntRewardResolution',
   honor: 'honorAwards',
   auditlog: 'audit'
 });
@@ -41,7 +42,8 @@ function isCommandAllowed(interaction, policy) {
     honorList: policy.canViewHonorList,
     honorHistoryOther: policy.canViewOtherHonorHistory,
     honorSettings: policy.canManageHonorSettings,
-    audit: policy.canManageAudit
+    audit: policy.canManageAudit,
+    huntRewardResolution: policy.canResolveHuntRewardConflict
   };
 
   return checks[key] ? checks[key](interaction.member) : false;
