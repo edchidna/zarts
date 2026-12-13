@@ -3,8 +3,7 @@
 const { REST, Routes, SlashCommandBuilder } = require('discord.js');
 const { loadConfig } = require('./config/env');
 
-async function deployCommands() {
-  const config = loadConfig();
+function buildCommands() {
   const commands = [
     new SlashCommandBuilder()
       .setName('ping')
@@ -89,8 +88,13 @@ async function deployCommands() {
         subcommand.setName('view').setDescription('Download the complete audit history.'))
       .addSubcommand(subcommand =>
         subcommand.setName('cleanup').setDescription('Preview and clean records older than 30 days.'))
-  ].map(command => command.toJSON());
+  ];
+  return commands.map(command => command.toJSON());
+}
 
+async function deployCommands() {
+  const config = loadConfig();
+  const commands = buildCommands();
   const rest = new REST({ version: '10' }).setToken(config.discord.token);
   await rest.put(
     Routes.applicationGuildCommands(config.discord.clientId, config.discord.guildId),
@@ -100,7 +104,11 @@ async function deployCommands() {
   console.log(`Deployed ${commands.length} Zarts command(s) to the configured server.`);
 }
 
-deployCommands().catch(error => {
-  console.error('Could not deploy Zarts commands:', error);
-  process.exitCode = 1;
-});
+if (require.main === module) {
+  deployCommands().catch(error => {
+    console.error('Could not deploy Zarts commands:', error);
+    process.exitCode = 1;
+  });
+}
+
+module.exports = { buildCommands, deployCommands };
