@@ -14,7 +14,8 @@ const {
 } = require('../ranks/ranks');
 const { syncPendingRankRoles } = require('../ranks/role-sync');
 const { publishPromotionDecree } = require('./decree');
-const { denyInteraction, isCommandAllowed } = require('../../permissions/denial');
+const { denyInteraction } = require('../../permissions/denial');
+const { isCommandAllowed } = require('../../permissions/command-permissions');
 
 const BROTHERHOODS = Object.freeze({
   firefist: 'Firefist Brotherhood',
@@ -331,7 +332,19 @@ function registerPromotionCommands(client, config, permissionPolicy) {
           ? 'officer:' + rankKey
           : 'auxiliary:' + departmentKey + ':' + rankKey;
       const roleResult = roleResults.find(item => item.rankKey === storedRankKey);
-      const roleFailed = !roleResult || roleResult.status !== 'granted';
+      let roleFailed = !roleResult || roleResult.status !== 'granted';
+      try {
+        const refreshedTarget = await interaction.guild.members.fetch({
+          user: target.id,
+          force: true
+        });
+        roleFailed =
+          !refreshedTarget.roles.cache.has(roleId) ||
+          !refreshedTarget.roles.cache.has(additionalRoleId);
+      } catch (error) {
+        roleFailed = true;
+        console.error('Could not verify both promotion roles after synchronization:', error);
+      }
 
       // Publish the approved decree even if Discord role assignment failed.
       // The officer is privately told when manual role assignment is required.
