@@ -10,7 +10,7 @@ function splitMigrationStatements(sql) {
   return String(sql)
     .split(';')
     .map(statement => statement
-      .replace(/^\\s*(?:(?:--[^\\r\\n]*)(?:\\r?\\n|$)\\s*)+/, '')
+      .replace(/^\s*(?:(?:--[^\r\n]*)(?:\r?\n|$)\s*)+/, '')
       .trim()
     )
     .filter(Boolean);
