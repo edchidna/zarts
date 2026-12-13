@@ -37,10 +37,9 @@ async function getMemberResourceTotals(userId) {
   const [aar, hunts] = await Promise.all([
     execute({
       sql: `
-        SELECT r.details_json
-        FROM aar_reports r
-        INNER JOIN aar_participants p ON p.report_id = r.id
-        WHERE p.user_id = ? AND r.status = 'approved'
+        SELECT details_json
+        FROM aar_resource_awards
+        WHERE user_id = ?
       `,
       args: [userId]
     }),
