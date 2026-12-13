@@ -117,7 +117,7 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
 async function getPendingRankRoleGrants(userId = null) {
   const result = await execute({
     sql: `
-      SELECT id, user_id, rank_key, role_id, attempts
+      SELECT id, user_id, rank_key, role_id, previous_role_id, attempts
       FROM rank_role_grants
       WHERE grant_status IN ('pending', 'failed')
         AND (? IS NULL OR user_id = ?)
