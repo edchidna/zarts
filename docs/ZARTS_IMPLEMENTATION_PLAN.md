@@ -9,7 +9,7 @@ Reference source: `edchidna/Servitor`, branch `servitor-1-12-26-fixed`
 
 The initial implementation is now present on `development`. On first startup, existing main, Officer and Auxiliary progression is imported from configured Discord roles; later restarts preserve database state, while new/rejoining members are reset to Neophyte. The repository contains the Discord entry point, centralized permission policy, async Turso client, versioned SQL migrations, feature repositories and handlers for AAR, Hunts, Neophyte/Advanced/Officer Trials, promotion, points, Honors, OrduHistory, leaderboard, Double AAR, audit, persistent jobs.
 
-Automated validation currently runs on Node.js 22 through GitHub Actions. The latest completed run at this checkpoint passed 64 tests, including local libSQL migrations, AAR approval, member departure/rejoin and rollback, shared squad progression, Hunt duplicate/reward protection, Trial progression, Honors, audit cleanup, restricted audit-reminder thread membership.
+Automated validation currently runs on Node.js 22 through GitHub Actions. The latest completed run at this checkpoint passed 71 tests with 81 JavaScript files syntax-checked, including local libSQL migrations, AAR approval, member departure/rejoin and rollback, shared squad progression, Hunt duplicate/reward protection, Trial progression, Honors, audit cleanup, restricted audit-reminder thread membership.
 
 Still dependent on exact Chapter content or Discord configuration:
 - Hunt challenge catalogue and each challenge's requirements/rewards.
