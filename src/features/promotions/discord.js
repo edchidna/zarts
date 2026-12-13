@@ -8,8 +8,6 @@ const {
   checkAuxiliaryPromotionEligibility
 } = require('../trials/eligibility');
 const { syncPendingRankRoles } = require('../ranks/role-sync');
-const { queueRoleAction } = require('../../database/repositories/role-actions');
-const { syncPendingRoleActions } = require('../ranks/role-actions');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
 const { denyInteraction } = require('../../permissions/denial');
 
@@ -132,21 +130,8 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       }
 
       const roleSync = await syncPendingRankRoles(client, interaction.guildId, targetUser.id);
-      const targetRoleFailed = roleSync.some(item => item.status === 'failed');
-      let previousRoleFailed = false;
+      const failed = roleSync.some(item => item.status === 'failed');
 
-      if (!targetRoleFailed && previousRoleId && previousRoleId !== roleId) {
-        await queueRoleAction({
-          userId: targetUser.id,
-          roleId: previousRoleId,
-          actionType: 'remove',
-          reason: `Promotion to ${rankKey} replaced previous rank ${eligibility.currentRank}`
-        });
-        const removalResults = await syncPendingRoleActions(client, interaction.guildId, targetUser.id);
-        previousRoleFailed = removalResults.some(item => item.status === 'failed');
-      }
-
-      const failed = targetRoleFailed || previousRoleFailed;
       await interaction.reply({
         content: failed
           ? `Promotion to **${rankKey.replaceAll('_', ' ')}** was recorded for <@${targetUser.id}>, but Discord could not complete every role change. Pending changes have been saved for retry.`
