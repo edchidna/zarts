@@ -141,11 +141,12 @@ Approved policy boundaries to implement:
 - Neophyte Trial approval: authorized officer; self-approval permitted only for Neophyte Trials.
 - Officer Trial self-approval is prohibited.
 - Hunt safety review: NCO, Auxiliary Officer, High Officer, Administrator and Great Khan; NCO and Auxiliary Officer have equal authority for this review.
+- Ordinary AAR review: Administrator role only; no separate AAR Moderator role.
 - Hunt reward-role removal/correction: High Officer or above only.
-- Double AAR: Great Khan, specifically authorized user ID `560078464368115714`, or the future authorized role once configured.
+- Double AAR: Great Khan role or specifically authorized user ID `560078464368115714` only; no additional authorization role.
 - Audit view/cleanup and panel publication: Administrator and Great Khan.
 - AAR point adjustment and promotion: NCO and above.
-- Honor award/removal/history/list: High Officer and above; rename/layout: Administrator and Great Khan.
+- All six Honor commands: High Officer and above; NCO and Auxiliary Officer are excluded.
 
 Known fixed identifiers:
 - Spearpoint Officer user ID: `1581332000965656616`
