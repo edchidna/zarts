@@ -1,0 +1,249 @@
+'use strict';
+
+const { execute, withTransaction } = require('../client');
+const { addPointLedgerEntry } = require('./points');
+
+function normalizeIds(ids, label) {
+  if (!Array.isArray(ids)) throw new TypeError(`${label} must be an array.`);
+  return [...new Set(ids.filter(id => typeof id === 'string' && id.length > 0))];
+}
+
+async function createHuntSubmission(input) {
+  if (!input?.challengeKey || !input.submitterId || !input.reviewChannelId) {
+    throw new TypeError('Challenge, submitter and Hunt review channel are required.');
+  }
+  if (!Number.isFinite(input.pointsPerParticipant) || input.pointsPerParticipant < 0) {
+    throw new TypeError('A configured non-negative Hunt point value is required.');
+  }
+
+  const completerIds = normalizeIds(input.completerIds, 'Completers');
+  const participantIds = normalizeIds([input.submitterId, ...(input.participantIds || [])], 'Participants');
+  const evidence = input.evidence || [];
+
+  if (completerIds.length < 1 || completerIds.length > 3) {
+    throw new RangeError('Select between one and three challenge completers.');
+  }
+  if (participantIds.length < 1 || participantIds.length > 3) {
+    throw new RangeError('A Hunt squad must contain between one and three unique participants.');
+  }
+  if (completerIds.some(id => !participantIds.includes(id))) {
+    throw new TypeError('Every challenge completer must also be a participant.');
+  }
+  if (evidence.length < 1 || evidence.length > 6) {
+    throw new RangeError('A Hunt requires between one and six evidence files.');
+  }
+
+  return withTransaction(async tx => {
+    const duplicateResult = await tx.execute({
+      sql: `
+        SELECT DISTINCT hs.id
+        FROM hunt_submissions hs
+        INNER JOIN hunt_participants hp
+          ON hp.submission_id = hs.id AND hp.is_completer = 1
+        WHERE hs.challenge_key = ?
+          AND hs.status IN ('pending', 'flagged', 'approved')
+          AND hp.user_id IN (${completerIds.map(() => '?').join(',')})
+      `,
+      args: [input.challengeKey, ...completerIds]
+    });
+
+    const duplicateIds = duplicateResult.rows.map(row => Number(row.id));
+    const safetyFlag = duplicateIds.length
+      ? `Completer overlap with prior submission(s): ${duplicateIds.join(', ')}`
+      : null;
+
+    const inserted = await tx.execute({
+      sql: `
+        INSERT INTO hunt_submissions
+          (challenge_key, submitter_id, completers_json, participants_json,
+           details_json, points_per_participant, reward_role_id,
+           double_aar_applied, status, safety_flag)
+        VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
+      `,
+      args: [
+        input.challengeKey,
+        input.submitterId,
+        JSON.stringify(completerIds),
+        JSON.stringify(participantIds),
+        JSON.stringify(input.details || {}),
+        input.pointsPerParticipant,
+        input.rewardRoleId || null,
+        input.doubleAarApplied ? 1 : 0,
+        safetyFlag ? 'flagged' : 'pending',
+        safetyFlag
+      ]
+    });
+    const submissionId = Number(inserted.lastInsertRowid);
+
+    for (const userId of participantIds) {
+      await tx.execute({
+        sql: `
+          INSERT INTO hunt_participants (submission_id, user_id, is_completer)
+          VALUES (?, ?, ?)
+        `,
+        args: [submissionId, userId, completerIds.includes(userId) ? 1 : 0]
+      });
+    }
+
+    for (const file of evidence) {
+      if (!file?.fileName || !file?.fileUrl) {
+        throw new TypeError('Each Hunt evidence item requires a file name and URL.');
+      }
+      await tx.execute({
+        sql: `
+          INSERT INTO hunt_evidence
+            (submission_id, file_name, file_url, content_type, file_size)
+          VALUES (?, ?, ?, ?, ?)
+        `,
+        args: [
+          submissionId,
+          file.fileName,
+          file.fileUrl,
+          file.contentType || null,
+          Number.isInteger(file.fileSize) ? file.fileSize : null
+        ]
+      });
+    }
+
+    return { submissionId, status: safetyFlag ? 'flagged' : 'pending', duplicateIds, safetyFlag };
+  });
+}
+
+async function getHuntSubmissionByMessageId(messageId) {
+  const result = await execute({
+    sql: 'SELECT * FROM hunt_submissions WHERE review_message_id = ? LIMIT 1',
+    args: [messageId]
+  });
+  return result.rows[0] || null;
+}
+
+async function attachHuntReviewReferences(submissionId, { messageId, evidenceThreadId }) {
+  await execute({
+    sql: `
+      UPDATE hunt_submissions
+      SET review_message_id = ?, evidence_thread_id = ?
+      WHERE id = ? AND status IN ('pending', 'flagged')
+    `,
+    args: [messageId || null, evidenceThreadId || null, submissionId]
+  });
+}
+
+async function reviewHuntSubmission({ submissionId, reviewerId, decision, rejectionReason = null }) {
+  if (!Number.isInteger(Number(submissionId)) || !reviewerId) {
+    throw new TypeError('A valid Hunt submission ID and reviewer are required.');
+  }
+  if (!['approved', 'rejected'].includes(decision)) {
+    throw new TypeError('Decision must be approved or rejected.');
+  }
+
+  return withTransaction(async tx => {
+    const result = await tx.execute({
+      sql: 'SELECT * FROM hunt_submissions WHERE id = ?',
+      args: [Number(submissionId)]
+    });
+    const submission = result.rows[0];
+    if (!submission) return { status: 'not_found' };
+    if (!['pending', 'flagged'].includes(submission.status)) {
+      return { status: 'already_reviewed' };
+    }
+
+    const participantsResult = await tx.execute({
+      sql: 'SELECT user_id, is_completer FROM hunt_participants WHERE submission_id = ?',
+      args: [Number(submissionId)]
+    });
+    const participants = participantsResult.rows.map(row => ({
+      userId: String(row.user_id),
+      isCompleter: Number(row.is_completer) === 1
+    }));
+    if (participants.some(item => item.userId === reviewerId)) {
+      return { status: 'self_review' };
+    }
+
+    const updated = await tx.execute({
+      sql: `
+        UPDATE hunt_submissions
+        SET status = ?, reviewed_at = CURRENT_TIMESTAMP,
+            reviewer_id = ?, safety_flag = COALESCE(safety_flag, ?)
+        WHERE id = ? AND status IN ('pending', 'flagged')
+      `,
+      args: [
+        decision,
+        reviewerId,
+        decision === 'rejected' ? rejectionReason : null,
+        Number(submissionId)
+      ]
+    });
+    if (Number(updated.rowsAffected || 0) !== 1) return { status: 'already_reviewed' };
+
+    if (decision === 'approved') {
+      for (const participant of participants) {
+        await addPointLedgerEntry(tx, {
+          userId: participant.userId,
+          sourceType: 'hunt',
+          sourceId: submissionId,
+          points: Number(submission.points_per_participant),
+          reason: `Approved Hunt submission #${submissionId}`,
+          actorUserId: reviewerId
+        });
+
+        if (participant.isCompleter && submission.reward_role_id) {
+          await tx.execute({
+            sql: `
+              INSERT INTO hunt_reward_grants
+                (submission_id, user_id, role_id, grant_status)
+              VALUES (?, ?, ?, 'pending')
+              ON CONFLICT(submission_id, user_id, role_id) DO NOTHING
+            `,
+            args: [Number(submissionId), participant.userId, submission.reward_role_id]
+          });
+        }
+      }
+    }
+
+    await tx.execute({
+      sql: `
+        INSERT INTO audit_log (event_type, actor_user_id, details_json)
+        VALUES (?, ?, ?)
+      `,
+      args: [
+        decision === 'approved' ? 'hunt_approved' : 'hunt_rejected',
+        reviewerId,
+        JSON.stringify({
+          submissionId: Number(submissionId),
+          participantIds: participants.map(item => item.userId),
+          completerIds: participants.filter(item => item.isCompleter).map(item => item.userId),
+          priorSafetyFlag: submission.safety_flag
+        })
+      ]
+    });
+
+    return {
+      status: decision,
+      safetyFlag: submission.safety_flag || null,
+      participants,
+      rewardRoleId: decision === 'approved' ? submission.reward_role_id : null
+    };
+  });
+}
+
+async function updateHuntRewardGrant({ submissionId, userId, roleId, status }) {
+  if (!['granted', 'conflict', 'failed'].includes(status)) {
+    throw new TypeError('Invalid Hunt reward grant status.');
+  }
+  await execute({
+    sql: `
+      UPDATE hunt_reward_grants
+      SET grant_status = ?, granted_at = CASE WHEN ? = 'granted' THEN CURRENT_TIMESTAMP ELSE granted_at END
+      WHERE submission_id = ? AND user_id = ? AND role_id = ?
+    `,
+    args: [status, status, submissionId, userId, roleId]
+  });
+}
+
+module.exports = {
+  createHuntSubmission,
+  getHuntSubmissionByMessageId,
+  attachHuntReviewReferences,
+  reviewHuntSubmission,
+  updateHuntRewardGrant
+};
