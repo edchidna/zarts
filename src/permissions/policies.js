@@ -64,7 +64,7 @@ function createPermissionPolicy(config) {
     canManageHonorSettings: member =>
       hasAnyRole(member, adminAndGreatKhan),
     canReviewAar: member =>
-      hasAnyRole(member, adminAndGreatKhan),
+      hasAnyRole(member, mainHierarchy),
     canReviewHuntSafety: member =>
       hasAnyRole(member, huntReviewRoles),
     canResolveHuntRewardConflict: member =>
