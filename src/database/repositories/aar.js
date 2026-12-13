@@ -80,6 +80,14 @@ async function createAarReport(input) {
   });
 }
 
+async function getAarReportByReviewMessageId(messageId) {
+  const result = await execute({
+    sql: 'SELECT * FROM aar_reports WHERE review_message_id = ? LIMIT 1',
+    args: [messageId]
+  });
+  return result.rows[0] || null;
+}
+
 async function attachAarReviewReferences(reportId, { messageId, evidenceThreadId }) {
   await execute({
     sql: `
@@ -167,6 +175,7 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
 
 module.exports = {
   createAarReport,
+  getAarReportByReviewMessageId,
   attachAarReviewReferences,
   reviewAarReport,
   normalizeParticipants
