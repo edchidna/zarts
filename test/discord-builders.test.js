@@ -31,6 +31,17 @@ test('all deployed slash commands serialize successfully', () => {
     'double-aarpoints',
     'auditlog'
   ]);
+  const promotionCommand = commands.find(command => command.name === 'promotion');
+  assert.ok(promotionCommand);
+  const mainPromotion = promotionCommand.options.find(option => option.name === 'main');
+  const officerPromotion = promotionCommand.options.find(option => option.name === 'officer');
+  const auxiliaryPromotion = promotionCommand.options.find(option => option.name === 'auxiliary');
+  assert.ok(mainPromotion.options.find(option => option.name === 'brotherhood')?.autocomplete);
+  assert.ok(mainPromotion.options.find(option => option.name === 'rank')?.choices.some(choice => choice.value === 'battle_brother'));
+  assert.ok(officerPromotion.options.find(option => option.name === 'brotherhood')?.autocomplete);
+  assert.ok(auxiliaryPromotion.options.find(option => option.name === 'rank')?.autocomplete);
+  assert.ok(auxiliaryPromotion.options.find(option => option.name === 'affiliation')?.autocomplete);
+
   const aarPointCommand = commands.find(command => command.name === 'aarpoint');
   assert.ok(aarPointCommand);
   assert.deepEqual(aarPointCommand.options.map(option => option.name), ['add', 'deduct']);
