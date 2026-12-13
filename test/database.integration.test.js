@@ -265,6 +265,40 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(rejoinedMember.rows[0].main_rank_key, 'neophyte');
     assert.equal(rejoinedMember.rows[0].joined_at, '2026-02-01T00:00:00.000Z');
+
+    await ensureMember('atomic-rejoin-test', 'guild-1', '2026-01-01T00:00:00.000Z', {
+      mainRankKey: 'veteran',
+      officerRankKey: 'lieutenant'
+    });
+    await database.execute({
+      sql: `INSERT INTO aar_point_ledger
+        (user_id, source_type, source_id, points)
+        VALUES ('atomic-rejoin-test', 'manual_adjustment', 'atomic-rejoin-points', 75)`
+    });
+    await database.execute(`
+      CREATE TRIGGER fail_atomic_rejoin_insert
+      BEFORE INSERT ON members
+      WHEN NEW.user_id = 'atomic-rejoin-test'
+      BEGIN
+        SELECT RAISE(ABORT, 'simulated rejoin insert failure');
+      END
+    `);
+    await assert.rejects(
+      () => ensureMember('atomic-rejoin-test', 'guild-1', '2026-02-01T00:00:00.000Z'),
+      /simulated rejoin insert failure/
+    );
+    await database.execute('DROP TRIGGER fail_atomic_rejoin_insert');
+    const atomicRejoinRestored = await database.execute({
+      sql: `SELECT joined_at, main_rank_key, officer_rank_key
+            FROM members WHERE user_id = 'atomic-rejoin-test'`
+    });
+    assert.deepEqual(atomicRejoinRestored.rows[0], {
+      joined_at: '2026-01-01T00:00:00.000Z',
+      main_rank_key: 'veteran',
+      officer_rank_key: 'lieutenant'
+    });
+    assert.equal(await getMemberAarPoints('atomic-rejoin-test'), 75);
+
     await database.execute({
       sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = 'rank-test'"
     });
