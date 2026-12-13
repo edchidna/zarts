@@ -14,6 +14,21 @@ function readOptionalId(name) {
   return value || null;
 }
 
+function loadDatabaseConfig() {
+  const databaseUrl = process.env.TURSO_DATABASE_URL?.trim();
+  if (!databaseUrl) {
+    throw new Error('TURSO_DATABASE_URL is required.');
+  }
+
+  const isLocalFile = databaseUrl.startsWith('file:');
+  const authToken = process.env.TURSO_AUTH_TOKEN?.trim() || null;
+  if (!isLocalFile && !authToken) {
+    throw new Error('TURSO_AUTH_TOKEN is required for a remote Turso database.');
+  }
+
+  return Object.freeze({ url: databaseUrl, authToken });
+}
+
 function loadConfig() {
   const missing = REQUIRED_VARIABLES.filter(name => {
     const value = process.env[name];
@@ -24,13 +39,7 @@ function loadConfig() {
     throw new Error(`Missing required environment variable(s): ${missing.join(', ')}`);
   }
 
-  const databaseUrl = process.env.TURSO_DATABASE_URL.trim();
-  const isLocalFile = databaseUrl.startsWith('file:');
-  const authToken = process.env.TURSO_AUTH_TOKEN?.trim() || null;
-
-  if (!isLocalFile && !authToken) {
-    throw new Error('TURSO_AUTH_TOKEN is required for a remote Turso database.');
-  }
+  const database = loadDatabaseConfig();
 
   return Object.freeze({
     discord: Object.freeze({
@@ -38,10 +47,7 @@ function loadConfig() {
       clientId: process.env.CLIENT_ID.trim(),
       guildId: process.env.GUILD_ID.trim()
     }),
-    database: Object.freeze({
-      url: databaseUrl,
-      authToken
-    }),
+    database,
     channels: Object.freeze({
       report: readOptionalId('REPORT_CHANNEL_ID') || '1579904113100202105',
       reportOverview: readOptionalId('REPORT_OVERVIEW_CHANNEL_ID') || '1579904228086915182',
@@ -129,4 +135,4 @@ function loadConfig() {
   });
 }
 
-module.exports = { loadConfig };
+module.exports = { loadConfig, loadDatabaseConfig };
