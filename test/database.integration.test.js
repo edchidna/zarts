@@ -36,7 +36,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: `file:${databasePath}` });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020']);
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
@@ -316,6 +316,24 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(duplicateHunt.status, 'flagged');
     assert.deepEqual(duplicateHunt.duplicateIds, [hunt.submissionId]);
+
+    const duplicateHuntReview = await hunts.reviewHuntSubmission({
+      submissionId: duplicateHunt.submissionId,
+      reviewerId: 'reviewer',
+      decision: 'approved'
+    });
+    assert.equal(duplicateHuntReview.status, 'approved');
+    assert.deepEqual(
+      [...duplicateHuntReview.alreadyAwardedUserIds].sort(),
+      ['hunt-completer', 'hunt-submitter'].sort()
+    );
+    assert.deepEqual(duplicateHuntReview.alreadyRewardedUserIds, ['hunt-completer']);
+    assert.equal(await getMemberAarPoints('hunt-completer'), 7);
+    const duplicateRewardGrant = await database.execute({
+      sql: 'SELECT COUNT(*) AS count FROM hunt_reward_grants WHERE submission_id = ?',
+      args: [duplicateHunt.submissionId]
+    });
+    assert.equal(Number(duplicateRewardGrant.rows[0].count), 0);
 
     const advancedTrialId = await trials.createTrialSubmission({
       trialSystem: 'advanced',
