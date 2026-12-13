@@ -99,14 +99,21 @@ async function createTrialSubmission(input) {
     }
 
     for (const completerId of completerIds) {
-      await tx.execute({
-        sql: `
-          INSERT INTO trial_pending_completers
-            (user_id, trial_system, trial_key, submission_id)
-          VALUES (?, ?, ?, ?)
-        `,
-        args: [completerId, input.trialSystem, input.trialKey, submissionId]
-      });
+      try {
+        await tx.execute({
+          sql: `
+            INSERT INTO trial_pending_completers
+              (user_id, trial_system, trial_key, submission_id)
+            VALUES (?, ?, ?, ?)
+          `,
+          args: [completerId, input.trialSystem, input.trialKey, submissionId]
+        });
+      } catch (error) {
+        if (/UNIQUE constraint failed|PRIMARY KEY constraint failed/i.test(error.message)) {
+          throw new Error(`Member ${completerId} already has a pending submission for this Trial.`);
+        }
+        throw error;
+      }
     }
 
     for (const file of evidence) {
