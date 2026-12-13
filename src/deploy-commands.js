@@ -43,10 +43,13 @@ function buildCommands() {
           .addStringOption(option =>
             option.setName('rank').setDescription('Target main rank').setRequired(true)
               .addChoices(
+                { name: 'Battle-Brother', value: 'battle_brother' },
                 { name: 'Veteran', value: 'veteran' },
                 { name: 'Bladeguard Veteran', value: 'bladeguard_veteran' },
                 { name: 'Sternguard Veteran', value: 'sternguard_veteran' }
               ))
+          .addStringOption(option =>
+            option.setName('brotherhood').setDescription('Choose the permitted Brotherhood for this rank').setRequired(true).setAutocomplete(true))
           .addStringOption(option =>
             option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500)))
       .addSubcommand(subcommand =>
@@ -62,6 +65,8 @@ function buildCommands() {
                 { name: 'Khan', value: 'khan' }
               ))
           .addStringOption(option =>
+            option.setName('brotherhood').setDescription('Choose the permitted Brotherhood for this rank').setRequired(true).setAutocomplete(true))
+          .addStringOption(option =>
             option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500)))
       .addSubcommand(subcommand =>
         subcommand.setName('auxiliary').setDescription('Promote an Auxiliary Department rank.')
@@ -76,28 +81,9 @@ function buildCommands() {
                 { name: 'Emchis', value: 'emchis' }
               ))
           .addStringOption(option =>
-            option.setName('rank').setDescription('Target Auxiliary rank').setRequired(true)
-              .addChoices(
-                { name: 'Master of the Forge', value: 'master_of_the_forge' },
-                { name: 'Forge Lord', value: 'forge_lord' },
-                { name: 'Senior Techmarine', value: 'senior_techmarine' },
-                { name: 'Techmarine', value: 'techmarine' },
-                { name: 'Tech Aspirant', value: 'tech_aspirant' },
-                { name: 'Voice of the Storm', value: 'voice_of_the_storm' },
-                { name: 'Reclusiarch', value: 'reclusiarch' },
-                { name: 'Senior Chaplain', value: 'senior_chaplain' },
-                { name: 'Chaplain', value: 'chaplain' },
-                { name: 'Judiciar', value: 'judiciar' },
-                { name: 'Master of Lore', value: 'master_of_lore' },
-                { name: 'High Stormseer', value: 'high_stormseer' },
-                { name: 'Senior Stormseer', value: 'senior_stormseer' },
-                { name: 'Stormseer', value: 'stormseer' },
-                { name: 'Storm Aspirant', value: 'storm_aspirant' },
-                { name: 'Chief Emchi', value: 'chief_emchi' },
-                { name: 'Senior Emchi', value: 'senior_emchi' },
-                { name: 'Emchi', value: 'emchi' },
-                { name: 'Emchi Aspirant', value: 'emchi_aspirant' }
-              ))
+            option.setName('rank').setDescription('Target Auxiliary rank').setRequired(true).setAutocomplete(true))
+          .addStringOption(option =>
+            option.setName('affiliation').setDescription('Select the Auxiliary affiliation').setRequired(true).setAutocomplete(true))
           .addStringOption(option =>
             option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500))),
     new SlashCommandBuilder()
