@@ -90,6 +90,44 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(secondaryMemberRecord.rows.length, 0);
 
+    await ensureMember('race-departure-user', 'guild-1', '2026-01-01T00:00:00.000Z');
+    let releaseMemberFetch;
+    const memberFetchGate = new Promise(resolve => { releaseMemberFetch = resolve; });
+    const raceGuild = {
+      id: 'guild-1',
+      shardId: 0,
+      memberCount: 10,
+      members: { fetch: async () => memberFetchGate }
+    };
+    const raceHandlers = new Map();
+    const raceClient = {
+      guilds: {
+        cache: new Map([['guild-1', raceGuild]]),
+        fetch: async () => raceGuild
+      },
+      on(event, callback) { raceHandlers.set(event, callback); },
+      once(event, callback) { raceHandlers.set(event, callback); }
+    };
+    registerMemberLifecycle(raceClient, {
+      discord: { guildId: 'guild-1' },
+      rankRoles: { neophyte: null }
+    });
+    const startupReconciliation = raceHandlers.get(Events.ClientReady)(raceClient);
+    let departureFinished = false;
+    const queuedDeparture = raceHandlers.get(Events.GuildMemberRemove)({
+      id: 'race-departure-user',
+      guild: { id: 'guild-1' }
+    }).then(() => { departureFinished = true; });
+    await new Promise(resolve => setImmediate(resolve));
+    assert.equal(departureFinished, false);
+    releaseMemberFetch(new Map([['bot-user', { user: { bot: true } }]]));
+    await startupReconciliation;
+    await queuedDeparture;
+    const raceMemberRecord = await database.execute({
+      sql: "SELECT user_id FROM members WHERE user_id = 'race-departure-user'"
+    });
+    assert.equal(raceMemberRecord.rows.length, 0);
+
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('aar-shared-survivor', 'guild-1', '2026-01-01T00:00:00.000Z');
