@@ -163,7 +163,7 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
       sql: `
         UPDATE hunt_submissions
         SET status = ?, reviewed_at = CURRENT_TIMESTAMP,
-            reviewer_id = ?, safety_flag = COALESCE(safety_flag, ?)
+            reviewer_id = ?, rejection_reason = ?
         WHERE id = ? AND status IN ('pending', 'flagged')
       `,
       args: [
