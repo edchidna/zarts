@@ -1,34 +1,165 @@
 'use strict';
 
-const { MAIN_RANKS, OFFICER_RANKS, AUXILIARY_DEPARTMENTS } = require('../ranks/ranks');
 const { ensureMember } = require('../../database/repositories/members');
 const { promoteMember } = require('../../database/repositories/promotions');
 const {
   checkPromotionEligibility,
   checkAuxiliaryPromotionEligibility
 } = require('../trials/eligibility');
+const {
+  MAIN_RANKS,
+  OFFICER_RANKS,
+  AUXILIARY_DEPARTMENTS,
+  getRankRoleId
+} = require('../ranks/ranks');
 const { syncPendingRankRoles } = require('../ranks/role-sync');
-const { isCommandAllowed } = require('../../permissions/command-permissions');
-const { denyInteraction } = require('../../permissions/denial');
+const { publishPromotionDecree } = require('./decree');
+const { denyInteraction, isCommandAllowed } = require('../../permissions/denial');
 
-function resolvePromotionRole(config, category, departmentKey, rankKey) {
-  if (category === 'main') {
-    const rank = MAIN_RANKS.find(item => item.key === rankKey);
-    return rank ? config.rankRoles[rank.roleConfigKey] || null : null;
+const BROTHERHOODS = Object.freeze({
+  firefist: 'Firefist Brotherhood',
+  eagle: 'Eagle Brotherhood',
+  windspeaker: 'Windspeaker Brotherhood',
+  spearpoint: 'Spearpoint Brotherhood'
+});
+
+const BROTHERHOODS_BY_RANK = Object.freeze({
+  main: Object.freeze({
+    battle_brother: ['firefist', 'eagle'],
+    veteran: ['firefist', 'eagle'],
+    bladeguard_veteran: ['spearpoint'],
+    sternguard_veteran: ['spearpoint']
+  }),
+  officer: Object.freeze({
+    sergeant: ['firefist', 'eagle', 'windspeaker'],
+    veteran_sergeant: ['firefist', 'eagle', 'windspeaker', 'spearpoint'],
+    lieutenant: ['firefist', 'eagle', 'windspeaker', 'spearpoint'],
+    khan: ['firefist', 'eagle', 'windspeaker', 'spearpoint']
+  })
+});
+
+const AUXILIARY_AFFILIATIONS = Object.freeze({
+  techmarines: Object.freeze({
+    key: 'brotherhood_of_the_forge',
+    name: 'Brotherhood of the Forge'
+  }),
+  chaplains: Object.freeze({
+    key: 'reclusiam_of_the_storm',
+    name: 'Reclusiam of the Storm'
+  }),
+  stormseers: Object.freeze({
+    key: 'brotherhood_of_the_storm',
+    name: 'Brotherhood of the Storm'
+  }),
+  emchis: Object.freeze({
+    key: 'apothecarion_of_the_khan',
+    name: 'Apothecarion of the Khan'
+  })
+});
+
+function getPermittedBrotherhoods(category, rankKey) {
+  return (BROTHERHOODS_BY_RANK[category]?.[rankKey] || [])
+    .map(key => ({ key, name: BROTHERHOODS[key] }));
+}
+
+function getPermittedAuxiliaryAffiliation(departmentKey) {
+  return AUXILIARY_AFFILIATIONS[departmentKey] || null;
+}
+
+function getRankName(category, rankKey, departmentKey = null) {
+  const ranks = category === 'main'
+    ? MAIN_RANKS
+    : category === 'officer'
+      ? OFFICER_RANKS
+      : (AUXILIARY_DEPARTMENTS[departmentKey] || []);
+  return ranks.find(rank => rank.key === rankKey)?.name || null;
+}
+
+function getSignerRank(member, config) {
+  const hierarchy = [
+    [config.roles.greatKhan, 'Great Khan'],
+    [config.roles.administrator, 'Administrator'],
+    [config.roles.highOfficer, 'High Officer'],
+    [config.roles.auxiliaryOfficer, 'Auxiliary Officer'],
+    [config.roles.nco, 'NCO']
+  ];
+  return hierarchy.find(([roleId]) => roleId && member.roles.cache.has(roleId))?.[1] || null;
+}
+
+function filterChoices(choices, focusedValue) {
+  const query = String(focusedValue || '').trim().toLowerCase();
+  return choices
+    .filter(choice => !query || choice.name.toLowerCase().includes(query))
+    .slice(0, 25)
+    .map(choice => ({ name: choice.name, value: choice.value }));
+}
+
+async function handlePromotionAutocomplete(interaction, config, permissionPolicy) {
+  if (!interaction.guild) {
+    await interaction.respond([]);
+    return;
   }
-  if (category === 'officer') {
-    const rank = OFFICER_RANKS.find(item => item.key === rankKey);
-    return rank ? config.rankRoles[rank.roleConfigKey] || null : null;
+
+  const actor = await interaction.guild.members.fetch(interaction.user.id);
+  if (!permissionPolicy.canPromote(actor)) {
+    await interaction.respond([]);
+    return;
   }
-  if (category === 'auxiliary') {
-    const rank = AUXILIARY_DEPARTMENTS[departmentKey]?.find(item => item.key === rankKey);
-    return rank ? config.auxiliaryRoles[departmentKey]?.[rank.roleConfigKey] || null : null;
+
+  const focused = interaction.options.getFocused(true);
+  const category = interaction.options.getSubcommand();
+  const choices = [];
+
+  if (focused.name === 'brotherhood' && (category === 'main' || category === 'officer')) {
+    const rankKey = interaction.options.getString('rank');
+    choices.push(...getPermittedBrotherhoods(category, rankKey).map(item => ({
+      name: item.name,
+      value: item.key
+    })));
+  } else if (focused.name === 'rank' && category === 'auxiliary') {
+    const departmentKey = interaction.options.getString('department');
+    choices.push(...(AUXILIARY_DEPARTMENTS[departmentKey] || []).map(rank => ({
+      name: rank.name,
+      value: rank.key
+    })));
+  } else if (focused.name === 'affiliation' && category === 'auxiliary') {
+    const departmentKey = interaction.options.getString('department');
+    const affiliation = getPermittedAuxiliaryAffiliation(departmentKey);
+    if (affiliation) choices.push({ name: affiliation.name, value: affiliation.key });
   }
-  return null;
+
+  await interaction.respond(filterChoices(choices, focused.value));
+}
+
+function getPreviousRoleId(config, category, departmentKey, currentRank) {
+  if (!currentRank || currentRank === 'none') return null;
+  return getRankRoleId(config, category, departmentKey, currentRank);
+}
+
+function formatEligibilityFailure(eligibility) {
+  return [
+    '**Promotion eligibility not met.**',
+    'Required rank: ' + (eligibility.requiredRank || '—'),
+    'Current rank: ' + (eligibility.currentRank || '—'),
+    'Required AAR Points: ' + (eligibility.requiredPoints ?? '—'),
+    'Current AAR Points: ' + (eligibility.currentPoints ?? '—'),
+    eligibility.reason || ''
+  ].filter(Boolean).join('\n');
 }
 
 function registerPromotionCommands(client, config, permissionPolicy) {
   client.on('interactionCreate', async interaction => {
+    if (interaction.isAutocomplete()) {
+      if (interaction.commandName !== 'promotion') return;
+      try {
+        await handlePromotionAutocomplete(interaction, config, permissionPolicy);
+      } catch (error) {
+        console.error('Promotion autocomplete failed:', error);
+        await interaction.respond([]).catch(() => {});
+      }
+      return;
+    }
+
     if (!interaction.isChatInputCommand() || interaction.commandName !== 'promotion') return;
 
     try {
@@ -37,113 +168,202 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         return;
       }
 
+      if (!interaction.guild) {
+        await interaction.reply({
+          content: 'Promotions can only be managed inside the Chapter server.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      const category = interaction.options.getSubcommand();
       const targetUser = interaction.options.getUser('member', true);
-      const subcommand = interaction.options.getSubcommand();
-      const category = subcommand === 'main'
-        ? 'main'
-        : subcommand === 'officer'
-          ? 'officer'
-          : subcommand === 'auxiliary'
-            ? 'auxiliary'
-            : null;
+      if (targetUser.bot) {
+        await interaction.reply({
+          content: 'Bot accounts cannot receive Chapter promotions.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      const target = await interaction.guild.members.fetch(targetUser.id);
+      await ensureMember(
+        target.id,
+        interaction.guild.id,
+        target.joinedAt?.toISOString() || null
+      );
+
+      const actor = await interaction.guild.members.fetch(interaction.user.id);
+      const actorRankName = getSignerRank(actor, config);
+      if (!actorRankName) {
+        await interaction.reply({
+          content: 'Your Chapter rank could not be verified for the promotion signature.',
+          ephemeral: true
+        });
+        return;
+      }
+
       const rankKey = interaction.options.getString('rank', true);
       const departmentKey = category === 'auxiliary'
         ? interaction.options.getString('department', true)
         : null;
-      const reason = interaction.options.getString('reason', false);
-
-      if (targetUser.bot) {
-        await interaction.reply({ content: 'Bot accounts cannot receive Chapter rank promotions.', ephemeral: true });
+      const rankName = getRankName(category, rankKey, departmentKey);
+      if (!rankName) {
+        await interaction.reply({
+          content: 'The selected rank is not valid for this promotion category.',
+          ephemeral: true
+        });
         return;
       }
 
-      const targetMember = await interaction.guild.members.fetch(targetUser.id);
-      await ensureMember(
-        targetMember.id,
-        interaction.guild.id,
-        targetMember.joinedAt?.toISOString() || null
-      );
-
-      let eligibility;
-      if (!category) {
-        await interaction.reply({ content: 'Invalid promotion category.', ephemeral: true });
-        return;
-      }
+      let affiliationKey;
+      let affiliationName;
+      let additionalRoleId;
 
       if (category === 'auxiliary') {
-        eligibility = await checkAuxiliaryPromotionEligibility(
-          targetUser.id,
-          departmentKey,
-          rankKey
-        );
+        const affiliation = getPermittedAuxiliaryAffiliation(departmentKey);
+        const selectedAffiliation = interaction.options.getString('affiliation', true);
+        if (!affiliation || selectedAffiliation !== affiliation.key) {
+          await interaction.reply({
+            content: 'Select the Auxiliary affiliation assigned to the chosen department.',
+            ephemeral: true
+          });
+          return;
+        }
+
+        affiliationKey = affiliation.key;
+        affiliationName = affiliation.name;
+        additionalRoleId = config.auxiliaryAffiliationRoles?.[departmentKey] || null;
       } else {
-        eligibility = await checkPromotionEligibility(targetUser.id, rankKey);
+        const permitted = getPermittedBrotherhoods(category, rankKey);
+        const selectedBrotherhood = interaction.options.getString('brotherhood', true);
+        const selected = permitted.find(item => item.key === selectedBrotherhood);
+        if (!selected) {
+          await interaction.reply({
+            content: 'That Brotherhood is not available for the selected rank.',
+            ephemeral: true
+          });
+          return;
+        }
+
+        affiliationKey = selected.key;
+        affiliationName = selected.name;
+        additionalRoleId = config.brotherhoodRoles?.[selected.key] || null;
       }
+
+      if (!additionalRoleId) {
+        await interaction.reply({
+          content: 'The selected affiliation role is not configured yet. No promotion has been recorded.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      const eligibility = category === 'auxiliary'
+        ? await checkAuxiliaryPromotionEligibility(target.id, departmentKey, rankKey)
+        : await checkPromotionEligibility(target.id, rankKey);
 
       if (!eligibility.eligible) {
         await interaction.reply({
-          content: [
-            `**Promotion unavailable for <@${targetUser.id}>.**`,
-            eligibility.reason || 'The required conditions have not been met.',
-            `Current rank: ${eligibility.currentRank || 'none'}`,
-            eligibility.requiredRank ? `Required rank: ${eligibility.requiredRank}` : null,
-            eligibility.currentPoints !== undefined ? `Current AAR Points: ${eligibility.currentPoints}` : null,
-            eligibility.requiredPoints !== undefined ? `Required AAR Points: ${eligibility.requiredPoints}` : null
-          ].filter(Boolean).join('\n'),
+          content: formatEligibilityFailure(eligibility),
           ephemeral: true
         });
         return;
       }
 
-      const roleId = resolvePromotionRole(config, category, departmentKey, rankKey);
+      const roleId = getRankRoleId(config, category, departmentKey, rankKey);
       if (!roleId) {
         await interaction.reply({
-          content: 'The Discord role for this rank is not configured. No promotion was recorded.',
+          content: 'The selected rank role is not configured. No promotion has been recorded.',
           ephemeral: true
         });
         return;
       }
 
-      const previousRoleId = resolvePromotionRole(
+      const previousRoleId = getPreviousRoleId(
         config,
         category,
         departmentKey,
         eligibility.currentRank
       );
+      const reason = interaction.options.getString('reason', false)?.trim() || null;
+
       const result = await promoteMember({
-        userId: targetUser.id,
+        userId: target.id,
         newRankKey: rankKey,
         actorUserId: interaction.user.id,
+        actorRankName,
         reason,
         category,
         departmentKey,
         roleId,
-        previousRoleId
+        previousRoleId,
+        additionalRoleId,
+        affiliationKey,
+        affiliationName,
+        rankName
       });
 
       if (result.status !== 'promoted') {
+        const messages = {
+          member_not_found: 'The selected member does not have an active Chapter record.',
+          different_auxiliary_department: 'A member cannot be promoted into a different Auxiliary Department.',
+          unchanged: 'The member already holds that rank.'
+        };
         await interaction.reply({
-          content: `Promotion could not be completed: ${result.status.replaceAll('_', ' ')}.`,
+          content: messages[result.status] || 'The promotion could not be recorded.',
           ephemeral: true
         });
         return;
       }
 
-      const roleSync = await syncPendingRankRoles(client, interaction.guildId, targetUser.id);
-      const failed = roleSync.some(item => item.status === 'failed');
+      const roleResults = await syncPendingRankRoles(
+        client,
+        config.discord.guildId,
+        target.id
+      ).catch(error => {
+        console.error('Immediate promotion role synchronization failed:', error);
+        return [{ status: 'failed', error: error.message }];
+      });
+      const storedRankKey = category === 'main'
+        ? rankKey
+        : category === 'officer'
+          ? 'officer:' + rankKey
+          : 'auxiliary:' + departmentKey + ':' + rankKey;
+      const roleResult = roleResults.find(item => item.rankKey === storedRankKey);
+      const roleFailed = !roleResult || roleResult.status !== 'granted';
+
+      // Publish the approved decree even if Discord role assignment failed.
+      // The officer is privately told when manual role assignment is required.
+      const decreeResult = result.decreeId
+        ? await publishPromotionDecree(client, config, result.decreeId)
+        : { status: 'not_created' };
+
+      const response = [
+        'Promotion recorded for <@' + target.id + '>.',
+        '**New rank:** ' + rankName,
+        '**Affiliation:** ' + affiliationName,
+        '**Signed by:** ' + actorRankName + ' <@' + actor.id + '>',
+        roleFailed
+          ? '**Role assignment:** one or more role changes failed. The decree was still processed; manually assign the missing role if the retry does not succeed.'
+          : '**Role assignment:** completed.',
+        decreeResult.status === 'published'
+          ? '**Promotion decree:** published in <#' + config.channels.promotion + '>.'
+          : decreeResult.status === 'pending_template'
+            ? '**Promotion decree:** waiting for the exact approved promotion text to be configured. No replacement wording was invented.'
+            : '**Promotion decree:** publication is pending retry; the promotion record is saved.'
+      ];
 
       await interaction.reply({
-        content: failed
-          ? `Promotion to **${rankKey.replaceAll('_', ' ')}** was recorded for <@${targetUser.id}>, but Discord could not complete every role change. Pending changes have been saved for retry.`
-          : `<@${targetUser.id}> has been promoted to **${rankKey.replaceAll('_', ' ')}**.`,
+        content: response.join('\n'),
         ephemeral: true,
-        allowedMentions: { users: [targetUser.id] }
+        allowedMentions: { parse: [] }
       });
     } catch (error) {
       console.error('Promotion command failed:', error);
       if (!interaction.replied && !interaction.deferred) {
         await interaction.reply({
-          content: 'The promotion could not be completed. Please try again later.',
+          content: 'The promotion could not be completed. No success was reported.',
           ephemeral: true
         }).catch(() => {});
       }
@@ -151,4 +371,13 @@ function registerPromotionCommands(client, config, permissionPolicy) {
   });
 }
 
-module.exports = { registerPromotionCommands, resolvePromotionRole };
+module.exports = {
+  registerPromotionCommands,
+  getPermittedBrotherhoods,
+  getPermittedAuxiliaryAffiliation,
+  getRankName,
+  getSignerRank,
+  handlePromotionAutocomplete,
+  BROTHERHOODS,
+  AUXILIARY_AFFILIATIONS
+};
