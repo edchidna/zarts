@@ -11,7 +11,10 @@ async function deployCommands() {
       .setDescription('Check whether Zarts is online.'),
     new SlashCommandBuilder()
       .setName('help')
-      .setDescription('Show available Zarts commands.')
+      .setDescription('Show available Zarts commands.'),
+    new SlashCommandBuilder()
+      .setName('aar-panel')
+      .setDescription('Publish the Chapter After Action Report panel.')
   ].map(command => command.toJSON());
 
   const rest = new REST({ version: '10' }).setToken(config.discord.token);
