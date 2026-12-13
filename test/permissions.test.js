@@ -75,8 +75,12 @@ test('Honor and AAR review permissions follow the approved Chapter hierarchy', (
   assert.equal(policy.canViewHonorList(member('nco-user', ['nco'])), false);
   assert.equal(policy.canManageHonorSettings(member('high-user', ['high'])), false);
   assert.equal(policy.canManageHonorSettings(member('admin-user', ['admin'])), true);
+  assert.equal(policy.canReviewAar(member('nco-user', ['nco'])), true);
+  assert.equal(policy.canReviewAar(member('aux-user', ['aux'])), true);
+  assert.equal(policy.canReviewAar(member('high-user', ['high'])), true);
   assert.equal(policy.canReviewAar(member('admin-user', ['admin'])), true);
-  assert.equal(policy.canReviewAar(member('high-user', ['high'])), false);
+  assert.equal(policy.canReviewAar(member('khan-user', ['great'])), true);
+  assert.equal(policy.canReviewAar(member('ordinary-user')), false);
 });
 
 test('only High Officer and above can resolve Hunt reward discrepancies', () => {
