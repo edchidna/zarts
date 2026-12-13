@@ -184,6 +184,14 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
           reason: `Approved AAR #${reportId}`,
           actorUserId: reviewerId
         });
+        await tx.execute({
+          sql: `
+            INSERT OR IGNORE INTO aar_resource_awards
+              (user_id, report_id, details_json)
+            VALUES (?, ?, ?)
+          `,
+          args: [userId, Number(reportId), String(report.details_json || '{}')]
+        });
       }
     }
 
