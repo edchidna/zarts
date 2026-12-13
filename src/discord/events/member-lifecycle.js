@@ -9,8 +9,11 @@ const {
   deleteMemberData,
   reconcileGuildMembers
 } = require('../../database/repositories/members');
+const { getMemberProfile } = require('../../database/repositories/profile');
+const { queueRoleAction } = require('../../database/repositories/role-actions');
+const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 
-function registerMemberLifecycle(client) {
+function registerMemberLifecycle(client, config) {
   client.on(Events.GuildMemberAdd, async member => {
     if (member.user.bot) return;
     try {
@@ -19,7 +22,17 @@ function registerMemberLifecycle(client) {
         member.guild.id,
         member.joinedAt?.toISOString() || new Date().toISOString()
       );
-      console.log(`Registered returning/new member ${member.id} as a Neophyte baseline.`);
+      const neophyteRoleId = config.rankRoles.neophyte;
+      if (neophyteRoleId && !member.roles.cache.has(neophyteRoleId)) {
+        await queueRoleAction({
+          userId: member.id,
+          roleId: neophyteRoleId,
+          actionType: 'add',
+          reason: 'New or returning member Neophyte baseline'
+        });
+        await syncPendingRoleActions(client, member.guild.id, member.id);
+      }
+      console.log('Registered returning/new member ' + member.id + ' as a Neophyte baseline.');
     } catch (error) {
       console.error(`Could not register joining member ${member.id}:`, error);
     }
@@ -66,14 +79,29 @@ function registerMemberLifecycle(client) {
             guild.id,
             member.joinedAt?.toISOString() || null
           );
+          const profile = await getMemberProfile(member.id);
+          const neophyteRoleId = config.rankRoles.neophyte;
+          if (
+            profile?.main_rank_key === 'neophyte' &&
+            neophyteRoleId &&
+            !member.roles.cache.has(neophyteRoleId)
+          ) {
+            await queueRoleAction({
+              userId: member.id,
+              roleId: neophyteRoleId,
+              actionType: 'add',
+              reason: 'Neophyte role reconciliation'
+            });
+          }
         }
 
         const result = await reconcileGuildMembers(
           guild.id,
           humanMembers.map(member => member.id)
         );
+        const roleActions = await syncPendingRoleActions(readyClient, guild.id);
         console.log(
-          `Member reconciliation for guild ${guild.id}: checked ${result.checked}, removed ${result.departed} departed record(s).`
+          `Member reconciliation for guild ${guild.id}: checked ${result.checked}, removed ${result.departed} departed record(s); ${roleActions.filter(item => item.status === 'completed').length} role action(s) completed.`
         );
       } catch (error) {
         console.error(
