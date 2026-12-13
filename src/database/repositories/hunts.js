@@ -249,8 +249,21 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
   });
 }
 
+async function getHuntRewardGrant({ submissionId, userId, roleId }) {
+  const result = await execute({
+    sql: `
+      SELECT id, submission_id, user_id, role_id, grant_status
+      FROM hunt_reward_grants
+      WHERE submission_id = ? AND user_id = ? AND role_id = ?
+      LIMIT 1
+    `,
+    args: [submissionId, userId, roleId]
+  });
+  return result.rows[0] || null;
+}
+
 async function updateHuntRewardGrant({ submissionId, userId, roleId, status }) {
-  if (!['granted', 'conflict', 'failed'].includes(status)) {
+  if (!['granted', 'conflict', 'failed', 'revoked'].includes(status)) {
     throw new TypeError('Invalid Hunt reward grant status.');
   }
   await execute({
@@ -265,6 +278,7 @@ async function updateHuntRewardGrant({ submissionId, userId, roleId, status }) {
 
 module.exports = {
   createHuntSubmission,
+  getHuntRewardGrant,
   getHuntSubmissionByMessageId,
   updateHuntEvidenceArchive,
   attachHuntReviewReferences,
