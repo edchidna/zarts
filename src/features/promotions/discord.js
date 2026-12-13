@@ -10,7 +10,9 @@ const {
   MAIN_RANKS,
   OFFICER_RANKS,
   AUXILIARY_DEPARTMENTS,
-  getRankRoleId
+  getRankRoleId,
+  getOfficerRank,
+  getAuxiliaryRank
 } = require('../ranks/ranks');
 const { syncPendingRankRoles } = require('../ranks/role-sync');
 const { publishPromotionDecree } = require('./decree');
@@ -132,9 +134,26 @@ async function handlePromotionAutocomplete(interaction, config, permissionPolicy
   await interaction.respond(filterChoices(choices, focused.value));
 }
 
+function getPromotionRoleId(config, category, departmentKey, rankKey) {
+  if (category === 'main') {
+    return getRankRoleId(config, rankKey);
+  }
+  if (category === 'officer') {
+    const rank = getOfficerRank(rankKey);
+    return rank ? config.rankRoles?.[rank.roleConfigKey] || null : null;
+  }
+  if (category === 'auxiliary') {
+    const rank = getAuxiliaryRank(departmentKey, rankKey);
+    return rank
+      ? config.auxiliaryRoles?.[departmentKey]?.[rank.roleConfigKey] || null
+      : null;
+  }
+  return null;
+}
+
 function getPreviousRoleId(config, category, departmentKey, currentRank) {
   if (!currentRank || currentRank === 'none') return null;
-  return getRankRoleId(config, category, departmentKey, currentRank);
+  return getPromotionRoleId(config, category, departmentKey, currentRank);
 }
 
 function formatEligibilityFailure(eligibility) {
@@ -272,7 +291,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         return;
       }
 
-      const roleId = getRankRoleId(config, category, departmentKey, rankKey);
+      const roleId = getPromotionRoleId(config, category, departmentKey, rankKey);
       if (!roleId) {
         await interaction.reply({
           content: 'The selected rank role is not configured. No promotion has been recorded.',
@@ -391,6 +410,8 @@ module.exports = {
   getPermittedAuxiliaryAffiliation,
   getRankName,
   getSignerRank,
+  getPromotionRoleId,
+  getPreviousRoleId,
   handlePromotionAutocomplete,
   BROTHERHOODS,
   AUXILIARY_AFFILIATIONS
