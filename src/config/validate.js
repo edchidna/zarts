@@ -63,6 +63,12 @@ function getConfigurationWarnings(config) {
 
   if (HUNT_CHALLENGES.length === 0) {
     warnings.push('Hunt challenge catalogue is empty; no Hunt challenge can currently be submitted.');
+  } else {
+    for (const challenge of HUNT_CHALLENGES) {
+      if (challenge.rewardRoleEnv && !config.huntRewardRoles?.[challenge.key]) {
+        warnings.push(`Hunt reward role is not configured for ${challenge.name}.`);
+      }
+    }
   }
 
   return warnings;
