@@ -61,6 +61,17 @@ function validateChallenge(challenge) {
   if (!Array.isArray(challenge.fields) || challenge.fields.length > 2) {
     throw new TypeError('Hunt forms support at most two challenge-specific fields in addition to the standard fields.');
   }
+  const completerMin = challenge.completerMin ?? 1;
+  const completerMax = challenge.completerMax ?? 3;
+  if (
+    !Number.isInteger(completerMin) ||
+    !Number.isInteger(completerMax) ||
+    completerMin < 1 ||
+    completerMax < completerMin ||
+    completerMax > 3
+  ) {
+    throw new TypeError('Hunt completer limits must be between one and three.');
+  }
   for (const field of challenge.fields) {
     if (!/^[a-z0-9_]{2,32}$/.test(field.id) || !field.label) {
       throw new TypeError('Every Hunt form field requires a valid ID and label.');
