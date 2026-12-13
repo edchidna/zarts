@@ -824,6 +824,20 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(anonymizedGraduation.rows[0].approving_officer_id, 'former_member');
 
+    const honorActorReferences = await database.execute({
+      sql: `
+        SELECT
+          SUM(CASE WHEN awarded_by = 'reviewer' OR revoked_by = 'reviewer' THEN 1 ELSE 0 END) AS old_refs,
+          SUM(CASE WHEN awarded_by = 'former_member' THEN 1 ELSE 0 END) AS awarded_refs,
+          SUM(CASE WHEN revoked_by = 'former_member' THEN 1 ELSE 0 END) AS revoked_refs
+        FROM honor_awards
+        WHERE user_id = 'submitter'
+      `
+    });
+    assert.equal(Number(honorActorReferences.rows[0].old_refs || 0), 0);
+    assert.equal(Number(honorActorReferences.rows[0].awarded_refs), 4);
+    assert.equal(Number(honorActorReferences.rows[0].revoked_refs), 1);
+
     await deleteMemberData('submitter');
     assert.deepEqual(
       await getMemberResourceTotals('aar-shared-survivor'),
