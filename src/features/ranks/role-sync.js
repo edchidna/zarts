@@ -74,11 +74,36 @@ async function syncPendingRankRoles(client, guildId, userId = null) {
 function registerRankRoleSync(client, config) {
   client.once('ready', async () => {
     try {
+      const reconciliation = await client.waitForMemberReconciliation?.(config.discord.guildId);
+      if (reconciliation && reconciliation.status !== 'complete') {
+        console.warn(
+          'Rank role recovery skipped because startup member reconciliation was ' +
+          reconciliation.status + '.'
+        );
+        return;
+      }
       const results = await syncPendingRankRoles(client, config.discord.guildId);
       const failed = results.filter(result => result.status === 'failed').length;
       console.log(`Rank role recovery completed: ${results.length - failed} granted, ${failed} failed.`);
     } catch (error) {
       console.error('Rank role recovery could not complete:', error);
+    }
+  });
+
+  client.on('shardResume', async shardId => {
+    const guild = client.guilds.cache.find(item => item.shardId === shardId && item.id === config.discord.guildId);
+    if (!guild) return;
+    try {
+      const reconciliation = await client.waitForMemberReconciliation?.(guild.id);
+      if (reconciliation && reconciliation.status !== 'complete') {
+        console.warn('Post-reconnect rank role recovery skipped because member reconciliation was ' + reconciliation.status + '.');
+        return;
+      }
+      const results = await syncPendingRankRoles(client, guild.id);
+      const failed = results.filter(result => result.status === 'failed').length;
+      console.log(`Post-reconnect rank role recovery completed: ${results.length - failed} granted, ${failed} failed.`);
+    } catch (error) {
+      console.error('Post-reconnect rank role recovery failed:', error);
     }
   });
 }
