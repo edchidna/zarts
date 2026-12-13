@@ -97,7 +97,7 @@ The report, report overview, Hunt overview, leaderboard, promotion, NCO Review a
 ## Content deliberately left pending
 
 - Hunt challenge catalogue: no challenge names, requirements, scoring or reward roles have been invented.
-- Neophyte graduation decree: publication remains pending until the exact approved decree wording is added. It requires placeholders for the graduate tag(s), approving officer mention and the officer's rank at approval time; publication is nonce-protected and restart-idempotent.
+- Neophyte graduation decree: the exact approved wording and Markdown layout are built in. It supports one or two graduates as `A & B`, includes the Windspeaker Brotherhood role mention, and is signed by the officer who approved the third/final Trial. Publication is nonce-protected and restart-idempotent.
 - Promotion decree copy: add the exact approved Chapter promotion draft to `PROMOTION_DECREE_TEMPLATE`, using `{{MEMBER}}`, `{{RANK}}`, `{{BROTHERHOOD}}`, `{{SIGNER}}` and `{{SIGNER_RANK}}`.
 - Brotherhood/affiliation role IDs still missing: Spearpoint Brotherhood and the four auxiliary affiliation roles. Their menu options are defined, but the bot refuses to record a promotion until the selected role ID is configured.
 
