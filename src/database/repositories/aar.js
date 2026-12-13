@@ -88,6 +88,29 @@ async function getAarReportByReviewMessageId(messageId) {
   return result.rows[0] || null;
 }
 
+async function updateAarEvidenceArchive(reportId, archivedFiles) {
+  if (!Array.isArray(archivedFiles)) throw new TypeError('Archived evidence must be an array.');
+
+  await withTransaction(async tx => {
+    for (const file of archivedFiles) {
+      await tx.execute({
+        sql: `
+          UPDATE aar_evidence
+          SET file_url = ?, content_type = ?, file_size = ?
+          WHERE report_id = ? AND file_name = ?
+        `,
+        args: [
+          file.fileUrl,
+          file.contentType || null,
+          Number.isInteger(file.fileSize) ? file.fileSize : null,
+          reportId,
+          file.fileName
+        ]
+      });
+    }
+  });
+}
+
 async function attachAarReviewReferences(reportId, { messageId, evidenceThreadId }) {
   await execute({
     sql: `
@@ -176,6 +199,7 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
 module.exports = {
   createAarReport,
   getAarReportByReviewMessageId,
+  updateAarEvidenceArchive,
   attachAarReviewReferences,
   reviewAarReport,
   normalizeParticipants
