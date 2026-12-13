@@ -42,13 +42,25 @@ function registerHonorCommands(client, permissionPolicy) {
           return;
         }
 
+        try {
+          await interaction.guild.members.fetch(target.id);
+        } catch {
+          await interaction.reply({
+            content: 'Only current Chapter members can receive Honors.',
+            ephemeral: true
+          });
+          return;
+        }
+
         const result = await giveHonor({
           honorKey,
           userId: target.id,
           actorUserId: interaction.user.id
         });
         await interaction.reply({
-          content: `<@${target.id}> has been awarded **${honorLabel(honor)}**.`,
+          content: result.status === 'awarded'
+            ? `<@${target.id}> has been awarded **${honorLabel(honor)}**.`
+            : `<@${target.id}> already holds an active **${honorLabel(honor)}** award.`,
           allowedMentions: { users: [target.id] }
         });
         return;
