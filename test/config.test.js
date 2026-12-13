@@ -88,7 +88,9 @@ test('confirmed White Scars channel and role IDs have safe defaults', () => {
     assert.equal(config.brotherhoodRoles.windspeaker, '1579874768352575740');
     assert.equal(config.brotherhoodRoles.spearpoint, null);
     assert.equal(config.auxiliaryAffiliationRoles.techmarines, null);
-    assert.equal(config.promotionDecreeTemplate, '');
+    assert.ok(config.promotionDecreeTemplate.startsWith('**PROMOTION DECREE**'));
+    assert.ok(config.promotionDecreeTemplate.includes('**Elevation to {{RANK}}**'));
+    assert.ok(config.promotionDecreeTemplate.includes('{{SIGNER}} — *{{SIGNER_RANK}}*'));
     assert.ok(config.graduationDecreeTemplate.startsWith('**PROMOTION DECREE**'));
     assert.ok(config.graduationDecreeTemplate.includes('**Elevation to Scout of the Windspeaker Brotherhood**'));
     assert.ok(config.graduationDecreeTemplate.includes('***For Emperor and the Khan!***'));
