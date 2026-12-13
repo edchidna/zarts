@@ -22,8 +22,10 @@ const { registerRoleActionSync } = require('./features/ranks/role-actions');
 const { registerTrialReview } = require('./discord/events/trial-review');
 const { registerPromotionCommands } = require('./features/promotions/discord');
 const { registerAuditCommands } = require('./features/audit/discord');
+const { createScheduler } = require('./jobs/scheduler');
 
 let client;
+let scheduler = null;
 let shuttingDown = false;
 let shutdownPromise = null;
 
@@ -99,6 +101,8 @@ async function start() {
   });
 
   await client.login(config.discord.token);
+  scheduler = createScheduler(client, config);
+  scheduler.start();
 }
 
 async function shutdown(signal) {
@@ -107,6 +111,7 @@ async function shutdown(signal) {
 
   shutdownPromise = (async () => {
     console.log(`Received ${signal}; shutting down Zarts.`);
+    scheduler?.stop();
     if (client) {
       client.destroy();
       client = null;
