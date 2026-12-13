@@ -13,7 +13,7 @@ Automated validation currently runs on Node.js 22 through GitHub Actions. The la
 
 Still dependent on exact Chapter content or Discord configuration:
 - Hunt challenge catalogue and each challenge's requirements/rewards.
-- Exact approved Neophyte graduation decree text.
+- Exact approved Neophyte graduation decree text (now embedded unchanged in the bot).
 - Exact approved promotion decree template.
 - Remaining unconfigured Trial review/panel channel IDs and auxiliary affiliation/rank role IDs.
 
