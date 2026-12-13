@@ -9,6 +9,7 @@ const {
 } = require('../../database/repositories/members');
 const { queueRoleAction } = require('../../database/repositories/role-actions');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
+const { inferMemberProgressionFromRoles } = require('../../features/ranks/bootstrap');
 
 function registerMemberLifecycle(client, config) {
   const targetGuildId = String(config.discord.guildId);
@@ -51,21 +52,48 @@ function registerMemberLifecycle(client, config) {
     if (member.guild.id !== targetGuildId || member.user.bot) return;
     try {
       await enqueueGuildOperation(member.guild.id, async () => {
-        await ensureMember(
+        const memberState = await ensureMember(
           member.id,
           member.guild.id,
           member.joinedAt?.toISOString() || new Date().toISOString()
         );
-        const neophyteRoleId = config.rankRoles.neophyte;
-        if (neophyteRoleId && !member.roles.cache.has(neophyteRoleId)) {
-          await queueRoleAction({
-            userId: member.id,
-            roleId: neophyteRoleId,
-            actionType: 'add',
-            reason: 'New or returning member Neophyte baseline'
-          });
+
+        if (memberState.created || memberState.rejoined) {
+          const baselineReason = 'New or returning member Neophyte baseline';
+          const neophyteRoleId = config.rankRoles.neophyte;
+          const whiteScarsRoleId = config.rankRoles.whiteScars;
+          const rolesToClear = new Set([
+            ...Object.values(config.rankRoles || {}),
+            ...Object.values(config.brotherhoodRoles || {}),
+            ...Object.values(config.auxiliaryAffiliationRoles || {}),
+            ...Object.values(config.auxiliaryRoles || {}).flatMap(roles =>
+              Object.values(roles || {})
+            )
+          ].filter(roleId =>
+            roleId &&
+            roleId !== neophyteRoleId &&
+            roleId !== whiteScarsRoleId
+          ));
+
+          if (neophyteRoleId) {
+            await queueRoleAction({
+              userId: member.id,
+              roleId: neophyteRoleId,
+              actionType: 'add',
+              reason: baselineReason
+            });
+          }
+          for (const roleId of rolesToClear) {
+            await queueRoleAction({
+              userId: member.id,
+              roleId,
+              actionType: 'remove',
+              reason: baselineReason
+            });
+          }
           await syncPendingRoleActions(client, member.guild.id, member.id);
         }
+
         console.log('Registered returning/new member ' + member.id + ' as a Neophyte baseline.');
       });
     } catch (error) {
@@ -115,10 +143,15 @@ function registerMemberLifecycle(client, config) {
 
       const humanMembers = [...fetchedMembers.values()].filter(member => !member.user.bot);
       for (const member of humanMembers) {
+        const progression = inferMemberProgressionFromRoles(member, config);
+        for (const warning of progression.warnings) {
+          console.warn('[Zarts member bootstrap] ' + warning);
+        }
         await ensureMember(
           member.id,
           guild.id,
-          member.joinedAt?.toISOString() || null
+          member.joinedAt?.toISOString() || null,
+          progression
         );
       }
 
