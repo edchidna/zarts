@@ -4,6 +4,11 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { Events } = require('discord.js');
 const { registerMemberLifecycle } = require('../src/discord/events/member-lifecycle');
+const { getMemberIdsByRank } = require('../src/database/repositories/members');
+
+test('member repository exports the rank lookup required by startup reconciliation', () => {
+  assert.equal(typeof getMemberIdsByRank, 'function');
+});
 
 test('gateway resume checks only guilds on the resumed shard', async () => {
   const listeners = new Map();
