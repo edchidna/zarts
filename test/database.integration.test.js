@@ -23,6 +23,7 @@ const promotions = require('../src/database/repositories/promotions');
 const audit = require('../src/database/repositories/audit');
 const hunts = require('../src/database/repositories/hunts');
 const rankProgression = require('../src/database/repositories/rank-progression');
+const trials = require('../src/database/repositories/trials');
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zarts-test-'));
@@ -31,7 +32,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: `file:${databasePath}` });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009']);
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
@@ -39,6 +40,9 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     await ensureMember('hunt-submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('hunt-completer', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('rank-test', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('neophyte-test', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('neophyte-shared', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('submitter-leaves', 'guild-1', '2026-01-01T00:00:00.000Z');
     await database.execute({
       sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = 'rank-test'"
     });
@@ -172,6 +176,65 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(duplicateHunt.status, 'flagged');
     assert.deepEqual(duplicateHunt.duplicateIds, [hunt.submissionId]);
 
+    const roleIds = {
+      neophyte: 'role-neophyte',
+      scout: 'role-scout',
+      whiteScars: 'role-white-scars',
+      windspeaker: 'role-windspeaker'
+    };
+    for (const trialKey of ['trial_1', 'trial_2', 'trial_3']) {
+      const trialId = await trials.createTrialSubmission({
+        trialSystem: 'neophyte',
+        trialKey,
+        submitterId: 'neophyte-test',
+        completerIds: ['neophyte-test'],
+        participantIds: [],
+        details: {},
+        evidence: [{
+          fileName: `${trialKey}.png`,
+          fileUrl: `https://example.invalid/${trialKey}.png`,
+          fileSize: 100
+        }]
+      });
+      const trialReview = await trials.reviewTrialSubmission({
+        submissionId: trialId,
+        reviewerId: trialKey === 'trial_1' ? 'neophyte-test' : 'reviewer',
+        decision: 'approved',
+        roleIds
+      });
+      assert.equal(trialReview.status, 'approved');
+      if (trialKey === 'trial_3') {
+        assert.deepEqual(trialReview.graduatedUserIds, ['neophyte-test']);
+      }
+    }
+    const graduated = await database.execute({
+      sql: "SELECT main_rank_key FROM members WHERE user_id = 'neophyte-test'"
+    });
+    assert.equal(graduated.rows[0].main_rank_key, 'scout');
+    const graduationActions = await database.execute({
+      sql: "SELECT COUNT(*) AS count FROM role_reconciliation_actions WHERE user_id = 'neophyte-test'"
+    });
+    assert.equal(Number(graduationActions.rows[0].count), 4);
+
+    const sharedTrialId = await trials.createTrialSubmission({
+      trialSystem: 'neophyte',
+      trialKey: 'trial_1',
+      submitterId: 'submitter-leaves',
+      completerIds: ['submitter-leaves', 'neophyte-shared'],
+      participantIds: ['neophyte-shared'],
+      evidence: [{
+        fileName: 'shared-trial.png',
+        fileUrl: 'https://example.invalid/shared-trial.png',
+        fileSize: 100
+      }]
+    });
+    await trials.reviewTrialSubmission({
+      submissionId: sharedTrialId,
+      reviewerId: 'reviewer',
+      decision: 'approved',
+      roleIds
+    });
+
     const activeEvent = await doubleAar.startDoubleAarEvent({
       actorUserId: 'reviewer',
       durationHours: 2
@@ -251,6 +314,24 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.deepEqual(JSON.parse(details.rows[0].details_json), {
       participantIds: ['submitter']
     });
+
+    await deleteMemberData('submitter-leaves');
+    const retainedSharedProgress = await database.execute({
+      sql: `
+        SELECT COUNT(*) AS count FROM trial_progress
+        WHERE user_id = 'neophyte-shared' AND trial_system = 'neophyte'
+      `
+    });
+    assert.equal(Number(retainedSharedProgress.rows[0].count), 1);
+
+    await deleteMemberData('hunt-submitter');
+    const retainedHuntReward = await database.execute({
+      sql: `
+        SELECT COUNT(*) AS count FROM hunt_reward_grants
+        WHERE user_id = 'hunt-completer' AND grant_status = 'granted'
+      `
+    });
+    assert.equal(Number(retainedHuntReward.rows[0].count), 1);
   } finally {
     await database.closeDatabase();
     fs.rmSync(directory, { recursive: true, force: true });
