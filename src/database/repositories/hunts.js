@@ -117,6 +117,29 @@ async function getHuntSubmissionByMessageId(messageId) {
   return result.rows[0] || null;
 }
 
+async function updateHuntEvidenceArchive(submissionId, archivedFiles) {
+  if (!Array.isArray(archivedFiles)) throw new TypeError('Archived Hunt evidence must be an array.');
+
+  await withTransaction(async tx => {
+    for (const file of archivedFiles) {
+      await tx.execute({
+        sql: `
+          UPDATE hunt_evidence
+          SET file_url = ?, content_type = ?, file_size = ?
+          WHERE submission_id = ? AND file_name = ?
+        `,
+        args: [
+          file.fileUrl,
+          file.contentType || null,
+          Number.isInteger(file.fileSize) ? file.fileSize : null,
+          submissionId,
+          file.fileName
+        ]
+      });
+    }
+  });
+}
+
 async function attachHuntReviewReferences(submissionId, { messageId, evidenceThreadId }) {
   await execute({
     sql: `
@@ -243,6 +266,7 @@ async function updateHuntRewardGrant({ submissionId, userId, roleId, status }) {
 module.exports = {
   createHuntSubmission,
   getHuntSubmissionByMessageId,
+  updateHuntEvidenceArchive,
   attachHuntReviewReferences,
   reviewHuntSubmission,
   updateHuntRewardGrant
