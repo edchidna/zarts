@@ -301,6 +301,12 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       decision: 'approved'
     });
     assert.equal(huntApproved.status, 'approved');
+    const firstHuntPointChange = huntApproved.participants.find(item => item.userId === 'hunt-completer');
+    assert.deepEqual(firstHuntPointChange.pointChange, {
+      previousTotal: 0,
+      awardedPoints: 7,
+      newTotal: 7
+    });
     assert.equal(await getMemberAarPoints('hunt-completer'), 7);
 
     const huntGrant = await database.execute({
@@ -368,6 +374,12 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       ['hunt-completer', 'hunt-submitter'].sort()
     );
     assert.deepEqual(duplicateHuntReview.alreadyRewardedUserIds, ['hunt-completer']);
+    const duplicateCompleterChange = duplicateHuntReview.participants.find(item => item.userId === 'hunt-completer');
+    assert.deepEqual(duplicateCompleterChange.pointChange, {
+      previousTotal: 7,
+      awardedPoints: 0,
+      newTotal: 7
+    });
     assert.equal(await getMemberAarPoints('hunt-completer'), 7);
     const duplicateRewardGrant = await database.execute({
       sql: 'SELECT COUNT(*) AS count FROM hunt_reward_grants WHERE submission_id = ?',
