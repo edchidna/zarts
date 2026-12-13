@@ -4,6 +4,7 @@ require('dotenv').config();
 
 const { APPROVED_GRADUATION_DECREE_TEMPLATE } = require('../features/neophyte-trials/decree-template');
 const { APPROVED_PROMOTION_DECREE_TEMPLATE } = require('../features/promotions/decree-template');
+const { HUNT_CHALLENGES } = require('../features/hunts/catalogue');
 
 const REQUIRED_VARIABLES = [
   'DISCORD_TOKEN',
@@ -43,6 +44,16 @@ function loadConfig() {
   }
 
   const database = loadDatabaseConfig();
+  const huntRewardRoles = Object.freeze(Object.fromEntries(
+    HUNT_CHALLENGES
+      .filter(challenge => challenge.rewardRoleEnv || challenge.rewardRoleId)
+      .map(challenge => [
+        challenge.key,
+        challenge.rewardRoleEnv
+          ? readOptionalId(challenge.rewardRoleEnv)
+          : challenge.rewardRoleId
+      ])
+  ));
 
   return Object.freeze({
     discord: Object.freeze({
@@ -88,6 +99,7 @@ function loadConfig() {
       officerLieutenant: readOptionalId('LIEUTENANT_ROLE_ID') || '1579801129544585277',
       officerKhan: readOptionalId('KHAN_ROLE_ID') || '1579801033138241626'
     }),
+    huntRewardRoles,
     brotherhoodRoles: Object.freeze({
       firefist: readOptionalId('FIREFIST_BROTHERHOOD_ROLE_ID') || '1579874076745273535',
       eagle: readOptionalId('EAGLE_BROTHERHOOD_ROLE_ID') || '1580228956467236935',
