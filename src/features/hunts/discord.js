@@ -380,7 +380,7 @@ async function submitHunt(interaction, config, challenge) {
       await alertNco(
         interaction.client,
         config,
-        `HUNT SAFETY FLAG — Submission #${result.submissionId}\nChallenge: ${challenge.name}\nCompleter overlap: ${result.duplicateIds.join(', ')}\nThis is an automatic flag for manual review, not a finding of fraud. Review the submission in <#${reviewChannelId}>.`
+        `HUNT SAFETY FLAG — Submission #${result.submissionId}\nChallenge: ${challenge.name}\nCompleter overlap: ${result.duplicateIds.join(', ')}\nThis is an automatic flag for manual review, not a finding of fraud.\nReview: https://discord.com/channels/${interaction.guild.id}/${reviewChannelId}/${message.id}${overviewMessage ? `\nOverview: https://discord.com/channels/${interaction.guild.id}/${overviewMessage.channelId}/${overviewMessage.id}` : ''}`
       );
     }
 
