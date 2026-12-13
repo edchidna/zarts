@@ -116,3 +116,14 @@ test('remote Turso configuration requires an auth token', () => {
     assert.throws(() => loadConfig(), /TURSO_AUTH_TOKEN is required/);
   });
 });
+
+test('configuration rejects malformed Discord application and guild IDs', () => {
+  withCleanEnvironment(() => {
+    process.env.DISCORD_TOKEN = 'test-token';
+    process.env.CLIENT_ID = 'not-a-snowflake';
+    process.env.GUILD_ID = '23456789012345678';
+    process.env.TURSO_DATABASE_URL = 'file:./zarts-test.db';
+
+    assert.throws(() => loadConfig(), /numeric Discord snowflake: CLIENT_ID/);
+  });
+});
