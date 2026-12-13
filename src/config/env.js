@@ -71,7 +71,40 @@ function loadConfig() {
       bladeguardVeteran: readOptionalId('BLADEGUARD_VETERAN_ROLE_ID') || '1580595769914957824',
       sternguardVeteran: readOptionalId('STERNGUARD_VETERAN_ROLE_ID') || '1580595850986397777',
       whiteScars: readOptionalId('WHITE_SCARS_ROLE_ID') || '1579799438954725477',
-      windspeaker: readOptionalId('WINDSPEAKER_ROLE_ID') || '1579874768352575740'
+      windspeaker: readOptionalId('WINDSPEAKER_ROLE_ID') || '1579874768352575740',
+      officerSergeant: readOptionalId('SERGEANT_ROLE_ID'),
+      officerVeteranSergeant: readOptionalId('VETERAN_SERGEANT_ROLE_ID'),
+      officerLieutenant: readOptionalId('LIEUTENANT_ROLE_ID'),
+      officerKhan: readOptionalId('KHAN_ROLE_ID')
+    }),
+    auxiliaryRoles: Object.freeze({
+      techmarines: Object.freeze({
+        masterOfTheForge: readOptionalId('MASTER_OF_THE_FORGE_ROLE_ID'),
+        forgeLord: readOptionalId('FORGE_LORD_ROLE_ID'),
+        seniorTechmarine: readOptionalId('SENIOR_TECHMARINE_ROLE_ID'),
+        techmarine: readOptionalId('TECHMARINE_ROLE_ID'),
+        techAspirant: readOptionalId('TECH_ASPIRANT_ROLE_ID')
+      }),
+      chaplains: Object.freeze({
+        voiceOfTheStorm: readOptionalId('VOICE_OF_THE_STORM_ROLE_ID'),
+        reclusiarch: readOptionalId('RECLUSIARCH_ROLE_ID'),
+        seniorChaplain: readOptionalId('SENIOR_CHAPLAIN_ROLE_ID'),
+        chaplain: readOptionalId('CHAPLAIN_ROLE_ID'),
+        judiciar: readOptionalId('JUDICIAR_ROLE_ID')
+      }),
+      stormseers: Object.freeze({
+        masterOfLore: readOptionalId('MASTER_OF_LORE_ROLE_ID'),
+        highStormseer: readOptionalId('HIGH_STORMSEER_ROLE_ID'),
+        seniorStormseer: readOptionalId('SENIOR_STORMSEER_ROLE_ID'),
+        stormseer: readOptionalId('STORMSEER_ROLE_ID'),
+        stormAspirant: readOptionalId('STORM_ASPIRANT_ROLE_ID')
+      }),
+      emchis: Object.freeze({
+        chiefEmchi: readOptionalId('CHIEF_EMCHI_ROLE_ID'),
+        seniorEmchi: readOptionalId('SENIOR_EMCHI_ROLE_ID'),
+        emchi: readOptionalId('EMCHI_ROLE_ID'),
+        emchiAspirant: readOptionalId('EMCHI_ASPIRANT_ROLE_ID')
+      })
     }),
     authorizedUsers: Object.freeze({
       spearpointOfficer: readOptionalId('SPEARPOINT_OFFICER_USER_ID') || '1581332000965656616',
