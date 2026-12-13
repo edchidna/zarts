@@ -1,0 +1,302 @@
+'use strict';
+
+const { execute, withTransaction } = require('../client');
+
+function uniqueIds(values, label) {
+  if (!Array.isArray(values)) throw new TypeError(`${label} must be an array.`);
+  return [...new Set(values.filter(value => typeof value === 'string' && value.length > 0))];
+}
+
+async function createTrialSubmission(input) {
+  if (!input?.trialSystem || !input.trialKey || !input.submitterId) {
+    throw new TypeError('Trial system, trial key and applicant are required.');
+  }
+  if (!['neophyte', 'advanced', 'officer'].includes(input.trialSystem)) {
+    throw new TypeError('Invalid trial system.');
+  }
+
+  const completerIds = uniqueIds(input.completerIds || [], 'Completers');
+  const participantIds = uniqueIds(
+    [input.submitterId, ...(input.participantIds || [])],
+    'Participants'
+  );
+  const evidence = input.evidence || [];
+
+  if (input.trialSystem === 'neophyte') {
+    if (!['trial_1', 'trial_2', 'trial_3'].includes(input.trialKey)) {
+      throw new TypeError('Invalid Neophyte Trial selection.');
+    }
+    if (completerIds.length < 1 || completerIds.length > 2) {
+      throw new RangeError('A Neophyte Trial submission requires one or two completers.');
+    }
+  } else if (completerIds.length !== 1 || completerIds[0] !== input.submitterId) {
+    throw new TypeError('Only the applicant receives Advanced/Officer Trial credit.');
+  }
+
+  if (participantIds.length > 3) {
+    throw new RangeError('A Trial squad cannot exceed three participants.');
+  }
+  if (completerIds.some(id => !participantIds.includes(id))) {
+    throw new TypeError('Every completer must also be a participant.');
+  }
+  if (evidence.length < 1 || evidence.length > 6) {
+    throw new RangeError('A Trial requires between one and six evidence files.');
+  }
+
+  return withTransaction(async tx => {
+    const inserted = await tx.execute({
+      sql: `
+        INSERT INTO trial_submissions
+          (trial_system, trial_key, submitter_id, completers_json,
+           participants_json, details_json)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `,
+      args: [
+        input.trialSystem,
+        input.trialKey,
+        input.submitterId,
+        JSON.stringify(completerIds),
+        JSON.stringify(participantIds),
+        JSON.stringify(input.details || {})
+      ]
+    });
+    const submissionId = Number(inserted.lastInsertRowid);
+
+    for (const userId of participantIds) {
+      await tx.execute({
+        sql: `
+          INSERT INTO trial_submission_members
+            (submission_id, user_id, is_completer, is_submitter)
+          VALUES (?, ?, ?, ?)
+        `,
+        args: [
+          submissionId,
+          userId,
+          completerIds.includes(userId) ? 1 : 0,
+          userId === input.submitterId ? 1 : 0
+        ]
+      });
+    }
+
+    for (const file of evidence) {
+      if (!file?.fileName || !file?.fileUrl) {
+        throw new TypeError('Each Trial evidence item requires a file name and URL.');
+      }
+      await tx.execute({
+        sql: `
+          INSERT INTO trial_evidence
+            (submission_id, file_name, file_url, content_type, file_size)
+          VALUES (?, ?, ?, ?, ?)
+        `,
+        args: [
+          submissionId,
+          file.fileName,
+          file.fileUrl,
+          file.contentType || null,
+          Number.isInteger(file.fileSize) ? file.fileSize : null
+        ]
+      });
+    }
+
+    return submissionId;
+  });
+}
+
+async function getTrialSubmissionByMessageId(messageId) {
+  const result = await execute({
+    sql: 'SELECT * FROM trial_submissions WHERE review_message_id = ? LIMIT 1',
+    args: [messageId]
+  });
+  return result.rows[0] || null;
+}
+
+async function attachTrialReviewReferences(submissionId, { messageId, evidenceThreadId }) {
+  await execute({
+    sql: `
+      UPDATE trial_submissions
+      SET review_message_id = ?, evidence_thread_id = ?
+      WHERE id = ? AND status = 'pending'
+    `,
+    args: [messageId || null, evidenceThreadId || null, submissionId]
+  });
+}
+
+async function reviewTrialSubmission({
+  submissionId,
+  reviewerId,
+  decision,
+  roleIds = {}
+}) {
+  if (!Number.isInteger(Number(submissionId)) || !reviewerId) {
+    throw new TypeError('A valid Trial submission ID and reviewer are required.');
+  }
+  if (!['approved', 'rejected'].includes(decision)) {
+    throw new TypeError('Decision must be approved or rejected.');
+  }
+
+  return withTransaction(async tx => {
+    const result = await tx.execute({
+      sql: 'SELECT * FROM trial_submissions WHERE id = ?',
+      args: [Number(submissionId)]
+    });
+    const submission = result.rows[0];
+    if (!submission) return { status: 'not_found' };
+    if (submission.status !== 'pending') return { status: 'already_reviewed' };
+
+    const membersResult = await tx.execute({
+      sql: `
+        SELECT user_id, is_completer, is_submitter
+        FROM trial_submission_members WHERE submission_id = ?
+      `,
+      args: [Number(submissionId)]
+    });
+    const members = membersResult.rows.map(row => ({
+      userId: String(row.user_id),
+      isCompleter: Number(row.is_completer) === 1,
+      isSubmitter: Number(row.is_submitter) === 1
+    }));
+
+    const reviewerIsParticipant = members.some(member => member.userId === reviewerId);
+    const allowedNeophyteSelfApproval =
+      submission.trial_system === 'neophyte' &&
+      submission.submitter_id === reviewerId;
+    if (reviewerIsParticipant && !allowedNeophyteSelfApproval) {
+      return { status: 'self_review' };
+    }
+
+    const updated = await tx.execute({
+      sql: `
+        UPDATE trial_submissions
+        SET status = ?, reviewed_at = CURRENT_TIMESTAMP, reviewer_id = ?
+        WHERE id = ? AND status = 'pending'
+      `,
+      args: [decision, reviewerId, Number(submissionId)]
+    });
+    if (Number(updated.rowsAffected || 0) !== 1) return { status: 'already_reviewed' };
+
+    const graduatedUserIds = [];
+    let progressAdded = 0;
+
+    if (decision === 'approved') {
+      const completers = members.filter(member => member.isCompleter);
+      for (const completer of completers) {
+        const insertedProgress = await tx.execute({
+          sql: `
+            INSERT INTO trial_progress
+              (user_id, trial_system, trial_key, submission_id)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_id, trial_system, trial_key) DO NOTHING
+          `,
+          args: [
+            completer.userId,
+            submission.trial_system,
+            submission.trial_key,
+            Number(submissionId)
+          ]
+        });
+        progressAdded += Number(insertedProgress.rowsAffected || 0);
+
+        if (submission.trial_system === 'neophyte') {
+          const progressResult = await tx.execute({
+            sql: `
+              SELECT COUNT(DISTINCT trial_key) AS completed
+              FROM trial_progress
+              WHERE user_id = ? AND trial_system = 'neophyte'
+            `,
+            args: [completer.userId]
+          });
+          const completed = Number(progressResult.rows[0]?.completed || 0);
+          if (completed >= 3) {
+            const memberResult = await tx.execute({
+              sql: 'SELECT main_rank_key FROM members WHERE user_id = ?',
+              args: [completer.userId]
+            });
+            if (memberResult.rows[0]?.main_rank_key === 'neophyte') {
+              await tx.execute({
+                sql: `
+                  UPDATE members
+                  SET main_rank_key = 'scout', updated_at = CURRENT_TIMESTAMP
+                  WHERE user_id = ?
+                `,
+                args: [completer.userId]
+              });
+
+              await tx.execute({
+                sql: `
+                  INSERT INTO promotion_history
+                    (user_id, previous_rank_key, new_rank_key, actor_user_id, reason)
+                  VALUES (?, 'neophyte', 'scout', ?, 'Graduated after all three Neophyte Trials')
+                `,
+                args: [completer.userId, reviewerId]
+              });
+
+              const graduationRoleActions = [
+                { roleId: roleIds.scout, actionType: 'add', reason: 'Neophyte graduation' },
+                { roleId: roleIds.whiteScars, actionType: 'add', reason: 'Neophyte graduation' },
+                { roleId: roleIds.windspeaker, actionType: 'add', reason: 'Neophyte graduation' },
+                { roleId: roleIds.neophyte, actionType: 'remove', reason: 'Neophyte graduation' }
+              ].filter(action => action.roleId);
+
+              for (const action of graduationRoleActions) {
+                await tx.execute({
+                  sql: `
+                    INSERT INTO role_reconciliation_actions
+                      (user_id, role_id, action_type, reason)
+                    VALUES (?, ?, ?, ?)
+                    ON CONFLICT(user_id, role_id, action_type, reason) DO NOTHING
+                  `,
+                  args: [completer.userId, action.roleId, action.actionType, action.reason]
+                });
+              }
+
+              await tx.execute({
+                sql: `
+                  INSERT INTO neophyte_graduations
+                    (user_id, third_trial_submission_id, approving_officer_id)
+                  VALUES (?, ?, ?)
+                  ON CONFLICT(user_id) DO NOTHING
+                `,
+                args: [completer.userId, Number(submissionId), reviewerId]
+              });
+
+              graduatedUserIds.push(completer.userId);
+            }
+          }
+        }
+      }
+    }
+
+    await tx.execute({
+      sql: `
+        INSERT INTO audit_log (event_type, actor_user_id, details_json)
+        VALUES (?, ?, ?)
+      `,
+      args: [
+        decision === 'approved' ? 'trial_approved' : 'trial_rejected',
+        reviewerId,
+        JSON.stringify({
+          submissionId: Number(submissionId),
+          trialSystem: submission.trial_system,
+          trialKey: submission.trial_key,
+          progressAdded,
+          graduatedUserIds
+        })
+      ]
+    });
+
+    return {
+      status: decision,
+      trialSystem: submission.trial_system,
+      trialKey: submission.trial_key,
+      progressAdded,
+      graduatedUserIds
+    };
+  });
+}
+
+module.exports = {
+  createTrialSubmission,
+  getTrialSubmissionByMessageId,
+  attachTrialReviewReferences,
+  reviewTrialSubmission
+};
