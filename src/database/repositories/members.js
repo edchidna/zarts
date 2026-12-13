@@ -111,10 +111,19 @@ async function deleteMemberData(userId) {
       args: [userId]
     });
 
-    // Audit records are member-linked personal history and are removed with
-    // the departing member. Records about unrelated members remain intact.
+    // Preserve protected audit-cleanup receipts while anonymizing the actor.
     await tx.execute({
-      sql: 'DELETE FROM audit_log WHERE actor_user_id = ? OR target_user_id = ?',
+      sql: `UPDATE audit_log
+            SET actor_user_id = 'former_member'
+            WHERE event_type = 'audit_cleanup' AND actor_user_id = ?`,
+      args: [userId]
+    });
+
+    // Other member-linked audit history is removed with the departing member.
+    await tx.execute({
+      sql: `DELETE FROM audit_log
+            WHERE (actor_user_id = ? OR target_user_id = ?)
+              AND event_type <> 'audit_cleanup'`,
       args: [userId, userId]
     });
 
