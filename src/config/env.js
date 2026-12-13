@@ -44,10 +44,11 @@ function loadConfig() {
     }),
     channels: Object.freeze({
       report: readOptionalId('REPORT_CHANNEL_ID'),
+      reportOverview: readOptionalId('REPORT_OVERVIEW_CHANNEL_ID') || '1579904228086915182',
       aarReview: readOptionalId('REVIEW_CHANNEL_ID'),
       leaderboard: readOptionalId('LEADERBOARD_CHANNEL_ID'),
       huntReview: readOptionalId('HUNT_REVIEW_CHANNEL_ID'),
-      ncoReview: readOptionalId('NCO_REVIEW_CHANNEL_ID'),
+      ncoReview: readOptionalId('NCO_REVIEW_CHANNEL_ID') || '1581296602000261220',
       neophyteTrialPanel: readOptionalId('NEOPHYTE_TRIAL_PANEL_CHANNEL_ID'),
       neophyteTrialReview: readOptionalId('NEOPHYTE_TRIAL_REVIEW_CHANNEL_ID'),
       advancedTrialPanel: readOptionalId('ADVANCED_TRIAL_PANEL_CHANNEL_ID'),
