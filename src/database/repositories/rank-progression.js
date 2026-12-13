@@ -33,8 +33,12 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
     const nextRankKey = member.main_rank_key === 'scout'
       ? 'battle_brother'
       : 'proven_warrior';
+    const previousRank = getRank(member.main_rank_key);
     const nextRank = getRank(nextRankKey);
     const roleId = approvedReport.rankRoleIds?.[nextRank.roleConfigKey] || null;
+    const previousRoleId = previousRank
+      ? approvedReport.rankRoleIds?.[previousRank.roleConfigKey] || null
+      : null;
     if (!roleId) {
       return {
         status: 'role_not_configured',
@@ -69,17 +73,18 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
     if (roleId) {
       await tx.execute({
         sql: `
-          INSERT INTO rank_role_grants (user_id, rank_key, role_id)
-          VALUES (?, ?, ?)
+          INSERT INTO rank_role_grants (user_id, rank_key, role_id, previous_role_id)
+          VALUES (?, ?, ?, ?)
           ON CONFLICT(user_id, rank_key) DO UPDATE SET
             role_id = excluded.role_id,
+            previous_role_id = excluded.previous_role_id,
             grant_status = CASE
               WHEN rank_role_grants.grant_status = 'granted' THEN 'granted'
               ELSE 'pending'
             END,
             updated_at = CURRENT_TIMESTAMP
         `,
-        args: [userId, nextRankKey, roleId]
+        args: [userId, nextRankKey, roleId, previousRoleId]
       });
     }
 
