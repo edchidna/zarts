@@ -2,30 +2,53 @@
 
 const { execute, withTransaction } = require('../client');
 
-async function promoteMember({ userId, newRankKey, actorUserId, reason = null }) {
+const RANK_COLUMNS = Object.freeze({
+  main: 'main_rank_key',
+  officer: 'officer_rank_key',
+  auxiliary: 'auxiliary_rank_key'
+});
+
+async function promoteMember({
+  userId,
+  newRankKey,
+  actorUserId,
+  reason = null,
+  category = 'main',
+  roleId = null
+}) {
   if (!userId || !newRankKey || !actorUserId) {
     throw new TypeError('Member, new rank and promoting officer are required.');
   }
+  const rankColumn = RANK_COLUMNS[category];
+  if (!rankColumn) throw new TypeError('Invalid promotion category.');
 
   return withTransaction(async tx => {
     const memberResult = await tx.execute({
-      sql: 'SELECT main_rank_key FROM members WHERE user_id = ? AND membership_status = ?',
-      args: [userId, 'active']
+      sql: `SELECT ${rankColumn} AS current_rank
+            FROM members WHERE user_id = ? AND membership_status = 'active'`,
+      args: [userId]
     });
     const member = memberResult.rows[0];
     if (!member) return { status: 'member_not_found' };
 
-    const previousRankKey = String(member.main_rank_key);
+    const previousRankKey = member.current_rank ? String(member.current_rank) : 'none';
     if (previousRankKey === newRankKey) return { status: 'unchanged' };
 
     await tx.execute({
       sql: `
         UPDATE members
-        SET main_rank_key = ?, updated_at = CURRENT_TIMESTAMP
+        SET ${rankColumn} = ?, updated_at = CURRENT_TIMESTAMP
         WHERE user_id = ?
       `,
       args: [newRankKey, userId]
     });
+
+    const storedPrevious = category === 'main'
+      ? previousRankKey
+      : `${category}:${previousRankKey}`;
+    const storedNew = category === 'main'
+      ? newRankKey
+      : `${category}:${newRankKey}`;
 
     await tx.execute({
       sql: `
@@ -33,8 +56,25 @@ async function promoteMember({ userId, newRankKey, actorUserId, reason = null })
           (user_id, previous_rank_key, new_rank_key, actor_user_id, reason)
         VALUES (?, ?, ?, ?, ?)
       `,
-      args: [userId, previousRankKey, newRankKey, actorUserId, reason]
+      args: [userId, storedPrevious, storedNew, actorUserId, reason]
     });
+
+    if (roleId) {
+      await tx.execute({
+        sql: `
+          INSERT INTO rank_role_grants (user_id, rank_key, role_id)
+          VALUES (?, ?, ?)
+          ON CONFLICT(user_id, rank_key) DO UPDATE SET
+            role_id = excluded.role_id,
+            grant_status = CASE
+              WHEN rank_role_grants.grant_status = 'granted' THEN 'granted'
+              ELSE 'pending'
+            END,
+            updated_at = CURRENT_TIMESTAMP
+        `,
+        args: [userId, storedNew, roleId]
+      });
+    }
 
     await tx.execute({
       sql: `
@@ -44,11 +84,23 @@ async function promoteMember({ userId, newRankKey, actorUserId, reason = null })
       args: [
         actorUserId,
         userId,
-        JSON.stringify({ previousRankKey, newRankKey, reason })
+        JSON.stringify({
+          category,
+          previousRankKey,
+          newRankKey,
+          reason,
+          roleId
+        })
       ]
     });
 
-    return { status: 'promoted', previousRankKey, newRankKey };
+    return {
+      status: 'promoted',
+      category,
+      previousRankKey,
+      newRankKey,
+      roleId
+    };
   });
 }
 
