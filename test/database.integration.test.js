@@ -24,6 +24,7 @@ const audit = require('../src/database/repositories/audit');
 const hunts = require('../src/database/repositories/hunts');
 const rankProgression = require('../src/database/repositories/rank-progression');
 const trials = require('../src/database/repositories/trials');
+const trialEligibility = require('../src/features/trials/eligibility');
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zarts-test-'));
@@ -43,6 +44,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     await ensureMember('neophyte-test', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('neophyte-shared', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('submitter-leaves', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('veteran-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('officer-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
     await database.execute({
       sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = 'rank-test'"
     });
@@ -198,6 +201,62 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(advancedTrialReview.status, 'approved');
     assert.equal(await getMemberAarPoints('rank-test'), 55);
     assert.equal(await getMemberAarPoints('reviewer'), 0);
+
+    await database.execute({
+      sql: "UPDATE members SET main_rank_key = 'proven_warrior' WHERE user_id = 'veteran-candidate'"
+    });
+    await database.execute({
+      sql: `
+        INSERT INTO aar_point_ledger (user_id, source_type, source_id, points)
+        VALUES ('veteran-candidate', 'manual_adjustment', 'veteran-500', 500)
+      `
+    });
+    const veteranEligibility = await trialEligibility.checkAdvancedTrialEligibility(
+      'veteran-candidate',
+      'veteran',
+      { provenWarrior: 'role-proven-warrior' },
+      ['role-proven-warrior']
+    );
+    assert.equal(veteranEligibility.eligible, true);
+    const veteranPromotionBeforeTrial = await trialEligibility.checkPromotionEligibility(
+      'veteran-candidate',
+      'veteran'
+    );
+    assert.equal(veteranPromotionBeforeTrial.eligible, false);
+    await database.execute({
+      sql: `
+        INSERT INTO trial_progress (user_id, trial_system, trial_key, submission_id)
+        VALUES ('veteran-candidate', 'advanced', 'veteran', 991)
+      `
+    });
+    assert.equal(
+      (await trialEligibility.checkPromotionEligibility('veteran-candidate', 'veteran')).eligible,
+      true
+    );
+
+    await database.execute({
+      sql: "UPDATE members SET main_rank_key = 'battle_brother' WHERE user_id = 'officer-candidate'"
+    });
+    await database.execute({
+      sql: `
+        INSERT INTO aar_point_ledger (user_id, source_type, source_id, points)
+        VALUES ('officer-candidate', 'manual_adjustment', 'officer-250', 250)
+      `
+    });
+    assert.equal(
+      (await trialEligibility.checkOfficerTrialEligibility('officer-candidate', 'sergeant')).eligible,
+      true
+    );
+    await database.execute({
+      sql: `
+        INSERT INTO trial_progress (user_id, trial_system, trial_key, submission_id)
+        VALUES ('officer-candidate', 'officer', 'sergeant', 992)
+      `
+    });
+    assert.equal(
+      (await trialEligibility.checkPromotionEligibility('officer-candidate', 'sergeant')).eligible,
+      true
+    );
 
     const roleIds = {
       neophyte: 'role-neophyte',
