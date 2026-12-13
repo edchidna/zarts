@@ -67,6 +67,58 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.deepEqual(escalationChannels, ['aar-review-channel']);
     assert.deepEqual(escalationResult, { checked: 0, notified: 0 });
 
+    const existingProgression = {
+      mainRankKey: 'battle_brother',
+      officerRankKey: 'lieutenant',
+      auxiliaryDepartmentKey: 'techmarines',
+      auxiliaryRankKey: 'forge_lord'
+    };
+    await ensureMember(
+      'bootstrap-test',
+      'guild-1',
+      '2026-01-01T00:00:00.000Z',
+      existingProgression
+    );
+    await ensureMember(
+      'bootstrap-test',
+      'guild-1',
+      '2026-01-01T00:00:00.000Z',
+      { mainRankKey: 'neophyte' }
+    );
+    const bootstrappedMember = await database.execute({
+      sql: `SELECT main_rank_key, officer_rank_key, auxiliary_department_key, auxiliary_rank_key
+            FROM members WHERE user_id = 'bootstrap-test'`
+    });
+    assert.deepEqual(bootstrappedMember.rows[0], {
+      main_rank_key: 'battle_brother',
+      officer_rank_key: 'lieutenant',
+      auxiliary_department_key: 'techmarines',
+      auxiliary_rank_key: 'forge_lord'
+    });
+
+    await ensureMember(
+      'bootstrap-rejoin-test',
+      'guild-1',
+      '2026-01-01T00:00:00.000Z',
+      existingProgression
+    );
+    await ensureMember(
+      'bootstrap-rejoin-test',
+      'guild-1',
+      '2026-02-01T00:00:00.000Z',
+      existingProgression
+    );
+    const resetProgression = await database.execute({
+      sql: `SELECT main_rank_key, officer_rank_key, auxiliary_department_key, auxiliary_rank_key
+            FROM members WHERE user_id = 'bootstrap-rejoin-test'`
+    });
+    assert.deepEqual(resetProgression.rows[0], {
+      main_rank_key: 'neophyte',
+      officer_rank_key: null,
+      auxiliary_department_key: null,
+      auxiliary_rank_key: null
+    });
+
     await ensureMember('secondary-server-user', 'guild-1', '2026-01-01T00:00:00.000Z');
     const memberLifecycleHandlers = new Map();
     const memberLifecycleClient = {
