@@ -65,3 +65,10 @@ test('Honor and AAR review permissions follow the approved Chapter hierarchy', (
   assert.equal(policy.canReviewAar(member('admin-user', ['admin'])), true);
   assert.equal(policy.canReviewAar(member('high-user', ['high'])), false);
 });
+
+test('only High Officer and above can resolve Hunt reward discrepancies', () => {
+  const policy = createPermissionPolicy(config);
+  assert.equal(policy.canResolveHuntRewardConflict(member('high-user', ['high'])), true);
+  assert.equal(policy.canResolveHuntRewardConflict(member('aux-user', ['aux'])), false);
+  assert.equal(policy.canResolveHuntRewardConflict(member('nco-user', ['nco'])), false);
+});
