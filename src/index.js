@@ -41,6 +41,7 @@ let shutdownPromise = null;
 
 async function start() {
   const config = loadConfig();
+  logConfigurationWarnings(config);
   const permissionPolicy = createPermissionPolicy(config);
 
   // Database readiness is required before the bot can accept Discord events.
