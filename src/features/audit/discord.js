@@ -45,7 +45,15 @@ function registerAuditCommands(client, permissionPolicy) {
         const subcommand = interaction.options.getSubcommand();
         if (subcommand === 'view') {
           await interaction.deferReply({ ephemeral: true });
-          const rows = await getAuditEntries({ limit: 10000 });
+          const rows = [];
+          const pageSize = 10000;
+          let offset = 0;
+          while (true) {
+            const page = await getAuditEntries({ limit: pageSize, offset });
+            rows.push(...page);
+            if (page.length < pageSize) break;
+            offset += pageSize;
+          }
           const content = formatAuditLog(rows);
           const file = new AttachmentBuilder(Buffer.from(content, 'utf8'), {
             name: `zarts-audit-log-${new Date().toISOString().slice(0, 10)}.txt`
