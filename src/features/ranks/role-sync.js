@@ -1,5 +1,7 @@
 'use strict';
 
+const { Events } = require('discord.js');
+
 const {
   getPendingRankRoleGrants,
   updateRankRoleGrant
@@ -73,7 +75,7 @@ async function syncPendingRankRoles(client, guildId, userId = null) {
 }
 
 function registerRankRoleSync(client, config) {
-  client.once('ready', async () => {
+  client.once(Events.ClientReady, async () => {
     try {
       if (typeof client.waitForMemberReconciliation !== 'function') {
         console.warn('Rank role recovery skipped: member reconciliation readiness is unavailable.');
@@ -95,7 +97,7 @@ function registerRankRoleSync(client, config) {
     }
   });
 
-  client.on('shardResume', async shardId => {
+  client.on(Events.ShardResume, async shardId => {
     const guild = client.guilds.cache.find(item => item.shardId === shardId && item.id === config.discord.guildId);
     if (!guild) return;
     try {
