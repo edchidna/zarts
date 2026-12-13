@@ -117,68 +117,6 @@ async function createHonorIconLayers(items, x) {
   return layers;
 }
 
-async function createFangIconLayers(armouryDataTotal) {
-  const armouryTotal = Math.max(0, Number(armouryDataTotal) || 0);
-  const fangCounts = {
-    brass: Math.floor(armouryTotal / 750),
-    silver: Math.floor(armouryTotal / 1250),
-    gold: Math.floor(armouryTotal / 1750),
-    rustic: Math.floor(armouryTotal / 3000)
-  };
-
-  const fangImages = [
-    { file: 'Brass Wolf Fang.png', count: fangCounts.brass },
-    { file: 'Silver Wolf Fang.png', count: fangCounts.silver },
-    { file: 'Gold Wolf Fang.png', count: fangCounts.gold },
-    { file: 'Rustic Wolf Fang.png', count: fangCounts.rustic }
-  ];
-
-  const layers = [];
-  let currentX = 85;
-  const iconSize = 75;
-  const pairGap = -20;
-  const pairSpacing = -20;
-  const iconY = 875;
-
-  for (const fang of fangImages) {
-    if (fang.count <= 0) continue;
-    const imagePath = path.join(ASSETS_DIRECTORY, fang.file);
-    if (!fs.existsSync(imagePath)) continue;
-
-    try {
-      const imageBuffer = await sharp(imagePath, { limitInputPixels: 4_000_000 })
-        .resize(iconSize, iconSize, { fit: 'contain' })
-        .png()
-        .toBuffer();
-      layers.push({ input: imageBuffer, left: currentX, top: iconY });
-
-      const countSvg = Buffer.from(
-        '<svg xmlns="http://www.w3.org/2000/svg" width="55" height="' + iconSize + '">' +
-        '<text x="0" y="35" fill="#f3f0e8" stroke="#0a1721" stroke-width="1.5" ' +
-        'stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" ' +
-        'font-size="25" font-weight="700">x' + fang.count + '</text></svg>'
-      );
-      const countBuffer = Buffer.from(new Resvg(countSvg, {
-        font: {
-          fontFiles: [path.join(ASSETS_DIRECTORY, 'fonts', 'PirataOne-Regular.ttf')],
-          loadSystemFonts: true
-        }
-      }).render().asPng());
-
-      layers.push({
-        input: countBuffer,
-        left: currentX + iconSize + pairGap,
-        top: iconY
-      });
-      currentX += iconSize + pairGap + 55 + pairSpacing;
-    } catch (error) {
-      console.error('Could not load OrduHistory Armoury Data artwork:', error.message);
-    }
-  }
-
-  return layers;
-}
-
 async function createOrduHistoryCard({
   displayName,
   rankLine1,
@@ -193,10 +131,10 @@ async function createOrduHistoryCard({
   const width = 1600;
   const height = 1000;
   const avatarSize = 180;
-  const backgroundPath = path.join(ASSETS_DIRECTORY, 'saga-background.png');
+  const backgroundPath = path.join(ASSETS_DIRECTORY, 'ordu-background.svg');
 
   if (!fs.existsSync(backgroundPath)) {
-    throw new Error('The original OrduHistory background asset is missing.');
+    throw new Error('The White Scars OrduHistory background asset is missing.');
   }
 
   const backgroundBuffer = await sharp(backgroundPath, {
@@ -233,10 +171,9 @@ async function createOrduHistoryCard({
   const honorLeftSvg = createHonorColumnSvg(honorLeftItems, 840);
   const honorRightSvg = createHonorColumnSvg(honorRightItems, 1160);
 
-  const [honorLeftLayers, honorRightLayers, fangLayers] = await Promise.all([
+  const [honorLeftLayers, honorRightLayers] = await Promise.all([
     createHonorIconLayers(honorLeftItems, 840),
-    createHonorIconLayers(honorRightItems, 1160),
-    createFangIconLayers(armouryDataTotal)
+    createHonorIconLayers(honorRightItems, 1160)
   ]);
 
   const cardSvg = Buffer.from(
@@ -308,7 +245,6 @@ async function createOrduHistoryCard({
     { input: cardDesign },
     ...honorLeftLayers,
     ...honorRightLayers,
-    ...fangLayers,
     { input: circularAvatar, left: 76, top: 76 }
   ]).png().toBuffer();
 }
