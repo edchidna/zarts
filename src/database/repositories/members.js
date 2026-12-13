@@ -38,6 +38,17 @@ async function ensureMember(userId, guildId, joinedAt = null) {
   });
 }
 
+async function getMemberIdsByRank(guildId, rankKey) {
+  const result = await execute({
+    sql: `
+      SELECT user_id FROM members
+      WHERE guild_id = ? AND membership_status = 'active' AND main_rank_key = ?
+    `,
+    args: [guildId, rankKey]
+  });
+  return result.rows.map(row => String(row.user_id));
+}
+
 async function getActiveMemberIds(guildId) {
   const result = await execute({
     sql: `SELECT user_id FROM members
