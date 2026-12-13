@@ -44,18 +44,35 @@ test('OrduHistory uses specific rank titles without hierarchy prefixes', () => {
   });
 });
 
-test('OrduHistory identifies the Windspeaker Brotherhood affiliation without a category prefix', () => {
+test('OrduHistory displays selected main and auxiliary affiliations without category prefixes', () => {
   const member = {
     roles: {
-      cache: new Map([['windspeaker-role', { id: 'windspeaker-role' }]])
+      cache: new Map([
+        ['firefist-role', { id: 'firefist-role' }],
+        ['forge-role', { id: 'forge-role' }]
+      ])
+    }
+  };
+  const config = {
+    brotherhoodRoles: {
+      firefist: 'firefist-role',
+      eagle: 'eagle-role',
+      windspeaker: 'windspeaker-role',
+      spearpoint: 'spearpoint-role'
+    },
+    auxiliaryAffiliationRoles: {
+      techmarines: 'forge-role',
+      chaplains: 'chaplain-role',
+      stormseers: 'stormseer-role',
+      emchis: 'emchi-role'
     }
   };
   assert.equal(
-    getBrotherhoodDisplayName(member, { rankRoles: { windspeaker: 'windspeaker-role' } }),
-    'Windspeaker Brotherhood'
+    getBrotherhoodDisplayName(member, config),
+    'Firefist Brotherhood / Brotherhood of the Forge'
   );
   assert.equal(
-    getBrotherhoodDisplayName(member, { rankRoles: { windspeaker: 'other-role' } }),
+    getBrotherhoodDisplayName({ roles: { cache: new Map() } }, config),
     '—'
   );
 });
