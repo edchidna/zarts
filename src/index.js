@@ -9,6 +9,8 @@ const {
 
 const { loadConfig } = require('./config/env');
 const database = require('./database/client');
+const { runMigrations } = require('./database/migrations');
+const { registerMemberLifecycle } = require('./discord/events/member-lifecycle');
 
 let client;
 let shuttingDown = false;
@@ -19,6 +21,7 @@ async function start() {
 
   // Database readiness is required before the bot can accept Discord events.
   await database.initializeDatabase(config.database);
+  await runMigrations();
 
   client = new Client({
     intents: [
@@ -32,6 +35,8 @@ async function start() {
       Partials.User
     ]
   });
+
+  registerMemberLifecycle(client);
 
   client.once(Events.ClientReady, readyClient => {
     console.log(`Zarts is online as ${readyClient.user.tag}.`);
