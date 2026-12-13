@@ -232,3 +232,41 @@ Before any live cutover:
 - Keep production credentials and production data out of rehearsal.
 
 A feature is not complete merely because its code exists; it must pass its relevant validation gates.
+
+
+## 11. Current implementation status
+
+The following implementation areas are present in the `development` branch:
+
+| Area | Code status | Remaining validation |
+|---|---|---|
+| Node.js/Discord/Turso foundation | Implemented | Live Discord login and remote Turso connection |
+| Database migrations and repositories | Implemented | Apply to a fresh disposable remote database |
+| Centralized permissions and audit denials | Implemented | Verify against real Discord roles |
+| Member departure, rejoin and reconnect reconciliation | Implemented | Test on a dedicated Discord test server |
+| Regular AAR, evidence and review | Implemented | Test real uploads, threads and reactions |
+| Hunts, duplicate safety and reward protection | Implemented | Populate approved challenge catalogue and reward-role IDs; test in Discord |
+| Neophyte Trials and graduation | Implemented | Configure panel/review channels and verify decree publication |
+| Advanced and Officer Trials | Implemented | Configure panel/review channels and test the complete evidence/review flow |
+| Promotion and rank progression | Implemented | Verify role hierarchy and selected Brotherhood role grants |
+| AAR Points adjustments and ledger | Implemented | Test with live server roles |
+| Honors and OrduHistory | Implemented | Add any future Honor artwork; verify the card in Discord |
+| Leaderboard and Double AAR Points | Implemented | Verify channel access and live event announcements |
+| Audit commands and cleanup reminder | Implemented | Verify private-thread permissions and file delivery |
+| Persistent scheduler and recovery | Implemented | Test restart and missed-run behaviour on the remote database |
+| Backup and restore tooling | Implemented | Perform a disposable remote restore rehearsal |
+| Automated CI | Passing on Node.js 22 | Continue running on every development update |
+| Remote Turso smoke test | Script implemented with empty-database guard | Requires a newly created disposable Turso database |
+| Live Discord acceptance | Not yet run | Requires bot credentials and final channel/role configuration |
+
+### Configuration still required before live acceptance
+
+- Discord bot token, application/client ID and target guild ID.
+- AAR review channel, Hunt review channel, Neophyte Trial panel/review channels, and Advanced Trial panel/review channels.
+- Hunt challenge definitions and their reward-role IDs.
+- Spearpoint Brotherhood role ID and auxiliary department/rank role IDs.
+- A dedicated disposable Turso database for the remote smoke test.
+
+Existing fixed Chapter role IDs and known channel IDs are already represented as defaults in `src/config/env.js`; environment variables can override them. Do not copy production Turso credentials into the remote test variables.
+
+No production database migration, live Discord deployment, or cutover has been performed.
