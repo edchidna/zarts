@@ -48,6 +48,17 @@ function nextWednesdayNoonWib(now = new Date()) {
   return new Date(targetLocal.getTime() - WIB_OFFSET_MS);
 }
 
+function firstOfCurrentMonthNoonWib(now = new Date()) {
+  const local = new Date(now.getTime() + WIB_OFFSET_MS);
+  const target = new Date(Date.UTC(
+    local.getUTCFullYear(),
+    local.getUTCMonth(),
+    1,
+    12, 0, 0
+  ));
+  return new Date(target.getTime() - WIB_OFFSET_MS);
+}
+
 function nextFirstOfMonthNoonWib(now = new Date()) {
   const local = new Date(now.getTime() + WIB_OFFSET_MS);
   const isBeforeReminder = local.getUTCDate() === 1 &&
@@ -71,7 +82,7 @@ function createJobDefinitions(client, config) {
       run: () => refreshLeaderboard(client, config)
     },
     audit_cleanup_reminder: {
-      initialRun: nextFirstOfMonthNoonWib,
+      initialRun: firstOfCurrentMonthNoonWib,
       nextRun: nextFirstOfMonthNoonWib,
       run: () => runAuditCleanupReminder(client, config)
     }
@@ -159,5 +170,6 @@ module.exports = {
   nextHourlyRun,
   nextWednesdayNoonWib,
   nextFirstOfMonthNoonWib,
+  firstOfCurrentMonthNoonWib,
   parseDatabaseTimestamp
 };
