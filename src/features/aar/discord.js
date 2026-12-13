@@ -503,4 +503,9 @@ function registerAarInteractions(client, config, permissionPolicy) {
   });
 }
 
-module.exports = { createPanel, registerAarInteractions };
+module.exports = {
+  createPanel,
+  createDifficultyMenu,
+  createAarModal,
+  registerAarInteractions
+};
