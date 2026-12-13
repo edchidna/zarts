@@ -62,7 +62,7 @@ function createPermissionPolicy(config) {
     canViewOtherHonorHistory: member =>
       hasAnyRole(member, highOfficerAndAbove),
     canManageHonorSettings: member =>
-      hasAnyRole(member, adminAndGreatKhan),
+      hasAnyRole(member, highOfficerAndAbove),
     canReviewAar: member =>
       hasAnyRole(member, mainHierarchy),
     canReviewHuntSafety: member =>
@@ -71,7 +71,6 @@ function createPermissionPolicy(config) {
       hasAnyRole(member, highOfficerAndAbove),
     canActivateDoubleAar: member =>
       hasRole(member, role.greatKhan) ||
-      hasRole(member, role.doubleAarAuthorized) ||
       member?.id === config.authorizedUsers.doubleAar,
     canReviewBattleLineTrial: member =>
       hasAnyRole(member, [role.nco, role.highOfficer].filter(Boolean)),
