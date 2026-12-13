@@ -1,6 +1,6 @@
 'use strict';
 
-const { ensureMember } = require('../../database/repositories/members');
+const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const { promoteMember } = require('../../database/repositories/promotions');
 const {
   checkPromotionEligibility,
@@ -207,11 +207,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       }
 
       const target = await interaction.guild.members.fetch(targetUser.id);
-      await ensureMember(
-        target.id,
-        interaction.guild.id,
-        target.joinedAt?.toISOString() || null
-      );
+      await ensureMemberFromDiscord(target, config);
 
       const actor = await interaction.guild.members.fetch(interaction.user.id);
       const actorRankName = getSignerRank(actor, config);
