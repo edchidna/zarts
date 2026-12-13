@@ -187,6 +187,35 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
       }
     }
 
+      // Battle-Brother eligibility is recorded after a qualifying approved
+      // Operations report while the member is a Scout with at least 50 AAR Points.
+      // The rank itself is granted manually through /promotion.
+      if (
+        report.game_mode === 'operations' &&
+        ['Lethal', 'Absolute'].includes(report.difficulty)
+      ) {
+        for (const userId of participantIds) {
+          const memberResult = await tx.execute({
+            sql: "SELECT main_rank_key FROM members WHERE user_id = ? AND membership_status = 'active'",
+            args: [userId]
+          });
+          if (memberResult.rows[0]?.main_rank_key !== 'scout') continue;
+
+          const pointsResult = await tx.execute({
+            sql: 'SELECT COALESCE(SUM(points), 0) AS total FROM aar_point_ledger WHERE user_id = ?',
+            args: [userId]
+          });
+          if (Number(pointsResult.rows[0]?.total || 0) < 50) continue;
+
+          await tx.execute({
+            sql: `INSERT OR IGNORE INTO promotion_eligibility
+                    (user_id, rank_key, qualifying_report_id)
+                  VALUES (?, 'battle_brother', ?)`,
+            args: [userId, Number(reportId)]
+          });
+        }
+      }
+
     await tx.execute({
       sql: `
         INSERT INTO audit_log
