@@ -80,8 +80,16 @@ function loadConfig() {
       officerKhan: readOptionalId('KHAN_ROLE_ID') || '1579801033138241626'
     }),
     brotherhoodRoles: Object.freeze({
-      firefist: readOptionalId('FIREFIST_BROTHERHOOD_ROLE_ID'),
-      eagle: readOptionalId('EAGLE_BROTHERHOOD_ROLE_ID')
+      firefist: readOptionalId('FIREFIST_BROTHERHOOD_ROLE_ID') || '1579874076745273535',
+      eagle: readOptionalId('EAGLE_BROTHERHOOD_ROLE_ID') || '1580228956467236935',
+      windspeaker: readOptionalId('WINDSPEAKER_BROTHERHOOD_ROLE_ID') || '1579874768352575740',
+      spearpoint: readOptionalId('SPEARPOINT_BROTHERHOOD_ROLE_ID')
+    }),
+    auxiliaryAffiliationRoles: Object.freeze({
+      techmarines: readOptionalId('BROTHERHOOD_OF_THE_FORGE_ROLE_ID'),
+      chaplains: readOptionalId('RECLUSIAM_OF_THE_STORM_ROLE_ID'),
+      stormseers: readOptionalId('BROTHERHOOD_OF_THE_STORM_ROLE_ID'),
+      emchis: readOptionalId('APOTHECARION_OF_THE_KHAN_ROLE_ID')
     }),
     auxiliaryRoles: Object.freeze({
       techmarines: Object.freeze({
@@ -113,6 +121,7 @@ function loadConfig() {
       })
     }),
     graduationDecreeTemplate: process.env.NEOPHYTE_GRADUATION_DECREE_TEMPLATE?.trim() || '',
+    promotionDecreeTemplate: process.env.PROMOTION_DECREE_TEMPLATE?.trim() || '',
     authorizedUsers: Object.freeze({
       spearpointOfficer: readOptionalId('SPEARPOINT_OFFICER_USER_ID') || '1581332000965656616',
       doubleAar: readOptionalId('DOUBLE_AAR_AUTHORIZED_USER_ID') || '560078464368115714'
