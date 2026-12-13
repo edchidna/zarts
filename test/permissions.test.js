@@ -21,7 +21,6 @@ const config = {
     auxiliaryOfficer: 'aux',
     nco: 'nco',
     spearpointOfficer: 'spear',
-    doubleAarAuthorized: 'double-aar-role'
   },
   authorizedUsers: {
     doubleAar: 'special-user',
@@ -57,7 +56,7 @@ test('Double AAR accepts Great Khan, authorized user, or configured authorized r
   const policy = createPermissionPolicy(config);
   assert.equal(policy.canActivateDoubleAar(member('great-user', ['great'])), true);
   assert.equal(policy.canActivateDoubleAar(member('special-user')), true);
-  assert.equal(policy.canActivateDoubleAar(member('role-authorized', ['double-aar-role'])), true);
+  assert.equal(policy.canActivateDoubleAar(member('role-authorized', ['double-aar-role'])), false);
   assert.equal(policy.canActivateDoubleAar(member('other-user', ['admin'])), false);
 });
 
@@ -73,7 +72,9 @@ test('Honor and AAR review permissions follow the approved Chapter hierarchy', (
   assert.equal(policy.canManageHonorAwards(member('high-user', ['high'])), true);
   assert.equal(policy.canManageHonorAwards(member('aux-user', ['aux'])), false);
   assert.equal(policy.canViewHonorList(member('nco-user', ['nco'])), false);
-  assert.equal(policy.canManageHonorSettings(member('high-user', ['high'])), false);
+  assert.equal(policy.canManageHonorSettings(member('high-user', ['high'])), true);
+  assert.equal(policy.canManageHonorSettings(member('aux-user', ['aux'])), false);
+  assert.equal(policy.canManageHonorSettings(member('nco-user', ['nco'])), false);
   assert.equal(policy.canManageHonorSettings(member('admin-user', ['admin'])), true);
   assert.equal(policy.canReviewAar(member('nco-user', ['nco'])), true);
   assert.equal(policy.canReviewAar(member('aux-user', ['aux'])), true);
