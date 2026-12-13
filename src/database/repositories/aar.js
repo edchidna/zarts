@@ -191,6 +191,7 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
       // Operations report while the member is a Scout with at least 50 AAR Points.
       // The rank itself is granted manually through /promotion.
       if (
+        decision === 'approved' &&
         report.game_mode === 'operations' &&
         ['Lethal', 'Absolute'].includes(report.difficulty)
       ) {
