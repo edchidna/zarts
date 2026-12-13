@@ -245,7 +245,7 @@ async function checkPromotionEligibility(userId, targetRankKey) {
   };
 
   const officerRequirements = {
-    sergeant: { currentRank: 'none', points: 250, trialKeys: ['sergeant'] },
+    sergeant: { currentRank: 'none', requiredMainRank: 'battle_brother', points: 250, trialKeys: ['sergeant'] },
     veteran_sergeant: { currentRank: 'sergeant', points: 500, trialKeys: ['veteran_sergeant'] },
     lieutenant: { currentRank: 'veteran_sergeant', points: 1000, trialKeys: ['lieutenant'] },
     khan: {
@@ -264,8 +264,12 @@ async function checkPromotionEligibility(userId, targetRankKey) {
   const rule = mainRule || officerRule;
   const currentRank = mainRule
     ? member.main_rank_key
-    : (member.officer_rank_key || 'none');
-  const rankEligible = currentRank === rule.currentRank;
+    : rule.requiredMainRank
+      ? member.main_rank_key
+      : (member.officer_rank_key || 'none');
+  const rankEligible = rule.requiredMainRank
+    ? member.main_rank_key === rule.requiredMainRank
+    : currentRank === rule.currentRank;
   const pointsEligible = member.points >= rule.points;
   const trialSystem = mainRule ? rule.trialSystem : 'officer';
   const completedKeys = await getTrialKeys(userId, trialSystem);
@@ -275,7 +279,7 @@ async function checkPromotionEligibility(userId, targetRankKey) {
     eligible: rankEligible && pointsEligible && trialsComplete,
     targetRankKey,
     currentRank,
-    requiredRank: rule.currentRank,
+    requiredRank: rule.requiredMainRank || rule.currentRank,
     currentPoints: member.points,
     requiredPoints: rule.points,
     completedTrialKeys: [...completedKeys],
