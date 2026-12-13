@@ -1,9 +1,6 @@
 'use strict';
 
-const {
-  Events,
-  GatewayIntentBits
-} = require('discord.js');
+const { Events } = require('discord.js');
 const {
   ensureMember,
   deleteMemberData,
@@ -14,6 +11,8 @@ const { queueRoleAction } = require('../../database/repositories/role-actions');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 
 function registerMemberLifecycle(client, config) {
+  const reconcilingGuilds = new Map();
+
   client.on(Events.GuildMemberAdd, async member => {
     if (member.user.bot) return;
     try {
@@ -54,61 +53,95 @@ function registerMemberLifecycle(client, config) {
     }
   });
 
+  async function reconcileGuild(guild, readyClient, trigger) {
+    if (reconcilingGuilds.has(guild.id)) {
+      return reconcilingGuilds.get(guild.id);
+    }
+
+    const reconciliation = (async () => {
+      // A failed or apparently incomplete fetch is never treated as proof
+      // that absent database members have departed.
+      const fetchedMembers = await guild.members.fetch();
+      if (
+        !fetchedMembers ||
+        fetchedMembers.size === 0 ||
+        (Number.isInteger(guild.memberCount) &&
+          fetchedMembers.size < guild.memberCount)
+      ) {
+        console.warn(
+          `Skipping member reconciliation for guild ${guild.id}: member fetch was incomplete.`
+        );
+        return { status: 'incomplete', checked: 0, departed: 0 };
+      }
+
+      const humanMembers = [...fetchedMembers.values()].filter(member => !member.user.bot);
+      for (const member of humanMembers) {
+        await ensureMember(
+          member.id,
+          guild.id,
+          member.joinedAt?.toISOString() || null
+        );
+      }
+
+      const neophyteRoleId = config.rankRoles.neophyte;
+      if (neophyteRoleId) {
+        const neophyteIds = await getMemberIdsByRank(guild.id, 'neophyte');
+        const humanById = new Map(humanMembers.map(member => [member.id, member]));
+        for (const userId of neophyteIds) {
+          const member = humanById.get(userId);
+          if (member && !member.roles.cache.has(neophyteRoleId)) {
+            await queueRoleAction({
+              userId,
+              roleId: neophyteRoleId,
+              actionType: 'add',
+              reason: 'Neophyte role reconciliation'
+            });
+          }
+        }
+      }
+
+      const result = await reconcileGuildMembers(
+        guild.id,
+        humanMembers.map(member => member.id)
+      );
+      const roleActions = await syncPendingRoleActions(readyClient, guild.id);
+      console.log(
+        `Member reconciliation (${trigger}) for guild ${guild.id}: checked ${result.checked}, removed ${result.departed} departed record(s); ${roleActions.filter(item => item.status === 'completed').length} role action(s) completed.`
+      );
+      return { status: 'complete', ...result };
+    })();
+
+    reconcilingGuilds.set(guild.id, reconciliation);
+    try {
+      return await reconciliation;
+    } finally {
+      reconcilingGuilds.delete(guild.id);
+    }
+  }
+
   client.once(Events.ClientReady, async readyClient => {
     for (const guild of readyClient.guilds.cache.values()) {
       try {
-        // A failed or apparently incomplete fetch is never treated as proof
-        // that absent database members have departed.
-        const fetchedMembers = await guild.members.fetch();
-        if (
-          !fetchedMembers ||
-          fetchedMembers.size === 0 ||
-          (Number.isInteger(guild.memberCount) &&
-            fetchedMembers.size < guild.memberCount)
-        ) {
-          console.warn(
-            `Skipping member reconciliation for guild ${guild.id}: member fetch was incomplete.`
-          );
-          continue;
-        }
-
-        const humanMembers = [...fetchedMembers.values()].filter(member => !member.user.bot);
-        for (const member of humanMembers) {
-          await ensureMember(
-            member.id,
-            guild.id,
-            member.joinedAt?.toISOString() || null
-          );
-        }
-
-        const neophyteRoleId = config.rankRoles.neophyte;
-        if (neophyteRoleId) {
-          const neophyteIds = await getMemberIdsByRank(guild.id, 'neophyte');
-          const humanById = new Map(humanMembers.map(member => [member.id, member]));
-          for (const userId of neophyteIds) {
-            const member = humanById.get(userId);
-            if (member && !member.roles.cache.has(neophyteRoleId)) {
-              await queueRoleAction({
-                userId,
-                roleId: neophyteRoleId,
-                actionType: 'add',
-                reason: 'Neophyte role reconciliation'
-              });
-            }
-          }
-        }
-
-        const result = await reconcileGuildMembers(
-          guild.id,
-          humanMembers.map(member => member.id)
-        );
-        const roleActions = await syncPendingRoleActions(readyClient, guild.id);
-        console.log(
-          `Member reconciliation for guild ${guild.id}: checked ${result.checked}, removed ${result.departed} departed record(s); ${roleActions.filter(item => item.status === 'completed').length} role action(s) completed.`
-        );
+        await reconcileGuild(guild, readyClient, 'startup');
       } catch (error) {
         console.error(
           `Member reconciliation failed for guild ${guild.id}; no absence-based deletion was performed:`,
+          error
+        );
+      }
+    }
+  });
+
+  // Gateway resumes can occur without another ClientReady event. Recheck
+  // only guilds on the resumed shard, and never overlap a guild's own scan.
+  client.on(Events.ShardResume, async shardId => {
+    for (const guild of client.guilds.cache.values()) {
+      if (guild.shardId !== shardId) continue;
+      try {
+        await reconcileGuild(guild, client, 'gateway resume');
+      } catch (error) {
+        console.error(
+          `Post-reconnect member reconciliation failed for guild ${guild.id}; no absence-based deletion was performed:`,
           error
         );
       }
