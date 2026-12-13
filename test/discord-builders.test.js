@@ -17,10 +17,10 @@ test('all deployed slash commands serialize successfully', () => {
     'help',
     'aar-panel',
     'promotion',
+    'orduhistory',
     'honor',
     'double-aarpoints',
-    'auditlog',
-    'orduhistory'
+    'auditlog'
   ]);
   for (const command of commands) {
     assert.equal(typeof command.name, 'string');
