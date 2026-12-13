@@ -32,7 +32,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: `file:${databasePath}` });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011']);
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
@@ -175,6 +175,29 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(duplicateHunt.status, 'flagged');
     assert.deepEqual(duplicateHunt.duplicateIds, [hunt.submissionId]);
+
+    const advancedTrialId = await trials.createTrialSubmission({
+      trialSystem: 'advanced',
+      trialKey: 'veteran',
+      submitterId: 'rank-test',
+      completerIds: ['rank-test'],
+      participantIds: ['reviewer'],
+      pointsPerApplicant: 5,
+      details: { wavesCompleted: 20 },
+      evidence: [{
+        fileName: 'advanced-proof.png',
+        fileUrl: 'https://example.invalid/advanced-proof.png',
+        fileSize: 100
+      }]
+    });
+    const advancedTrialReview = await trials.reviewTrialSubmission({
+      submissionId: advancedTrialId,
+      reviewerId: 'hunt-submitter',
+      decision: 'approved'
+    });
+    assert.equal(advancedTrialReview.status, 'approved');
+    assert.equal(await getMemberAarPoints('rank-test'), 55);
+    assert.equal(await getMemberAarPoints('reviewer'), 0);
 
     const roleIds = {
       neophyte: 'role-neophyte',
