@@ -31,6 +31,19 @@ async function syncRankRoleGrant({ guild, grant }) {
       }
     }
 
+    if (grant.additional_role_id) {
+      const additionalRole = await guild.roles.fetch(String(grant.additional_role_id));
+      if (!additionalRole) {
+        throw new Error(`Additional promotion role ${grant.additional_role_id} no longer exists.`);
+      }
+      if (!member.roles.cache.has(String(additionalRole.id))) {
+        await member.roles.add(
+          additionalRole,
+          `Zarts rank progression additional affiliation: ${grant.rank_key}`
+        );
+      }
+    }
+
     await updateRankRoleGrant({ id: Number(grant.id), status: 'granted' });
     return { status: 'granted', userId: String(grant.user_id), rankKey: String(grant.rank_key) };
   } catch (error) {
