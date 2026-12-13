@@ -693,7 +693,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           }
 
           const eligibilityNote = !eligibility.eligible && eligibilityBypass
-            ? '\\n\\nTesting access: rank/points eligibility bypassed. Trial evidence requirements, review and promotion rules still apply.'
+            ? '\n\nTesting access: rank/points eligibility bypassed. Trial evidence requirements, review and promotion rules still apply.'
             : '';
 
           if (selection === 'khan') {
