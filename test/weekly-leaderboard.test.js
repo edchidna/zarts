@@ -37,17 +37,13 @@ test('weekly leaderboard period rejects invalid dates', () => {
 });
 
 test('weekly leaderboard SQL includes approved AAR reports only inside the current period', async () => {
-  const fs = require('node:fs');
-  const os = require('node:os');
-  const path = require('node:path');
   const database = require('../src/database/client');
   const { runMigrations } = require('../src/database/migrations');
   const { ensureMember } = require('../src/database/repositories/members');
   const { getWeeklyLeaderboard } = require('../src/database/repositories/points');
 
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zarts-weekly-'));
   try {
-    await database.initializeDatabase({ url: `file:${path.join(directory, 'weekly.db')}` });
+    await database.initializeDatabase({ url: 'file::memory:' });
     await runMigrations();
     await ensureMember('weekly-alpha', 'guild-1');
     await ensureMember('weekly-beta', 'guild-1');
@@ -76,6 +72,5 @@ test('weekly leaderboard SQL includes approved AAR reports only inside the curre
     ]);
   } finally {
     await database.closeDatabase();
-    fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
