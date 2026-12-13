@@ -46,26 +46,63 @@ async function giveHonor({ honorKey, userId, actorUserId }) {
     throw new TypeError('Honor, recipient and awarding officer are required.');
   }
 
-  return withTransaction(async tx => {
-    const result = await tx.execute({
-      sql: `
-        INSERT INTO honor_awards (honor_key, user_id, awarded_by)
-        VALUES (?, ?, ?)
-      `,
-      args: [honorKey, userId, actorUserId]
-    });
-    const awardId = Number(result.lastInsertRowid);
+  try {
+    return await withTransaction(async tx => {
+      const existing = await tx.execute({
+        sql: `
+          SELECT id FROM honor_awards
+          WHERE honor_key = ? AND user_id = ? AND active = 1
+          ORDER BY awarded_at DESC, id DESC
+          LIMIT 1
+        `,
+        args: [honorKey, userId]
+      });
+      if (existing.rows.length > 0) {
+        return {
+          status: 'already_active',
+          awardId: Number(existing.rows[0].id)
+        };
+      }
 
-    await tx.execute({
-      sql: `
-        INSERT INTO audit_log (event_type, actor_user_id, target_user_id, details_json)
-        VALUES ('honor_awarded', ?, ?, ?)
-      `,
-      args: [actorUserId, userId, JSON.stringify({ honorKey, awardId })]
-    });
+      const result = await tx.execute({
+        sql: `
+          INSERT INTO honor_awards (honor_key, user_id, awarded_by)
+          VALUES (?, ?, ?)
+        `,
+        args: [honorKey, userId, actorUserId]
+      });
+      const awardId = Number(result.lastInsertRowid);
 
-    return { status: 'awarded', awardId };
-  });
+      await tx.execute({
+        sql: `
+          INSERT INTO audit_log (event_type, actor_user_id, target_user_id, details_json)
+          VALUES ('honor_awarded', ?, ?, ?)
+        `,
+        args: [actorUserId, userId, JSON.stringify({ honorKey, awardId })]
+      });
+
+      return { status: 'awarded', awardId };
+    });
+  } catch (error) {
+    // The partial unique index closes the race between concurrent awards.
+    if (!String(error.message).includes('honor_awards.user_id, honor_awards.honor_key')) {
+      throw error;
+    }
+    const existing = await execute({
+      sql: `
+        SELECT id FROM honor_awards
+        WHERE honor_key = ? AND user_id = ? AND active = 1
+        ORDER BY awarded_at DESC, id DESC
+        LIMIT 1
+      `,
+      args: [honorKey, userId]
+    });
+    if (existing.rows.length === 0) throw error;
+    return {
+      status: 'already_active',
+      awardId: Number(existing.rows[0].id)
+    };
+  }
 }
 
 async function revokeHonor({ awardId, honorKey, userId, actorUserId }) {
