@@ -260,6 +260,7 @@ async function reviewTrialSubmission({
 
     const graduatedUserIds = [];
     let progressAdded = 0;
+    let submitterProgressAdded = false;
 
     if (decision === 'approved') {
       for (const completer of completers) {
@@ -277,7 +278,11 @@ async function reviewTrialSubmission({
             Number(submissionId)
           ]
         });
-        progressAdded += Number(insertedProgress.rowsAffected || 0);
+        const progressWasAdded = Number(insertedProgress.rowsAffected || 0) === 1;
+        progressAdded += Number(progressWasAdded);
+        if (progressWasAdded && completer.userId === String(submission.submitter_id)) {
+          submitterProgressAdded = true;
+        }
 
         if (submission.trial_system === 'neophyte') {
           const progressResult = await tx.execute({
@@ -349,9 +354,15 @@ async function reviewTrialSubmission({
       }
     }
 
-    if (decision === 'approved' && progressAdded > 0 &&
+    let pointChange = null;
+    if (decision === 'approved' && submitterProgressAdded &&
         Number(submission.points_per_applicant) > 0) {
-      await addPointLedgerEntry(tx, {
+      const previousResult = await tx.execute({
+        sql: 'SELECT COALESCE(SUM(points), 0) AS total FROM aar_point_ledger WHERE user_id = ?',
+        args: [String(submission.submitter_id)]
+      });
+      const previousTotal = Number(previousResult.rows[0]?.total || 0);
+      const inserted = await addPointLedgerEntry(tx, {
         userId: String(submission.submitter_id),
         sourceType: 'trial_submission',
         sourceId: submissionId,
@@ -359,6 +370,13 @@ async function reviewTrialSubmission({
         reason: `Approved ${submission.trial_system} Trial #${submissionId}`,
         actorUserId: reviewerId
       });
+      const awardedPoints = inserted ? Number(submission.points_per_applicant) : 0;
+      pointChange = {
+        userId: String(submission.submitter_id),
+        previousTotal,
+        awardedPoints,
+        newTotal: previousTotal + awardedPoints
+      };
     }
 
     await tx.execute({
@@ -379,6 +397,7 @@ async function reviewTrialSubmission({
           trialSystem: submission.trial_system,
           trialKey: submission.trial_key,
           progressAdded,
+          pointChange,
           graduatedUserIds
         })
       ]
@@ -389,6 +408,7 @@ async function reviewTrialSubmission({
       trialSystem: submission.trial_system,
       trialKey: submission.trial_key,
       progressAdded,
+      pointChange,
       graduatedUserIds
     };
   });
