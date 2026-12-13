@@ -46,10 +46,9 @@ async function getMemberResourceTotals(userId) {
     }),
     execute({
       sql: `
-        SELECT h.details_json
-        FROM hunt_submissions h
-        INNER JOIN hunt_participants p ON p.submission_id = h.id
-        WHERE p.user_id = ? AND h.status = 'approved'
+        SELECT details_json
+        FROM hunt_point_awards
+        WHERE user_id = ?
       `,
       args: [userId]
     })
