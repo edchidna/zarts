@@ -37,10 +37,11 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: `file:${databasePath}` });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021']);
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('aar-shared-survivor', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('reviewer', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('hunt-submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('hunt-completer', 'guild-1', '2026-01-01T00:00:00.000Z');
@@ -216,8 +217,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       operationName: 'Test Operation',
       difficulty: 'Average',
       pointsPerParticipant: 5,
-      participantIds: ['participant'],
-      details: { participantIds: ['submitter', 'participant'] },
+      participantIds: ['participant', 'aar-shared-survivor'],
+      details: { participantIds: ['submitter', 'participant', 'aar-shared-survivor'], geneSeed: 'Yes', armouryData: 1 },
       evidence: [{
         fileName: 'proof.png',
         fileUrl: 'https://example.invalid/proof.png',
@@ -241,6 +242,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(approved.status, 'approved');
     assert.equal(await getMemberAarPoints('submitter'), 5);
     assert.equal(await getMemberAarPoints('participant'), 5);
+    assert.deepEqual(await getMemberResourceTotals('participant'), { geneSeed: 1, armouryData: 1 });
+    assert.deepEqual(await getMemberResourceTotals('aar-shared-survivor'), { geneSeed: 1, armouryData: 1 });
 
     await assert.rejects(
       createAarReport({
@@ -747,6 +750,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     const deleted = await deleteMemberData('participant');
     assert.equal(deleted, true);
     assert.equal(await getMemberAarPoints('participant'), 0);
+    assert.deepEqual(await getMemberResourceTotals('participant'), { geneSeed: 0, armouryData: 0 });
+    assert.deepEqual(await getMemberResourceTotals('aar-shared-survivor'), { geneSeed: 1, armouryData: 1 });
 
     const remaining = await database.execute({
       sql: 'SELECT COUNT(*) AS count FROM aar_reports WHERE id = ?',
@@ -759,7 +764,9 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       args: [reportId]
     });
     assert.deepEqual(JSON.parse(details.rows[0].details_json), {
-      participantIds: ['submitter']
+      participantIds: ['submitter', 'aar-shared-survivor'],
+      geneSeed: 'Yes',
+      armouryData: 1
     });
 
     await deleteMemberData('submitter-leaves');
@@ -797,6 +804,14 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       sql: "SELECT approving_officer_id FROM neophyte_graduations WHERE user_id = 'neophyte-test'"
     });
     assert.equal(anonymizedGraduation.rows[0].approving_officer_id, 'former_member');
+
+    await deleteMemberData('submitter');
+    assert.deepEqual(
+      await getMemberResourceTotals('aar-shared-survivor'),
+      { geneSeed: 1, armouryData: 1 }
+    );
+    assert.equal(await getMemberAarPoints('aar-shared-survivor'), 5);
+
 
     const protectedCleanupActors = await database.execute({
       sql: `SELECT COUNT(*) AS count FROM audit_log
