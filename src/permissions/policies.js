@@ -71,6 +71,7 @@ function createPermissionPolicy(config) {
       hasAnyRole(member, highOfficerAndAbove),
     canActivateDoubleAar: member =>
       hasRole(member, role.greatKhan) ||
+      hasRole(member, role.doubleAarAuthorized) ||
       member?.id === config.authorizedUsers.doubleAar,
     canReviewBattleLineTrial: member =>
       hasAnyRole(member, [role.nco, role.highOfficer].filter(Boolean)),
