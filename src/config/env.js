@@ -79,6 +79,10 @@ function loadConfig() {
       officerLieutenant: readOptionalId('LIEUTENANT_ROLE_ID') || '1579801129544585277',
       officerKhan: readOptionalId('KHAN_ROLE_ID') || '1579801033138241626'
     }),
+    brotherhoodRoles: Object.freeze({
+      firefist: readOptionalId('FIREFIST_BROTHERHOOD_ROLE_ID'),
+      eagle: readOptionalId('EAGLE_BROTHERHOOD_ROLE_ID')
+    }),
     auxiliaryRoles: Object.freeze({
       techmarines: Object.freeze({
         masterOfTheForge: readOptionalId('MASTER_OF_THE_FORGE_ROLE_ID'),
