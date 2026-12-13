@@ -84,3 +84,35 @@ test('configuration warnings flag malformed optional Discord IDs', () => {
 
   assert.ok(warnings.some(item => item.includes('channels.aarReview is not a valid Discord snowflake ID')));
 });
+
+test('configuration warnings accept valid Discord snowflake IDs', () => {
+  const validId = '12345678901234567';
+  const config = {
+    channels: {
+      aarReview: validId,
+      huntReview: validId,
+      neophyteTrialPanel: validId,
+      neophyteTrialReview: validId,
+      advancedTrialPanel: validId,
+      advancedTrialReview: validId,
+      ncoReview: validId,
+      leaderboard: validId
+    },
+    roles: { nco: validId },
+    rankRoles: { neophyte: validId },
+    brotherhoodRoles: { spearpoint: validId },
+    auxiliaryAffiliationRoles: {
+      techmarines: validId,
+      chaplains: validId,
+      stormseers: validId,
+      emchis: validId
+    },
+    auxiliaryRoles: { techmarines: { masterOfTheForge: validId } },
+    authorizedUsers: { doubleAar: validId },
+    huntRewardRoles: {},
+    promotionDecreeTemplate: 'approved template'
+  };
+
+  const warnings = getConfigurationWarnings(config);
+  assert.equal(warnings.some(item => item.includes('not a valid Discord snowflake ID')), false);
+});
