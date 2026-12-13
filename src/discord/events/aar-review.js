@@ -107,7 +107,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
       ).join('\n');
 
       const receipt = decision === 'approved'
-        ? `AAR #${report.id} approved by <@${user.id}>.\\n**AAR Points (old → new):**\\n${pointLines}${promotionText}`
+        ? `AAR #${report.id} approved by <@${user.id}>.\n**AAR Points (old → new):**\n${pointLines}${promotionText}`
         : `AAR #${report.id} rejected by <@${user.id}>. No AAR Points were awarded.`;
 
       await message.reply({
