@@ -186,7 +186,8 @@ async function reviewTrialSubmission({
   submissionId,
   reviewerId,
   decision,
-  roleIds = {}
+  roleIds = {},
+  approverRankName = null
 }) {
   if (!Number.isInteger(Number(submissionId)) || !reviewerId) {
     throw new TypeError('A valid Trial submission ID and reviewer are required.');
@@ -334,11 +335,11 @@ async function reviewTrialSubmission({
               await tx.execute({
                 sql: `
                   INSERT INTO neophyte_graduations
-                    (user_id, third_trial_submission_id, approving_officer_id)
-                  VALUES (?, ?, ?)
+                    (user_id, third_trial_submission_id, approving_officer_id, approving_officer_rank)
+                  VALUES (?, ?, ?, ?)
                   ON CONFLICT(user_id) DO NOTHING
                 `,
-                args: [completer.userId, Number(submissionId), reviewerId]
+                args: [completer.userId, Number(submissionId), reviewerId, approverRankName]
               });
 
               graduatedUserIds.push(completer.userId);
