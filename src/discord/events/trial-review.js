@@ -8,6 +8,7 @@ const {
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 const { publishPendingGraduationDecrees } = require('../../features/neophyte-trials/decree');
+const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 const { getSignerRank } = require('../../features/promotions/discord');
 
 function getReviewChannelId(config, trialSystem) {
@@ -101,6 +102,13 @@ function registerTrialReview(client, { config, permissionPolicy }) {
       }
 
       await interaction.message.edit({ components: [] });
+      if (decision === 'approved' && Number(submission.points_per_applicant) > 0) {
+        try {
+          await refreshLeaderboard(interaction.client);
+        } catch (error) {
+          console.error('Leaderboard refresh after Trial approval failed:', error);
+        }
+      }
       if (result.graduatedUserIds?.length) {
         for (const userId of result.graduatedUserIds) {
           await syncPendingRoleActions(client, interaction.guildId, userId);
