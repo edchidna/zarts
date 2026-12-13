@@ -25,18 +25,18 @@ test('configurable Hunt challenge forms validate and serialize', () => {
       scoring: {
         type: 'operations',
         difficulty: 'Absolute',
-        geneSeedField: 'geneSeed',
-        armouryDataField: 'armouryData'
+        geneSeedField: 'gene_seed',
+        armouryDataField: 'armoury_data'
       },
       fields: [
         {
-          id: 'geneSeed',
+          id: 'gene_seed',
           label: 'Gene Seed',
           type: 'select',
           options: ['Yes', 'No']
         },
         {
-          id: 'armouryData',
+          id: 'armoury_data',
           label: 'Armoury Data',
           type: 'select',
           options: ['0', '1', '2', '3']
@@ -49,7 +49,7 @@ test('configurable Hunt challenge forms validate and serialize', () => {
     assert.equal(
       calculateHuntPoints(
         challenge,
-        { geneSeed: 'Yes', armouryData: '2' },
+        { gene_seed: 'Yes', armoury_data: '2' },
         2,
         true
       ),
