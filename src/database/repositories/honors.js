@@ -2,6 +2,29 @@
 
 const { execute, withTransaction } = require('../client');
 
+async function getHonorByKey(honorKey) {
+  const result = await execute({
+    sql: 'SELECT * FROM honors WHERE honor_key = ? LIMIT 1',
+    args: [honorKey]
+  });
+  return result.rows[0] || null;
+}
+
+async function getActiveHonorAwards() {
+  const result = await execute({
+    sql: `
+      SELECT a.id AS award_id, a.user_id, a.honor_key,
+             h.display_name, h.title, h.description, h.icon_url,
+             a.awarded_by, a.awarded_at
+      FROM honor_awards a
+      INNER JOIN honors h ON h.honor_key = a.honor_key
+      WHERE a.active = 1
+      ORDER BY h.display_order ASC, a.awarded_at DESC, a.id DESC
+    `
+  });
+  return result.rows;
+}
+
 async function listHonors() {
   const result = await execute({
     sql: `
@@ -144,6 +167,8 @@ async function setHonorLayout(mode, actorUserId) {
 }
 
 module.exports = {
+  getHonorByKey,
+  getActiveHonorAwards,
   listHonors,
   giveHonor,
   revokeHonor,
