@@ -21,6 +21,7 @@ test('all deployed slash commands serialize successfully', () => {
     'ping',
     'help',
     'aar-panel',
+    'aarpoint',
     'promotion',
     'neophyte-trials-panel',
     'advanced-trials-panel',
