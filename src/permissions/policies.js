@@ -67,24 +67,20 @@ function createPermissionPolicy(config) {
       hasRole(member, role.greatKhan) ||
       member?.id === config.authorizedUsers.doubleAar,
     canReviewBattleLineTrial: member =>
-      hasAdministratorPermission(member) ||
       hasAnyRole(member, [role.nco, role.highOfficer].filter(Boolean)),
     canReviewVeteranEliteTrial: member =>
-      hasAdministratorPermission(member) ||
       hasAnyRole(member, [
         role.greatKhan,
         role.administrator
       ].filter(Boolean)) ||
       member?.id === config.authorizedUsers.spearpointOfficer,
     canReviewNeophyteTrial: member =>
-      hasAdministratorPermission(member) ||
       hasAnyRole(member, [
         role.highOfficer,
         role.administrator,
         role.greatKhan
       ].filter(Boolean)),
     isMainChapterOfficer: member =>
-      hasAdministratorPermission(member) ||
       hasAnyRole(member, mainHierarchy)
   });
 }
