@@ -43,25 +43,26 @@ function loadConfig() {
       authToken
     }),
     channels: Object.freeze({
-      report: readOptionalId('REPORT_CHANNEL_ID'),
+      report: readOptionalId('REPORT_CHANNEL_ID') || '1579904113100202105',
       reportOverview: readOptionalId('REPORT_OVERVIEW_CHANNEL_ID') || '1579904228086915182',
       aarReview: readOptionalId('REVIEW_CHANNEL_ID'),
-      leaderboard: readOptionalId('LEADERBOARD_CHANNEL_ID'),
+      leaderboard: readOptionalId('LEADERBOARD_CHANNEL_ID') || '1579913126353309837',
       huntReview: readOptionalId('HUNT_REVIEW_CHANNEL_ID'),
+      huntOverview: readOptionalId('HUNT_OVERVIEW_CHANNEL_ID') || '1579904468990955580',
       ncoReview: readOptionalId('NCO_REVIEW_CHANNEL_ID') || '1581296602000261220',
       neophyteTrialPanel: readOptionalId('NEOPHYTE_TRIAL_PANEL_CHANNEL_ID'),
       neophyteTrialReview: readOptionalId('NEOPHYTE_TRIAL_REVIEW_CHANNEL_ID'),
       advancedTrialPanel: readOptionalId('ADVANCED_TRIAL_PANEL_CHANNEL_ID'),
       advancedTrialReview: readOptionalId('ADVANCED_TRIAL_REVIEW_CHANNEL_ID'),
-      gatheringOfKhans: readOptionalId('GATHERING_OF_KHANS_CHANNEL_ID'),
+      gatheringOfKhans: readOptionalId('GATHERING_OF_KHANS_CHANNEL_ID') || '1579891035788808344',
       promotion: readOptionalId('PROMOTION_CHANNEL_ID') || '1580023411583754280'
     }),
     roles: Object.freeze({
-      greatKhan: readOptionalId('GREAT_KHAN_ROLE_ID'),
-      administrator: readOptionalId('ADMINISTRATOR_ROLE_ID'),
-      highOfficer: readOptionalId('HIGH_OFFICER_ROLE_ID'),
-      auxiliaryOfficer: readOptionalId('AUXILIARY_OFFICER_ROLE_ID'),
-      nco: readOptionalId('NCO_ROLE_ID')
+      greatKhan: readOptionalId('GREAT_KHAN_ROLE_ID') || '1579797251847487619',
+      administrator: readOptionalId('ADMINISTRATOR_ROLE_ID') || '1579909836118827219',
+      highOfficer: readOptionalId('HIGH_OFFICER_ROLE_ID') || '1579804213670707282',
+      auxiliaryOfficer: readOptionalId('AUXILIARY_OFFICER_ROLE_ID') || '1580236337460551731',
+      nco: readOptionalId('NCO_ROLE_ID') || '1579804393467809873'
     }),
     rankRoles: Object.freeze({
       neophyte: readOptionalId('NEOPHYTE_ROLE_ID') || '1579876746235355278',
@@ -72,11 +73,11 @@ function loadConfig() {
       bladeguardVeteran: readOptionalId('BLADEGUARD_VETERAN_ROLE_ID') || '1580595769914957824',
       sternguardVeteran: readOptionalId('STERNGUARD_VETERAN_ROLE_ID') || '1580595850986397777',
       whiteScars: readOptionalId('WHITE_SCARS_ROLE_ID') || '1579799438954725477',
-      windspeaker: readOptionalId('WINDSPEAKER_ROLE_ID') || '1579874768352575740',
-      officerSergeant: readOptionalId('SERGEANT_ROLE_ID'),
-      officerVeteranSergeant: readOptionalId('VETERAN_SERGEANT_ROLE_ID'),
-      officerLieutenant: readOptionalId('LIEUTENANT_ROLE_ID'),
-      officerKhan: readOptionalId('KHAN_ROLE_ID')
+      windspeaker: readOptionalId('WINDSPEAKER_BROTHERHOOD_ROLE_ID') || '1579874768352575740',
+      officerSergeant: readOptionalId('SERGEANT_ROLE_ID') || '1579801240748167280',
+      officerVeteranSergeant: readOptionalId('VETERAN_SERGEANT_ROLE_ID') || '1580460369519054949',
+      officerLieutenant: readOptionalId('LIEUTENANT_ROLE_ID') || '1579801129544585277',
+      officerKhan: readOptionalId('KHAN_ROLE_ID') || '1579801033138241626'
     }),
     auxiliaryRoles: Object.freeze({
       techmarines: Object.freeze({
