@@ -2,7 +2,10 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { inferMemberProgressionFromRoles } = require('../src/features/ranks/bootstrap');
+const {
+  inferMemberProgressionFromRoles,
+  getNeophyteBaselineRoleActions
+} = require('../src/features/ranks/bootstrap');
 
 const config = {
   rankRoles: {
@@ -94,6 +97,50 @@ test('conflicting Auxiliary departments are not guessed', () => {
   assert.equal(result.auxiliaryDepartmentKey, null);
   assert.equal(result.auxiliaryRankKey, null);
   assert.equal(result.warnings.length, 1);
+});
+
+
+test('new and returning member role reset preserves only Neophyte and base White Scars roles', () => {
+  const actions = getNeophyteBaselineRoleActions({
+    roles: {
+      greatKhan: 'great-khan',
+      administrator: 'administrator',
+      highOfficer: 'high-officer',
+      auxiliaryOfficer: 'auxiliary-officer',
+      nco: 'nco'
+    },
+    rankRoles: {
+      neophyte: 'neophyte',
+      scout: 'scout',
+      battleBrother: 'battle-brother',
+      whiteScars: 'white-scars',
+      officerKhan: 'khan'
+    },
+    brotherhoodRoles: {
+      firefist: 'firefist',
+      eagle: 'eagle',
+      windspeaker: 'windspeaker',
+      spearpoint: 'spearpoint'
+    },
+    auxiliaryAffiliationRoles: {
+      techmarines: 'forge-affiliation'
+    },
+    auxiliaryRoles: {
+      techmarines: { masterOfTheForge: 'master-forge' }
+    }
+  });
+
+  assert.deepEqual(actions[0], { roleId: 'neophyte', actionType: 'add' });
+  const removed = actions.slice(1).map(action => action.roleId);
+  assert.ok(removed.includes('great-khan'));
+  assert.ok(removed.includes('administrator'));
+  assert.ok(removed.includes('scout'));
+  assert.ok(removed.includes('khan'));
+  assert.ok(removed.includes('firefist'));
+  assert.ok(removed.includes('forge-affiliation'));
+  assert.ok(removed.includes('master-forge'));
+  assert.equal(removed.includes('white-scars'), false);
+  assert.equal(removed.includes('neophyte'), false);
 });
 
 test('a member without a configured main rank role starts as a Neophyte', () => {
