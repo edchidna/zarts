@@ -17,6 +17,7 @@ const { denyInteraction } = require('./permissions/denial');
 const { registerAarInteractions } = require('./features/aar/discord');
 const { registerAarReview } = require('./discord/events/aar-review');
 const { registerHuntReview } = require('./discord/events/hunt-review');
+const { registerHuntInteractions } = require('./features/hunts/discord');
 const { registerRankRoleSync } = require('./features/ranks/role-sync');
 const { registerRoleActionSync } = require('./features/ranks/role-actions');
 const { registerTrialReview } = require('./discord/events/trial-review');
@@ -59,6 +60,7 @@ async function start() {
   registerAarInteractions(client, config, permissionPolicy);
   registerAarReview(client, { config, permissionPolicy });
   registerHuntReview(client, { config, permissionPolicy });
+  registerHuntInteractions(client, config);
   registerRankRoleSync(client, config);
   registerRoleActionSync(client, config);
   registerTrialReview(client, { config, permissionPolicy });
