@@ -93,10 +93,10 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       sql: "SELECT main_rank_key FROM members WHERE user_id = 'rank-test'"
     });
     assert.equal(rankAfterAarApproval.rows[0].main_rank_key, 'scout');
-    const pendingRankGrant = await database.execute({
-      sql: "SELECT grant_status FROM rank_role_grants WHERE user_id = 'rank-test'"
+    const unexpectedAutomaticRankGrant = await database.execute({
+      sql: "SELECT COUNT(*) AS total FROM rank_role_grants WHERE user_id = 'rank-test'"
     });
-    assert.equal(pendingRankGrant.rows[0].grant_status, 'pending');
+    assert.equal(Number(unexpectedAutomaticRankGrant.rows[0].total), 0);
 
     const addedPoints = await adjustAarPoints({
       userId: 'points-adjustment-test',
