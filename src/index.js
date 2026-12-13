@@ -8,6 +8,7 @@ const {
 } = require('discord.js');
 
 const { loadConfig } = require('./config/env');
+const { logConfigurationWarnings } = require('./config/validate');
 const database = require('./database/client');
 const { runMigrations } = require('./database/migrations');
 const { registerMemberLifecycle } = require('./discord/events/member-lifecycle');
