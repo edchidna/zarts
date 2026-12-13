@@ -54,11 +54,11 @@ function createPermissionPolicy(config) {
     canManageAudit: member =>
       hasAnyRole(member, adminAndGreatKhan),
     canManageHonorAwards: member =>
-      isAtLeast(member, role.auxiliaryOfficer),
+      hasAnyRole(member, highOfficerAndAbove),
     canViewHonorList: member =>
-      isAtLeast(member, role.nco),
+      hasAnyRole(member, highOfficerAndAbove),
     canViewOtherHonorHistory: member =>
-      isAtLeast(member, role.auxiliaryOfficer),
+      hasAnyRole(member, highOfficerAndAbove),
     canManageHonorSettings: member =>
       hasAnyRole(member, adminAndGreatKhan),
     canReviewAar: member =>
