@@ -2,7 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
-const { loadConfig } = require('../src/config/env');
+const { loadConfig, loadDatabaseConfig } = require('../src/config/env');
 
 const ENV_KEYS = [
   'DISCORD_TOKEN',
@@ -89,6 +89,15 @@ test('confirmed White Scars channel and role IDs have safe defaults', () => {
     assert.equal(config.brotherhoodRoles.spearpoint, null);
     assert.equal(config.auxiliaryAffiliationRoles.techmarines, null);
     assert.equal(config.promotionDecreeTemplate, '');
+  });
+});
+
+test('database-only configuration works without Discord credentials', () => {
+  withCleanEnvironment(() => {
+    process.env.TURSO_DATABASE_URL = 'file:./zarts-backup-test.db';
+    const config = loadDatabaseConfig();
+    assert.equal(config.url, 'file:./zarts-backup-test.db');
+    assert.equal(config.authToken, null);
   });
 });
 
