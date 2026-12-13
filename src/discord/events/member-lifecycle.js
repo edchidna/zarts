@@ -9,7 +9,10 @@ const {
 } = require('../../database/repositories/members');
 const { queueRoleAction } = require('../../database/repositories/role-actions');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
-const { inferMemberProgressionFromRoles } = require('../../features/ranks/bootstrap');
+const {
+  inferMemberProgressionFromRoles,
+  getNeophyteBaselineRoleActions
+} = require('../../features/ranks/bootstrap');
 
 function registerMemberLifecycle(client, config) {
   const targetGuildId = String(config.discord.guildId);
@@ -20,36 +23,12 @@ function registerMemberLifecycle(client, config) {
 
   async function queueNeophyteBaselineActions(member) {
     const baselineReason = 'New or returning member Neophyte baseline';
-    const neophyteRoleId = config.rankRoles?.neophyte;
-    const whiteScarsRoleId = config.rankRoles?.whiteScars;
-    const rolesToClear = new Set([
-      ...Object.values(config.roles || {}),
-      ...Object.values(config.rankRoles || {}),
-      ...Object.values(config.brotherhoodRoles || {}),
-      ...Object.values(config.auxiliaryAffiliationRoles || {}),
-      ...Object.values(config.auxiliaryRoles || {}).flatMap(roles =>
-        Object.values(roles || {})
-      )
-    ].filter(roleId =>
-      roleId &&
-      roleId !== neophyteRoleId &&
-      roleId !== whiteScarsRoleId
-    ));
-
-    if (neophyteRoleId) {
+    const actions = getNeophyteBaselineRoleActions(config);
+    for (const action of actions) {
       await queueRoleAction({
         userId: member.id,
-        roleId: neophyteRoleId,
-        actionType: 'add',
-        reason: baselineReason
-      });
-    }
-
-    for (const roleId of rolesToClear) {
-      await queueRoleAction({
-        userId: member.id,
-        roleId,
-        actionType: 'remove',
+        roleId: action.roleId,
+        actionType: action.actionType,
         reason: baselineReason
       });
     }
