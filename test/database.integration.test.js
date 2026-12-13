@@ -685,6 +685,23 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(Number(cleanupRecord.rows[0].count), 1);
 
+    await auditRepository.recordPermissionDenial({
+      user: { id: 'denied-user', tag: 'DeniedUser#0001' },
+      commandName: 'honor',
+      options: { getSubcommand: () => 'give' },
+      guildId: 'guild-1',
+      channelId: 'officer-channel'
+    }, 'insufficient authority');
+    const deniedCommand = await database.execute({
+      sql: `SELECT actor_user_id, actor_tag, command_name, denial_reason
+            FROM audit_log WHERE actor_user_id = 'denied-user'
+            ORDER BY id DESC LIMIT 1`
+    });
+    assert.equal(deniedCommand.rows[0].actor_user_id, 'denied-user');
+    assert.equal(deniedCommand.rows[0].actor_tag, 'DeniedUser#0001');
+    assert.equal(deniedCommand.rows[0].command_name, 'honor give');
+    assert.equal(deniedCommand.rows[0].denial_reason, 'insufficient authority');
+
     const roleIds = {
       neophyte: 'role-neophyte',
       scout: 'role-scout',
