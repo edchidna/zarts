@@ -1,6 +1,6 @@
 'use strict';
 
-const { execute } = require('../client');
+const { execute, withTransaction } = require('../client');
 
 async function queueRoleAction({ userId, roleId, actionType, reason }) {
   if (!userId || !roleId || !['add', 'remove'].includes(actionType) || !reason) {
@@ -52,7 +52,7 @@ async function getPendingGraduationDecrees() {
   const result = await execute({
     sql: `
       SELECT user_id, third_trial_submission_id, approving_officer_id,
-             decree_status
+             approving_officer_rank, decree_status
       FROM neophyte_graduations
       WHERE decree_status IN ('pending_template', 'pending_publish', 'failed')
       ORDER BY graduated_at ASC
@@ -76,10 +76,35 @@ async function updateGraduationDecree({ userId, status, messageId = null, error 
   });
 }
 
+async function updateGraduationDecrees({ userIds, status, messageId = null, error = null }) {
+  if (!Array.isArray(userIds) || userIds.length === 0) {
+    throw new TypeError('At least one graduate is required.');
+  }
+  if (!['pending_template', 'pending_publish', 'published', 'failed'].includes(status)) {
+    throw new TypeError('Invalid graduation decree status.');
+  }
+
+  await withTransaction(async tx => {
+    for (const userId of [...new Set(userIds.map(String))]) {
+      await tx.execute({
+        sql: `
+          UPDATE neophyte_graduations
+          SET decree_status = ?,
+              decree_message_id = COALESCE(?, decree_message_id),
+              last_error = ?
+          WHERE user_id = ?
+        `,
+        args: [status, messageId, error, userId]
+      });
+    }
+  });
+}
+
 module.exports = {
   queueRoleAction,
   getPendingRoleActions,
   updateRoleAction,
   getPendingGraduationDecrees,
-  updateGraduationDecree
+  updateGraduationDecree,
+  updateGraduationDecrees
 };
