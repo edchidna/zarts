@@ -3,10 +3,6 @@
 const test = require('node:test');
 const { Events } = require('discord.js');
 const assert = require('node:assert/strict');
-const fs = require('node:fs');
-const os = require('node:os');
-const path = require('node:path');
-
 const database = require('../src/database/client');
 const { runMigrations } = require('../src/database/migrations');
 const {
@@ -39,11 +35,8 @@ const { runPendingAarEscalation } = require('../src/jobs/pending-aar-escalation'
 const { registerMemberLifecycle } = require('../src/discord/events/member-lifecycle');
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
-  const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zarts-test-'));
-  const databasePath = path.join(directory, 'zarts-test.db');
-
   try {
-    await database.initializeDatabase({ url: `file:${databasePath}` });
+    await database.initializeDatabase({ url: 'file::memory:' });
     const applied = await runMigrations();
     assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022', '023']);
 
@@ -1257,6 +1250,5 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(rollbackAudit.rows[0].target_user_id, 'rollback-user');
   } finally {
     await database.closeDatabase();
-    fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
