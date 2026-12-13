@@ -451,7 +451,22 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       userId: 'submitter',
       actorUserId: 'reviewer'
     })).status, 'revoked');
-    assert.equal((await honors.getMemberHonorHistory('submitter')).length, 2);
+    await honors.giveHonor({
+      honorKey: 'honor_2',
+      userId: 'submitter',
+      actorUserId: 'reviewer'
+    });
+    await honors.giveHonor({
+      honorKey: 'honor_2',
+      userId: 'submitter',
+      actorUserId: 'reviewer'
+    });
+    const honorCardLayout = await honors.getMemberHonorDisplayLayout('submitter');
+    assert.equal(honorCardLayout.layoutMode, 'fixed');
+    assert.equal(honorCardLayout.leftColumn[0].display_name, 'Honor 1');
+    assert.equal(honorCardLayout.leftColumn[1].display_name, 'Honor 2');
+    assert.equal(honorCardLayout.leftColumn[1].count, 2);
+    assert.equal((await honors.getMemberHonorHistory('submitter')).length, 4);
 
     const promotion = await promotions.promoteMember({
       userId: 'submitter',
