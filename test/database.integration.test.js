@@ -30,6 +30,7 @@ const trialEligibility = require('../src/features/trials/eligibility');
 const auditRepository = require('../src/database/repositories/audit');
 const promotionRepository = require('../src/database/repositories/promotions');
 const { syncPendingRankRoles } = require('../src/features/ranks/role-sync');
+const { ensureMemberFromDiscord } = require('../src/features/ranks/bootstrap');
 const {
   syncPendingRoleActions
 } = require('../src/features/ranks/role-actions');
@@ -118,6 +119,54 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       auxiliary_department_key: null,
       auxiliary_rank_key: null
     });
+
+    const bootstrapConfig = {
+      rankRoles: {
+        neophyte: 'role-neophyte',
+        battleBrother: 'role-battle-brother',
+        officerLieutenant: 'role-lieutenant'
+      },
+      auxiliaryAffiliationRoles: {
+        techmarines: 'role-forge-affiliation'
+      },
+      auxiliaryRoles: {
+        techmarines: { forgeLord: 'role-forge-lord' }
+      }
+    };
+    const discordRoleMember = {
+      id: 'discord-role-bootstrap',
+      guild: { id: 'guild-1' },
+      joinedAt: new Date('2026-01-01T00:00:00.000Z'),
+      roles: {
+        cache: new Set([
+          'role-battle-brother',
+          'role-lieutenant',
+          'role-forge-affiliation',
+          'role-forge-lord'
+        ])
+      }
+    };
+    await ensureMemberFromDiscord(discordRoleMember, bootstrapConfig);
+    const importedDiscordRanks = await database.execute({
+      sql: `SELECT main_rank_key, officer_rank_key, auxiliary_department_key, auxiliary_rank_key
+            FROM members WHERE user_id = 'discord-role-bootstrap'`
+    });
+    assert.deepEqual(importedDiscordRanks.rows[0], {
+      main_rank_key: 'battle_brother',
+      officer_rank_key: 'lieutenant',
+      auxiliary_department_key: 'techmarines',
+      auxiliary_rank_key: 'forge_lord'
+    });
+
+    await ensureMemberFromDiscord({
+      ...discordRoleMember,
+      roles: { cache: new Set(['role-neophyte']) }
+    }, bootstrapConfig);
+    const preservedDiscordRanks = await database.execute({
+      sql: `SELECT main_rank_key, officer_rank_key, auxiliary_department_key, auxiliary_rank_key
+            FROM members WHERE user_id = 'discord-role-bootstrap'`
+    });
+    assert.deepEqual(preservedDiscordRanks.rows[0], importedDiscordRanks.rows[0]);
 
     await ensureMember('secondary-server-user', 'guild-1', '2026-01-01T00:00:00.000Z');
     const memberLifecycleHandlers = new Map();
