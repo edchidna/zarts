@@ -25,6 +25,7 @@ const { registerTrialReview } = require('./discord/events/trial-review');
 const { registerTrialInteractions } = require('./features/trials/discord');
 const { registerGraduationDecreeRecovery } = require('./features/neophyte-trials/decree');
 const { registerPromotionCommands } = require('./features/promotions/discord');
+const { registerAarPointCommands } = require('./features/points/discord');
 const { registerAuditCommands } = require('./features/audit/discord');
 const { registerDoubleAarCommands } = require('./features/double-aar/discord');
 const { registerHonorCommands } = require('./features/honors/discord');
@@ -69,6 +70,7 @@ async function start() {
   registerTrialInteractions(client, config, permissionPolicy);
   registerGraduationDecreeRecovery(client, config);
   registerPromotionCommands(client, config, permissionPolicy);
+  registerAarPointCommands(client, config, permissionPolicy);
   registerAuditCommands(client, permissionPolicy);
   registerDoubleAarCommands(client, permissionPolicy);
   registerHonorCommands(client, permissionPolicy);
@@ -80,7 +82,7 @@ async function start() {
 
   client.on(Events.InteractionCreate, async interaction => {
     if (!interaction.isChatInputCommand()) return;
-    if (['aar-panel', 'promotion', 'auditlog', 'double-aarpoints', 'honor', 'neophyte-trials-panel', 'advanced-trials-panel', 'hunt-reward'].includes(interaction.commandName)) return;
+    if (['aar-panel', 'aarpoint', 'promotion', 'auditlog', 'double-aarpoints', 'honor', 'neophyte-trials-panel', 'advanced-trials-panel', 'hunt-reward'].includes(interaction.commandName)) return;
 
     if (!isCommandAllowed(interaction, permissionPolicy)) {
       await denyInteraction(interaction);
