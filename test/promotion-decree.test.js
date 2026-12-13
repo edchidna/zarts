@@ -3,33 +3,74 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { renderPromotionDecree } = require('../src/features/promotions/decree');
+const { APPROVED_PROMOTION_DECREE_TEMPLATE } = require('../src/features/promotions/decree-template');
 
-test('promotion decree includes the promoted member, rank, selected affiliation and signer', () => {
+const decree = {
+  user_id: 'member-1',
+  rank_name: 'Battle-Brother',
+  affiliation_key: 'firefist',
+  affiliation_name: 'Firefist Brotherhood',
+  actor_user_id: 'officer-1',
+  actor_rank_name: 'High Officer'
+};
+
+const config = {
+  brotherhoodRoles: {
+    firefist: 'firefist-role-id',
+    eagle: 'eagle-role-id'
+  }
+};
+
+test('promotion decree mentions only the Brotherhood selected by the officer', () => {
   const rendered = renderPromotionDecree(
-    'PROMOTION DECREE\\n{{MEMBER}} is elevated to {{RANK}} of {{BROTHERHOOD}}.\\nSigned by {{SIGNER}}, {{SIGNER_RANK}}.\\nFor the Emperor and the Khan!',
-    {
-      user_id: 'member-1',
-      rank_name: 'Battle-Brother',
-      affiliation_name: 'Firefist Brotherhood',
-      actor_user_id: 'officer-1',
-      actor_rank_name: 'High Officer'
-    }
+    'PROMOTION DECREE\\n{{MEMBER}} is elevated to {{RANK}} of {{BROTHERHOOD}}.\\nSigned by {{SIGNER}}, {{SIGNER_RANK}}.',
+    decree,
+    config
   );
+
   assert.equal(
     rendered,
-    'PROMOTION DECREE\\n<@member-1> is elevated to Battle-Brother of Firefist Brotherhood.\\nSigned by <@officer-1>, High Officer.\\nFor the Emperor and the Khan!'
+    'PROMOTION DECREE\\n<@member-1> is elevated to Battle-Brother of <@&firefist-role-id>.\\nSigned by <@officer-1>, High Officer.'
   );
+  assert.equal(rendered.includes('eagle-role-id'), false);
 });
 
-test('promotion decree refuses incomplete approved templates', () => {
+test('approved Scout-to-Battle-Brother decree preserves the exact wording and paragraph breaks', () => {
+  const rendered = renderPromotionDecree(
+    APPROVED_PROMOTION_DECREE_TEMPLATE,
+    decree,
+    config
+  );
+
+  assert.equal(rendered, [
+    '**PROMOTION DECREE**',
+    '',
+    '**Elevation to Battle-Brother**',
+    '',
+    '<@member-1>',
+    '',
+    'By the authority vested in the Chapter Command, and in recognition of your courage, discipline, and unwavering dedication, you are hereby elevated from Scout to Battle-Brother of the **<@&firefist-role-id>**.',
+    '',
+    'You have proven yourself through the trials of the hunt, mastering the ways of reconnaissance and earning your place among the warriors of the Chapter. Today, you leave behind the mantle of an aspirant and stand as a fully initiated son of Chogoris.',
+    '',
+    'Take up your arms with pride, for you now bear the sacred duty of defending the Chapter\'s honor and carrying the legacy of Jaghatai Khan into battle.',
+    '',
+    'Ride with the fury of the storm, strike with the speed of the wind, and let no foe stand before you.',
+    '',
+    'Signed,',
+    '<@officer-1> — *High Officer*',
+    '',
+    '***For the Emperor and the Khan!***'
+  ].join('\\n'));
+});
+
+test('promotion decree refuses incomplete templates and missing Brotherhood roles', () => {
   assert.throws(
-    () => renderPromotionDecree('A promotion message without required fields.', {
-      user_id: 'member-1',
-      rank_name: 'Battle-Brother',
-      affiliation_name: 'Firefist Brotherhood',
-      actor_user_id: 'officer-1',
-      actor_rank_name: 'High Officer'
-    }),
+    () => renderPromotionDecree('A promotion message without required fields.', decree, config),
     /missing required placeholder/
+  );
+  assert.throws(
+    () => renderPromotionDecree(APPROVED_PROMOTION_DECREE_TEMPLATE, decree, { brotherhoodRoles: {} }),
+    /Brotherhood role is not configured/
   );
 });
