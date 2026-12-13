@@ -59,8 +59,7 @@ Do not run deployment or startup against the live Chapter server until the test 
 | /promotion main, /promotion officer, /promotion auxiliary | NCO and above |
 | /neophyte-trials-panel, /advanced-trials-panel | Administrator, Great Khan |
 | /double-aarpoints start, /double-aarpoints stop | Great Khan or specifically authorized user |
-| /honor give, remove, list, history | High Officer and above |
-| /honor rename, /honor layout | Administrator, Great Khan |
+| All six `/honor` commands | High Officer and above |
 | /hunt-reward resolve | High Officer and above |
 | /auditlog view, /auditlog cleanup | Administrator, Great Khan |
 
@@ -68,7 +67,7 @@ The /help output is filtered through the same permission policy used by command 
 
 ## Feature notes
 
-- AAR submissions use modal forms, evidence archiving, reaction-based review by NCOs and above, and an append-only AAR Points ledger. Approval receipts show each participant's old and new AAR Points totals.
+- AAR submissions use modal forms, evidence archiving, reaction-based review by Administrators only, and an append-only AAR Points ledger. Approval receipts show each participant's old and new AAR Points totals.
 - Neophyte Trials track three distinct approved completions. Graduation updates the member's rank and queues the required Discord role changes.
 - Advanced and Officer Trials use eligibility checks, separate approval progress, pending-completion claims to prevent duplicate credit, and applicant-only Trial AAR Points. Review receipts show the applicant's old and new AAR Points totals. Great Khan and Administrator can bypass only the rank/points eligibility gate for testing; the trial evidence, review and promotion rules remain in force.
 - Officer and auxiliary department ranks are stored separately from the main Chapter rank. Battle-Brother promotion is officer-issued after Scout rank, 50 AAR Points and an approved Lethal/Absolute Operations report; it is not automatic. Proven Warrior progression remains automatic at its approved threshold.
