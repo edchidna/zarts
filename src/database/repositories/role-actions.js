@@ -2,6 +2,23 @@
 
 const { execute } = require('../client');
 
+async function queueRoleAction({ userId, roleId, actionType, reason }) {
+  if (!userId || !roleId || !['add', 'remove'].includes(actionType) || !reason) {
+    throw new TypeError('A member, role, valid action type and reason are required.');
+  }
+  await execute({
+    sql: `
+      INSERT INTO role_reconciliation_actions
+        (user_id, role_id, action_type, reason, status)
+      VALUES (?, ?, ?, ?, 'pending')
+      ON CONFLICT(user_id, role_id, action_type, reason) DO UPDATE SET
+        status = 'pending', last_error = NULL,
+        updated_at = CURRENT_TIMESTAMP
+    `,
+    args: [userId, roleId, actionType, reason]
+  });
+}
+
 async function getPendingRoleActions(userId = null) {
   const result = await execute({
     sql: `
@@ -60,6 +77,7 @@ async function updateGraduationDecree({ userId, status, messageId = null, error 
 }
 
 module.exports = {
+  queueRoleAction,
   getPendingRoleActions,
   updateRoleAction,
   getPendingGraduationDecrees,
