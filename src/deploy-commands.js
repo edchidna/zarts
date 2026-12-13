@@ -81,7 +81,14 @@ async function deployCommands() {
                 { name: 'Emchi Aspirant', value: 'emchi_aspirant' }
               ))
           .addStringOption(option =>
-            option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500)))
+            option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500))),
+    new SlashCommandBuilder()
+      .setName('auditlog')
+      .setDescription('View and manage the protected Chapter audit log.')
+      .addSubcommand(subcommand =>
+        subcommand.setName('view').setDescription('Download the complete audit history.'))
+      .addSubcommand(subcommand =>
+        subcommand.setName('cleanup').setDescription('Preview and clean records older than 30 days.'))
   ].map(command => command.toJSON());
 
   const rest = new REST({ version: '10' }).setToken(config.discord.token);
