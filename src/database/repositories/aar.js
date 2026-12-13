@@ -33,8 +33,8 @@ async function createAarReport(input) {
       sql: `
         INSERT INTO aar_reports
           (submitter_id, game_mode, operation_name, difficulty,
-           details_json, points_per_participant)
-        VALUES (?, ?, ?, ?, ?, ?)
+           details_json, points_per_participant, double_aar_applied)
+        VALUES (?, ?, ?, ?, ?, ?, ?)
       `,
       args: [
         input.submitterId,
@@ -42,7 +42,8 @@ async function createAarReport(input) {
         input.operationName || null,
         input.difficulty || null,
         JSON.stringify(input.details || {}),
-        input.pointsPerParticipant
+        input.pointsPerParticipant,
+        input.doubleAarApplied ? 1 : 0
       ]
     });
     const reportId = Number(inserted.lastInsertRowid);
