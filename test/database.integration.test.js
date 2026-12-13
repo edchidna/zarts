@@ -797,6 +797,18 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(Number(retainedHuntReward.rows[0].count), 1);
 
+    const graduationForeignKeys = await database.execute({
+      sql: 'PRAGMA foreign_key_list(neophyte_graduations)'
+    });
+    assert.equal(
+      graduationForeignKeys.rows.some(row => row.from === 'approving_officer_id'),
+      false
+    );
+    const graduationApproverBeforeDeparture = await database.execute({
+      sql: "SELECT approving_officer_id FROM neophyte_graduations WHERE user_id = 'neophyte-test'"
+    });
+    assert.equal(graduationApproverBeforeDeparture.rows[0].approving_officer_id, 'reviewer');
+
     await deleteMemberData('reviewer');
     const signerAfterDeparture = await promotions.getPromotionDecree(promotion.decreeId);
     assert.equal(signerAfterDeparture.actor_user_id, 'former_member');
