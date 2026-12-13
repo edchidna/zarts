@@ -22,6 +22,19 @@ function readPath(object, path) {
   return path.split('.').reduce((value, key) => value?.[key], object);
 }
 
+function collectConfiguredIds(value, path, output) {
+  if (value && typeof value === 'object' && !Array.isArray(value)) {
+    for (const [key, child] of Object.entries(value)) {
+      collectConfiguredIds(child, `${path}.${key}`, output);
+    }
+    return;
+  }
+
+  if (value !== null && value !== undefined && value !== '') {
+    output.push({ path, value: String(value) });
+  }
+}
+
 function getConfigurationWarnings(config) {
   const warnings = [];
 
@@ -71,7 +84,27 @@ function getConfigurationWarnings(config) {
     }
   }
 
-  return warnings;
+  const configuredIds = [];
+  for (const key of [
+    'channels',
+    'roles',
+    'rankRoles',
+    'brotherhoodRoles',
+    'auxiliaryAffiliationRoles',
+    'auxiliaryRoles',
+    'authorizedUsers',
+    'huntRewardRoles'
+  ]) {
+    collectConfiguredIds(config[key], key, configuredIds);
+  }
+
+  for (const item of configuredIds) {
+    if (!/^\\d{17,20}$/.test(item.value)) {
+      warnings.push(`${item.path} is not a valid Discord snowflake ID.`);
+    }
+  }
+
+  return [...new Set(warnings)];
 }
 
 function logConfigurationWarnings(config, logger = console) {
