@@ -77,7 +77,7 @@ The /help output is filtered through the same permission policy used by command 
 - Hunt submission mechanics are configurable. The challenge catalogue is intentionally empty until challenge names, requirements, scoring, completer rules and reward roles are approved.
 - Hunt duplicate detection flags suspicious submissions for manual review. It does not declare fraud automatically. Each participant receives AAR Points and resource credit only once per challenge, and each completer can claim a challenge reward role only once.
 - Hunt reward discrepancies can be resolved only by High Officer and above. NCOs and Auxiliary Officers can investigate but cannot authorize role removal.
-- Member departure removes that member's personal Chapter records in a single database transaction. Member events and reconnect reconciliation are scoped to the configured Chapter guild and serialized to prevent a stale member snapshot from restoring a departed record. A changed Discord join timestamp also detects a leave/rejoin cycle missed while the bot was offline.
+- On first startup, existing members' main, Officer and Auxiliary progression is initialized from their configured Discord roles. Later restarts do not overwrite stored progression. New and returning members start as Neophytes; previous rank, Officer, Brotherhood and Auxiliary roles are cleared while the base White Scars role is retained. Member departure removes personal Chapter records in one database transaction. Reconnect reconciliation is scoped to the configured Chapter guild and serialized to prevent stale snapshots from restoring departed records.
 - Scheduled work is persisted in Turso: hourly pending AAR escalation in the AAR Review channel, weekly Wednesday 12:00 WIB leaderboard refresh, and the monthly restricted audit cleanup reminder. The NCO Review channel is reserved for Hunt duplicate-safety and reward-role discrepancy alerts.
 - Audit cleanup is manual, requires confirmation, removes records older than 30 days and retains a protected cleanup record.
 
@@ -94,7 +94,7 @@ The .env.example file lists the required Discord and Turso values. The following
 
 The report, report overview, Hunt overview, leaderboard, promotion, NCO Review and Gathering of Khans channel IDs currently have the previously confirmed defaults in the environment loader. Verify that those IDs still refer to the intended channels in the target server.
 
-## Content deliberately left pending
+## Content and configuration status
 
 - Hunt challenge catalogue: no challenge names, requirements, scoring or reward roles have been invented.
 - Neophyte graduation decree: the exact approved wording and Markdown layout are built in. It supports one or two graduates as `A & B`, includes the Windspeaker Brotherhood role mention, and is signed by the officer who approved the third/final Trial. Publication is nonce-protected and restart-idempotent.
