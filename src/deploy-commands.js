@@ -15,6 +15,25 @@ function buildCommands() {
       .setName('aar-panel')
       .setDescription('Publish the Chapter After Action Report panel.'),
     new SlashCommandBuilder()
+      .setName('aarpoint')
+      .setDescription('Add or deduct AAR Points from a Chapter member.')
+      .addSubcommand(subcommand =>
+        subcommand.setName('add').setDescription('Add AAR Points to a member.')
+          .addUserOption(option =>
+            option.setName('member').setDescription('Member receiving AAR Points').setRequired(true))
+          .addNumberOption(option =>
+            option.setName('amount').setDescription('AAR Points to add').setRequired(true).setMinValue(0.5).setMaxValue(1000000))
+          .addStringOption(option =>
+            option.setName('reason').setDescription('Reason for this adjustment').setRequired(true).setMaxLength(500)))
+      .addSubcommand(subcommand =>
+        subcommand.setName('deduct').setDescription('Deduct AAR Points from a member.')
+          .addUserOption(option =>
+            option.setName('member').setDescription('Member losing AAR Points').setRequired(true))
+          .addNumberOption(option =>
+            option.setName('amount').setDescription('AAR Points to deduct').setRequired(true).setMinValue(0.5).setMaxValue(1000000))
+          .addStringOption(option =>
+            option.setName('reason').setDescription('Reason for this adjustment').setRequired(true).setMaxLength(500))),
+    new SlashCommandBuilder()
       .setName('promotion')
       .setDescription('Promote a Chapter member after checking rank and Trial eligibility.')
       .addSubcommand(subcommand =>
