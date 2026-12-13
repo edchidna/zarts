@@ -76,7 +76,7 @@ function registerHuntReview(client, { config, permissionPolicy }) {
 
       const rewardResults = [];
       if (decision === 'approved' && result.rewardRoleId) {
-        for (const participant of result.participants.filter(item => item.isCompleter)) {
+        for (const participant of result.participants.filter(item => item.isCompleter && item.rewardEligible)) {
           rewardResults.push(await reconcileApprovedHuntReward({
             client,
             guild: message.guild,
@@ -89,8 +89,14 @@ function registerHuntReview(client, { config, permissionPolicy }) {
       }
 
       const conflictCount = rewardResults.filter(item => item.status === 'conflict' || item.status === 'failed').length;
+      const pointsAwardedCount = result.participants.filter(item => item.pointsAwarded).length;
+      const duplicatePointsCount = result.alreadyAwardedUserIds?.length || 0;
+      const duplicateRewardsCount = result.alreadyRewardedUserIds?.length || 0;
       const safetyText = result.safetyFlag
         ? '\n**Safety flag:** This submission had a completer-overlap warning and was reviewed manually.'
+        : '';
+      const duplicateAwardText = duplicatePointsCount || duplicateRewardsCount
+        ? `\n**Duplicate protection:** ${duplicatePointsCount} participant(s) received no repeat AAR Points; ${duplicateRewardsCount} completer(s) received no repeat reward role.`
         : '';
       const rewardText = conflictCount
         ? `\n**Reward follow-up:** ${conflictCount} role discrepancy/failure alert(s) were sent to NCO Review. No questionable role was removed automatically.`
@@ -98,7 +104,7 @@ function registerHuntReview(client, { config, permissionPolicy }) {
 
       await message.reply({
         content: decision === 'approved'
-          ? `Hunt #${submission.id} approved by <@${user.id}>. AAR Points have been awarded to all participants.${safetyText}${rewardText}`
+          ? `Hunt #${submission.id} approved by <@${user.id}>. AAR Points were awarded to ${pointsAwardedCount} eligible participant(s).${safetyText}${duplicateAwardText}${rewardText}`
           : `Hunt #${submission.id} rejected by <@${user.id}>. No AAR Points or reward roles were awarded.${safetyText}`,
         allowedMentions: { users: [user.id] }
       });
