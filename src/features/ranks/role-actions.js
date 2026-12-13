@@ -1,5 +1,7 @@
 'use strict';
 
+const { Events } = require('discord.js');
+
 const {
   getPendingRoleActions,
   updateRoleAction
@@ -77,7 +79,7 @@ async function syncPendingRoleActions(client, guildId, userId = null) {
 }
 
 function registerRoleActionSync(client, config) {
-  client.once('ready', async () => {
+  client.once(Events.ClientReady, async () => {
     try {
       const results = await syncPendingRoleActions(client, config.discord.guildId);
       const failed = results.filter(result => result.status === 'failed').length;
