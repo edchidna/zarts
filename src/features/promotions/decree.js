@@ -1,5 +1,7 @@
 'use strict';
 
+const { Events } = require('discord.js');
+
 const {
   getPromotionDecree,
   getPendingPromotionDecrees,
@@ -126,7 +128,7 @@ async function publishPendingPromotionDecrees(client, config) {
 }
 
 function registerPromotionDecreeRecovery(client, config) {
-  client.once('ready', async () => {
+  client.once(Events.ClientReady, async () => {
     try {
       const results = await publishPendingPromotionDecrees(client, config);
       const published = results.filter(result => result.status === 'published').length;
