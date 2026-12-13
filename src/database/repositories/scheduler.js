@@ -53,6 +53,16 @@ async function markAarEscalationError(reportId, error) {
   });
 }
 
+async function initializeSchedulerJob(jobKey, nextRunAt) {
+  await execute({
+    sql: `
+      INSERT OR IGNORE INTO scheduler_jobs (job_key, next_run_at, status)
+      VALUES (?, ?, 'idle')
+    `,
+    args: [jobKey, nextRunAt]
+  });
+}
+
 async function getSchedulerJob(jobKey) {
   const result = await execute({
     sql: 'SELECT * FROM scheduler_jobs WHERE job_key = ?',
@@ -107,6 +117,7 @@ module.exports = {
   markAarEscalationSent,
   markAarEscalationError,
   getSchedulerJob,
+  initializeSchedulerJob,
   setSchedulerJobRunning,
   setSchedulerJobCompleted,
   setSchedulerJobFailed
