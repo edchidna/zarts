@@ -92,7 +92,6 @@ function loadConfig() {
       highOfficer: readOptionalId('HIGH_OFFICER_ROLE_ID') || '1579804213670707282',
       auxiliaryOfficer: readOptionalId('AUXILIARY_OFFICER_ROLE_ID') || '1580236337460551731',
       nco: readOptionalId('NCO_ROLE_ID') || '1579804393467809873',
-      doubleAarAuthorized: readOptionalId('DOUBLE_AAR_AUTHORIZED_ROLE_ID')
     }),
     rankRoles: Object.freeze({
       neophyte: readOptionalId('NEOPHYTE_ROLE_ID') || '1579876746235355278',
