@@ -16,6 +16,7 @@ const { HUNT_CHALLENGES } = require('./catalogue');
 const {
   createHuntSubmission,
   attachHuntReviewReferences,
+  attachHuntOverviewReference,
   updateHuntEvidenceArchive
 } = require('../../database/repositories/hunts');
 const { ensureMember } = require('../../database/repositories/members');
@@ -344,6 +345,22 @@ async function submitHunt(interaction, config, challenge) {
       files: collage ? [{ attachment: collage, name: `hunt-${result.submissionId}-evidence-collage.png` }] : [],
       allowedMentions: { users: participantIds }
     });
+
+    let overviewMessage = null;
+    if (config.channels.huntOverview) {
+      try {
+        const overviewChannel = await interaction.guild.channels.fetch(config.channels.huntOverview);
+        if (overviewChannel?.isTextBased() && overviewChannel.isSendable()) {
+          overviewMessage = await overviewChannel.send({
+            embeds: [embed],
+            allowedMentions: { users: participantIds }
+          });
+          await attachHuntOverviewReference(result.submissionId, overviewMessage.id);
+        }
+      } catch (overviewError) {
+        console.error(`Could not post Hunt #${result.submissionId} to the Hunt overview channel:`, overviewError);
+      }
+    }
 
     const thread = await message.startThread({
       name: `Hunt #${result.submissionId} Evidence`,
