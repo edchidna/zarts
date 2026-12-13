@@ -54,3 +54,33 @@ test('configuration warnings clear when required channel and auxiliary roles are
   assert.equal(warnings.some(item => item.includes('Spearpoint Brotherhood role')), false);
   assert.equal(warnings.some(item => item.includes('Auxiliary rank role')), false);
 });
+
+test('configuration warnings flag malformed optional Discord IDs', () => {
+  const warnings = getConfigurationWarnings({
+    channels: {
+      aarReview: 'not-a-snowflake',
+      huntReview: '23456789012345678',
+      neophyteTrialPanel: '34567890123456789',
+      neophyteTrialReview: '45678901234567890',
+      advancedTrialPanel: '56789012345678901',
+      advancedTrialReview: '67890123456789012',
+      ncoReview: '78901234567890123',
+      leaderboard: '89012345678901234'
+    },
+    roles: {},
+    rankRoles: {},
+    brotherhoodRoles: { spearpoint: '90123456789012345' },
+    auxiliaryAffiliationRoles: {
+      techmarines: '90123456789012346',
+      chaplains: '90123456789012347',
+      stormseers: '90123456789012348',
+      emchis: '90123456789012349'
+    },
+    auxiliaryRoles: {},
+    authorizedUsers: {},
+    huntRewardRoles: {},
+    promotionDecreeTemplate: 'approved template'
+  });
+
+  assert.ok(warnings.some(item => item.includes('channels.aarReview is not a valid Discord snowflake ID')));
+});
