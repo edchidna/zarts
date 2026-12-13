@@ -60,30 +60,45 @@ async function runAuditCleanupReminder(client, config) {
     throw new Error('No Administrator or Great Khan recipients were found.');
   }
 
-  const thread = await channel.threads.create({
-    name: `Audit Cleanup Reminder ${monthKey()}`,
-    type: ChannelType.PrivateThread,
-    autoArchiveDuration: 1440,
-    invitable: false,
-    reason: 'Monthly restricted audit cleanup reminder'
-  });
+  const threadName = `Audit Cleanup Reminder ${monthKey()}`;
+  const activeThreads = await channel.threads.fetchActive();
+  let thread = activeThreads.threads.find(item => item.name === threadName) || null;
+  if (!thread) {
+    thread = await channel.threads.create({
+      name: threadName,
+      type: ChannelType.PrivateThread,
+      autoArchiveDuration: 1440,
+      invitable: false,
+      reason: 'Monthly restricted audit cleanup reminder'
+    });
+  }
 
   for (const member of recipients.values()) {
     await thread.members.add(member.id);
   }
 
-  await thread.send({
-    content: [
-      '**Monthly Chapter Audit Reminder**',
-      '',
-      'Please review the Chapter audit log and use the /auditlog cleanup command to preview and remove records older than 30 days.',
-      'Cleanup is manual and requires confirmation.'
-    ].join('\n'),
-    allowedMentions: { parse: [] }
-  });
+  const marker = `[ZARTS-AUDIT-REMINDER:${monthKey()}]`;
+  const recentMessages = await thread.messages.fetch({ limit: 50 });
+  const existingMessage = recentMessages.find(message => message.content.includes(marker));
+  if (!existingMessage) {
+    await thread.send({
+      content: [
+        marker,
+        '**Monthly Chapter Audit Reminder**',
+        '',
+        'Please review the Chapter audit log and use the /auditlog cleanup command to preview and remove records older than 30 days.',
+        'Cleanup is manual and requires confirmation.'
+      ].join('\n'),
+      allowedMentions: { parse: [] }
+    });
+  }
 
   await setSetting(key, thread.id);
-  return { status: 'sent', threadId: thread.id, recipientCount: recipients.size };
+  return {
+    status: existingMessage ? 'already_sent' : 'sent',
+    threadId: thread.id,
+    recipientCount: recipients.size
+  };
 }
 
 module.exports = { runAuditCleanupReminder, monthKey };
