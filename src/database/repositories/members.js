@@ -130,7 +130,7 @@ async function scrubJsonColumn(tx, table, column, userId) {
 async function deleteMemberDataInTransaction(tx, userId) {
   if (!userId) throw new TypeError('userId is required.');
 
-    await scrubJsonColumn(tx, 'aar_reports', 'details_json', userId);
+  await scrubJsonColumn(tx, 'aar_reports', 'details_json', userId);
   await scrubJsonColumn(tx, 'hunt_submissions', 'completers_json', userId);
   await scrubJsonColumn(tx, 'hunt_submissions', 'participants_json', userId);
   await scrubJsonColumn(tx, 'hunt_submissions', 'details_json', userId);
@@ -203,7 +203,6 @@ async function deleteMemberDataInTransaction(tx, userId) {
   });
 
   return Number(result.rowsAffected || 0) > 0;
-
 }
 
 async function deleteMemberData(userId) {
