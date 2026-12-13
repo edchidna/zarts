@@ -230,9 +230,10 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
         });
         const previousTotal = Number(previousPointsResult.rows[0]?.total || 0);
         let awardedPoints = 0;
+        let ledgerEntryCreated = false;
 
         if (pointClaimCreated) {
-          const ledgerCreated = await addPointLedgerEntry(tx, {
+          ledgerEntryCreated = await addPointLedgerEntry(tx, {
             userId: participant.userId,
             sourceType: 'hunt',
             sourceId: submissionId,
@@ -240,10 +241,10 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
             reason: `Approved Hunt submission #${submissionId}`,
             actorUserId: reviewerId
           });
-          if (ledgerCreated) awardedPoints = Number(submission.points_per_participant);
+          if (ledgerEntryCreated) awardedPoints = Number(submission.points_per_participant);
         }
 
-        participant.pointsAwarded = awardedPoints !== 0;
+        participant.pointsAwarded = pointClaimCreated && ledgerEntryCreated;
         participant.pointChange = {
           previousTotal,
           awardedPoints,
