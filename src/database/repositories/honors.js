@@ -1,0 +1,135 @@
+'use strict';
+
+const { execute, withTransaction } = require('../client');
+
+async function listHonors() {
+  const result = await execute({
+    sql: `
+      SELECT h.honor_key, h.display_name, h.display_order,
+             COUNT(a.id) AS active_awards
+      FROM honors h
+      LEFT JOIN honor_awards a
+        ON a.honor_key = h.honor_key AND a.active = 1
+      GROUP BY h.honor_key, h.display_name, h.display_order
+      ORDER BY h.display_order ASC
+    `
+  });
+  return result.rows;
+}
+
+async function giveHonor({ honorKey, userId, actorUserId }) {
+  if (!honorKey || !userId || !actorUserId) {
+    throw new TypeError('Honor, recipient and awarding officer are required.');
+  }
+
+  return withTransaction(async tx => {
+    const result = await tx.execute({
+      sql: `
+        INSERT INTO honor_awards (honor_key, user_id, awarded_by)
+        VALUES (?, ?, ?)
+        ON CONFLICT(honor_key, user_id) WHERE active = 1 DO NOTHING
+      `,
+      args: [honorKey, userId, actorUserId]
+    });
+
+    if (Number(result.rowsAffected || 0) !== 1) return { status: 'already_active' };
+
+    await tx.execute({
+      sql: `
+        INSERT INTO audit_log (event_type, actor_user_id, target_user_id, details_json)
+        VALUES ('honor_awarded', ?, ?, ?)
+      `,
+      args: [actorUserId, userId, JSON.stringify({ honorKey })]
+    });
+
+    return { status: 'awarded' };
+  });
+}
+
+async function revokeHonor({ honorKey, userId, actorUserId }) {
+  return withTransaction(async tx => {
+    const result = await tx.execute({
+      sql: `
+        UPDATE honor_awards
+        SET active = 0, revoked_by = ?, revoked_at = CURRENT_TIMESTAMP
+        WHERE honor_key = ? AND user_id = ? AND active = 1
+      `,
+      args: [actorUserId, honorKey, userId]
+    });
+    if (Number(result.rowsAffected || 0) !== 1) return { status: 'not_active' };
+
+    await tx.execute({
+      sql: `
+        INSERT INTO audit_log (event_type, actor_user_id, target_user_id, details_json)
+        VALUES ('honor_revoked', ?, ?, ?)
+      `,
+      args: [actorUserId, userId, JSON.stringify({ honorKey })]
+    });
+    return { status: 'revoked' };
+  });
+}
+
+async function getMemberHonorHistory(userId) {
+  const result = await execute({
+    sql: `
+      SELECT a.id, a.honor_key, h.display_name, a.awarded_by,
+             a.awarded_at, a.revoked_by, a.revoked_at, a.active
+      FROM honor_awards a
+      INNER JOIN honors h ON h.honor_key = a.honor_key
+      WHERE a.user_id = ?
+      ORDER BY a.awarded_at DESC, a.id DESC
+    `,
+    args: [userId]
+  });
+  return result.rows;
+}
+
+async function renameHonor(honorKey, displayName, actorUserId) {
+  if (!displayName?.trim()) throw new TypeError('A non-empty Honor name is required.');
+  const result = await execute({
+    sql: 'UPDATE honors SET display_name = ? WHERE honor_key = ?',
+    args: [displayName.trim(), honorKey]
+  });
+  if (Number(result.rowsAffected || 0) !== 1) return false;
+
+  await execute({
+    sql: `
+      INSERT INTO audit_log (event_type, actor_user_id, details_json)
+      VALUES ('honor_renamed', ?, ?)
+    `,
+    args: [actorUserId, JSON.stringify({ honorKey, displayName: displayName.trim() })]
+  });
+  return true;
+}
+
+async function setHonorLayout(mode, actorUserId) {
+  if (!['fixed', 'sequential'].includes(mode)) {
+    throw new TypeError('Honor layout must be fixed or sequential.');
+  }
+  await execute({
+    sql: `
+      INSERT INTO honor_settings (setting_key, setting_value)
+      VALUES ('layout_mode', ?)
+      ON CONFLICT(setting_key) DO UPDATE SET
+        setting_value = excluded.setting_value,
+        updated_at = CURRENT_TIMESTAMP
+    `,
+    args: [mode]
+  });
+  await execute({
+    sql: `
+      INSERT INTO audit_log (event_type, actor_user_id, details_json)
+      VALUES ('honor_layout_changed', ?, ?)
+    `,
+    args: [actorUserId, JSON.stringify({ mode })]
+  });
+}
+
+module.exports = {
+  listHonors,
+  giveHonor,
+  revokeHonor,
+  getMemberHonorHistory,
+  renameHonor,
+  setHonorLayout
+};
