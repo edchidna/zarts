@@ -98,7 +98,7 @@ function registerHuntReview(client, { config, permissionPolicy }) {
           `<@${item.userId}>: ${formatPoints(item.pointChange.previousTotal)} → ${formatPoints(item.pointChange.newTotal)}`
         );
       const pointText = pointLines.length
-        ? `\\n**AAR Points (old → new):**\\n${pointLines.join('\\n')}`
+        ? `\n**AAR Points (old → new):**\n${pointLines.join('\n')}`
         : '';
       const safetyText = result.safetyFlag
         ? '\n**Safety flag:** This submission had a completer-overlap warning and was reviewed manually.'
