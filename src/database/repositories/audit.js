@@ -86,13 +86,16 @@ async function cleanupAuditLog({ actorUserId, days = 30 }) {
   return withTransaction(async tx => {
     const countResult = await tx.execute({
       sql: `SELECT COUNT(*) AS count FROM audit_log
-            WHERE created_at < datetime('now', ?)`,
+            WHERE created_at < datetime('now', ?)
+              AND event_type <> 'audit_cleanup'`,
       args: [`-${days} days`]
     });
     const deletedCount = Number(countResult.rows[0]?.count || 0);
 
     await tx.execute({
-      sql: `DELETE FROM audit_log WHERE created_at < datetime('now', ?)`,
+      sql: `DELETE FROM audit_log
+        WHERE created_at < datetime('now', ?)
+          AND event_type <> 'audit_cleanup'`,
       args: [`-${days} days`]
     });
 
@@ -114,7 +117,8 @@ async function previewAuditCleanup(days = 30) {
   }
   const result = await execute({
     sql: `SELECT COUNT(*) AS count FROM audit_log
-          WHERE created_at < datetime('now', ?)`,
+          WHERE created_at < datetime('now', ?)
+            AND event_type <> 'audit_cleanup'`,
     args: [`-${days} days`]
   });
   return Number(result.rows[0]?.count || 0);
