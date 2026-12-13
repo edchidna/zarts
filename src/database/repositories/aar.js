@@ -174,15 +174,28 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
       return { status: 'already_reviewed' };
     }
 
+    const pointChanges = [];
     if (decision === 'approved') {
       for (const userId of participantIds) {
-        await addPointLedgerEntry(tx, {
+        const previousResult = await tx.execute({
+          sql: 'SELECT COALESCE(SUM(points), 0) AS total FROM aar_point_ledger WHERE user_id = ?',
+          args: [userId]
+        });
+        const previousTotal = Number(previousResult.rows[0]?.total || 0);
+        const inserted = await addPointLedgerEntry(tx, {
           userId,
           sourceType: 'aar_report',
           sourceId: reportId,
           points: Number(report.points_per_participant),
           reason: `Approved AAR #${reportId}`,
           actorUserId: reviewerId
+        });
+        const awardedPoints = inserted ? Number(report.points_per_participant) : 0;
+        pointChanges.push({
+          userId,
+          previousTotal,
+          awardedPoints,
+          newTotal: previousTotal + awardedPoints
         });
         await tx.execute({
           sql: `
@@ -238,7 +251,7 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
       ]
     });
 
-    return { status: decision, participantIds };
+    return { status: decision, participantIds, pointChanges };
   });
 }
 
