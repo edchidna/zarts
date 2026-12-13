@@ -3,6 +3,7 @@ CREATE TABLE IF NOT EXISTS hunt_point_awards (
   user_id TEXT NOT NULL REFERENCES members(user_id) ON DELETE CASCADE,
   submission_id INTEGER NOT NULL,
   points_awarded REAL NOT NULL,
+  details_json TEXT NOT NULL DEFAULT '{}',
   awarded_at TEXT NOT NULL DEFAULT CURRENT_TIMESTAMP,
   PRIMARY KEY(challenge_key, user_id)
 );
@@ -17,8 +18,8 @@ CREATE TABLE IF NOT EXISTS hunt_reward_claims (
 );
 
 INSERT OR IGNORE INTO hunt_point_awards
-  (challenge_key, user_id, submission_id, points_awarded)
-SELECT hs.challenge_key, hp.user_id, hs.id, hs.points_per_participant
+  (challenge_key, user_id, submission_id, points_awarded, details_json)
+SELECT hs.challenge_key, hp.user_id, hs.id, hs.points_per_participant, hs.details_json
 FROM hunt_submissions hs
 INNER JOIN hunt_participants hp ON hp.submission_id = hs.id
 WHERE hs.status = 'approved'
