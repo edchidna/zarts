@@ -95,7 +95,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
       }
 
       const promotionText = promotionResults.some(item => item.status === 'promoted')
-        ? '\\n**Rank progression:** An automatic Chapter rank progression was recorded.'
+        ? '\n**Rank progression:** An automatic Chapter rank progression was recorded.'
         : '';
 
       const receipt = decision === 'approved'
