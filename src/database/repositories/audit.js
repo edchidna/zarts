@@ -50,9 +50,12 @@ async function recordPermissionDenial(interaction, reason = 'permission_denied')
   });
 }
 
-async function getAuditEntries({ olderThanDays = null, limit = 100 } = {}) {
+async function getAuditEntries({ olderThanDays = null, limit = 10000, offset = 0 } = {}) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 10000) {
     throw new RangeError('Audit result limit must be between 1 and 10000.');
+  }
+  if (!Number.isInteger(offset) || offset < 0) {
+    throw new RangeError('Audit result offset must be a non-negative whole number.');
   }
 
   const result = await execute({
@@ -62,12 +65,13 @@ async function getAuditEntries({ olderThanDays = null, limit = 100 } = {}) {
       FROM audit_log
       WHERE (? IS NULL OR created_at < datetime('now', ?))
       ORDER BY created_at DESC, id DESC
-      LIMIT ?
+      LIMIT ? OFFSET ?
     `,
     args: [
       olderThanDays === null ? null : 0,
       olderThanDays === null ? null : `-${Number(olderThanDays)} days`,
-      limit
+      limit,
+      offset
     ]
   });
   return result.rows;
