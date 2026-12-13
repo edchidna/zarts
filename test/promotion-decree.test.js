@@ -23,14 +23,14 @@ const config = {
 
 test('promotion decree mentions only the Brotherhood selected by the officer', () => {
   const rendered = renderPromotionDecree(
-    'PROMOTION DECREE\\n{{MEMBER}} is elevated to {{RANK}} of {{BROTHERHOOD}}.\\nSigned by {{SIGNER}}, {{SIGNER_RANK}}.',
+    'PROMOTION DECREE\n{{MEMBER}} is elevated to {{RANK}} of {{BROTHERHOOD}}.\nSigned by {{SIGNER}}, {{SIGNER_RANK}}.',
     decree,
     config
   );
 
   assert.equal(
     rendered,
-    'PROMOTION DECREE\\n<@member-1> is elevated to Battle-Brother of <@&firefist-role-id>.\\nSigned by <@officer-1>, High Officer.'
+    'PROMOTION DECREE\n<@member-1> is elevated to Battle-Brother of <@&firefist-role-id>.\nSigned by <@officer-1>, High Officer.'
   );
   assert.equal(rendered.includes('eagle-role-id'), false);
 });
@@ -61,7 +61,7 @@ test('approved Scout-to-Battle-Brother decree preserves the exact wording and pa
     '<@officer-1> — *High Officer*',
     '',
     '***For the Emperor and the Khan!***'
-  ].join('\\n'));
+  ].join('\n'));
 });
 
 test('promotion decree refuses incomplete templates and missing Brotherhood roles', () => {
