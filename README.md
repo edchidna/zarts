@@ -5,7 +5,7 @@ White Scars Chapter Discord bot for After Action Reports, AAR Points, Hunts, Tri
 ## Repository workflow
 
 - Working branch: development
-- Protected reference: main
+- Release target: main (GitHub branch protection is not enabled yet; do not push directly to main).
 - Servitor is a read-only implementation reference; Zarts uses its own codebase and a separate Turso database.
 - Do not put production tokens, database credentials or private server configuration in Git.
 
