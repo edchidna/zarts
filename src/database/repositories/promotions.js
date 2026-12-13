@@ -20,7 +20,8 @@ async function promoteMember({
   departmentKey = null,
   affiliationKey = null,
   affiliationName = null,
-  actorRankName = null
+  actorRankName = null,
+  rankName = null
 }) {
   if (!userId || !newRankKey || !actorUserId) {
     throw new TypeError('Member, new rank and promoting officer are required.');
@@ -104,7 +105,7 @@ async function promoteMember({
           promotionId,
           userId,
           storedNew,
-          newRankKey.replaceAll('_', ' '),
+          rankName || newRankKey.replaceAll('_', ' '),
           affiliationKey,
           affiliationName,
           actorUserId,
@@ -167,6 +168,7 @@ async function promoteMember({
       additionalRoleId: additionalRoleId || null,
       affiliationKey: affiliationKey || null,
       affiliationName: affiliationName || null,
+      rankName: rankName || newRankKey.replaceAll('_', ' '),
       promotionId,
       decreeId
     };
