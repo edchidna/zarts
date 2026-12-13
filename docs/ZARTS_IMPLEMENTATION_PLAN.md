@@ -1,9 +1,23 @@
 # Zarts — Architecture and Implementation Plan
 
-Status: pre-implementation architecture baseline  
+Status: implementation in progress — development branch  
 Target repository: `edchidna/zarts`  
 Working branch: `development`  
 Reference source: `edchidna/Servitor`, branch `servitor-1-12-26-fixed`
+
+## Current implementation checkpoint
+
+The initial implementation is now present on `development`. The repository contains the Discord entry point, centralized permission policy, async Turso client, versioned SQL migrations, feature repositories and handlers for AAR, Hunts, Neophyte/Advanced/Officer Trials, promotion, points, Honors, OrduHistory, leaderboard, Double AAR, audit, persistent jobs, and logical backup/restore.
+
+Automated validation currently runs on Node.js 22 through GitHub Actions. The latest completed run at this checkpoint passed 52 tests, including local libSQL migrations, AAR approval, member departure/rejoin, shared squad progression, Hunt duplicate/reward protection, Trial progression, Honors, audit cleanup and backup/restore.
+
+Still dependent on exact Chapter content or Discord configuration:
+- Hunt challenge catalogue and each challenge's requirements/rewards.
+- Exact approved Neophyte graduation decree text.
+- Exact approved promotion decree template.
+- Remaining unconfigured Trial review/panel channel IDs and auxiliary affiliation/rank role IDs.
+
+These are configuration/content gates, not reasons to invent replacements.
 
 ## 1. Project boundary
 
