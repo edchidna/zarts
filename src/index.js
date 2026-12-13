@@ -18,6 +18,7 @@ const { registerAarInteractions } = require('./features/aar/discord');
 const { registerAarReview } = require('./discord/events/aar-review');
 const { registerHuntReview } = require('./discord/events/hunt-review');
 const { registerHuntInteractions } = require('./features/hunts/discord');
+const { registerHuntRewardResolution } = require('./features/hunts/resolve');
 const { registerRankRoleSync } = require('./features/ranks/role-sync');
 const { registerRoleActionSync } = require('./features/ranks/role-actions');
 const { registerTrialReview } = require('./discord/events/trial-review');
@@ -61,6 +62,7 @@ async function start() {
   registerAarReview(client, { config, permissionPolicy });
   registerHuntReview(client, { config, permissionPolicy });
   registerHuntInteractions(client, config);
+  registerHuntRewardResolution(client, permissionPolicy);
   registerRankRoleSync(client, config);
   registerRoleActionSync(client, config);
   registerTrialReview(client, { config, permissionPolicy });
@@ -78,7 +80,7 @@ async function start() {
 
   client.on(Events.InteractionCreate, async interaction => {
     if (!interaction.isChatInputCommand()) return;
-    if (['aar-panel', 'promotion', 'auditlog', 'double-aarpoints', 'honor', 'neophyte-trials-panel', 'advanced-trials-panel'].includes(interaction.commandName)) return;
+    if (['aar-panel', 'promotion', 'auditlog', 'double-aarpoints', 'honor', 'neophyte-trials-panel', 'advanced-trials-panel', 'hunt-reward'].includes(interaction.commandName)) return;
 
     if (!isCommandAllowed(interaction, permissionPolicy)) {
       await denyInteraction(interaction);
