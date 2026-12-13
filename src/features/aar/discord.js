@@ -104,7 +104,7 @@ function createPanel() {
       '🏆 **PVP**',
       '🏹 **Hunts**',
       '',
-      'AAR Points are awarded after an authorized Administrator or Great Khan approves the report.'
+      'Reports are reviewed by NCOs and above. AAR Points are awarded only after approval.'
     ].join('\n'));
 
   const row = new ActionRowBuilder().addComponents(
