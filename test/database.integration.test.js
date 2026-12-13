@@ -22,6 +22,7 @@ const honors = require('../src/database/repositories/honors');
 const promotions = require('../src/database/repositories/promotions');
 const audit = require('../src/database/repositories/audit');
 const hunts = require('../src/database/repositories/hunts');
+const { getMemberResourceTotals } = require('../src/database/repositories/profile');
 const rankProgression = require('../src/database/repositories/rank-progression');
 const trials = require('../src/database/repositories/trials');
 const trialEligibility = require('../src/features/trials/eligibility');
@@ -259,7 +260,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       reviewChannelId: 'hunt-review-channel',
       completerIds: ['hunt-completer'],
       participantIds: ['hunt-completer'],
-      details: { testField: 'complete' },
+      details: { geneSeed: 'Yes', armouryData: 2, testField: 'complete' },
       pointsPerParticipant: 7,
       doubleAarApplied: true,
       rewardRoleId: 'test-reward-role',
@@ -326,7 +327,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       reviewChannelId: 'hunt-review-channel',
       completerIds: ['hunt-completer'],
       participantIds: ['hunt-completer'],
-      details: {},
+      details: { geneSeed: 'Yes', armouryData: 3 },
       pointsPerParticipant: 7,
       rewardRoleId: 'test-reward-role',
       evidence: [{
@@ -355,6 +356,10 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       args: [duplicateHunt.submissionId]
     });
     assert.equal(Number(duplicateRewardGrant.rows[0].count), 0);
+    assert.deepEqual(
+      await getMemberResourceTotals('hunt-completer'),
+      { geneSeed: 1, armouryData: 2 }
+    );
 
     const advancedTrialId = await trials.createTrialSubmission({
       trialSystem: 'advanced',
@@ -767,6 +772,10 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(Number(retainedSharedProgress.rows[0].count), 1);
 
     await deleteMemberData('hunt-submitter');
+    assert.deepEqual(
+      await getMemberResourceTotals('hunt-completer'),
+      { geneSeed: 1, armouryData: 2 }
+    );
     const retainedHuntReward = await database.execute({
       sql: `
         SELECT COUNT(*) AS count FROM hunt_reward_grants
