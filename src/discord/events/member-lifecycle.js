@@ -7,9 +7,9 @@ const {
 const {
   ensureMember,
   deleteMemberData,
-  reconcileGuildMembers
+  reconcileGuildMembers,
+  getMemberIdsByRank
 } = require('../../database/repositories/members');
-const { getMemberProfile } = require('../../database/repositories/profile');
 const { queueRoleAction } = require('../../database/repositories/role-actions');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 
@@ -79,19 +79,22 @@ function registerMemberLifecycle(client, config) {
             guild.id,
             member.joinedAt?.toISOString() || null
           );
-          const profile = await getMemberProfile(member.id);
-          const neophyteRoleId = config.rankRoles.neophyte;
-          if (
-            profile?.main_rank_key === 'neophyte' &&
-            neophyteRoleId &&
-            !member.roles.cache.has(neophyteRoleId)
-          ) {
-            await queueRoleAction({
-              userId: member.id,
-              roleId: neophyteRoleId,
-              actionType: 'add',
-              reason: 'Neophyte role reconciliation'
-            });
+        }
+
+        const neophyteRoleId = config.rankRoles.neophyte;
+        if (neophyteRoleId) {
+          const neophyteIds = await getMemberIdsByRank(guild.id, 'neophyte');
+          const humanById = new Map(humanMembers.map(member => [member.id, member]));
+          for (const userId of neophyteIds) {
+            const member = humanById.get(userId);
+            if (member && !member.roles.cache.has(neophyteRoleId)) {
+              await queueRoleAction({
+                userId,
+                roleId: neophyteRoleId,
+                actionType: 'add',
+                reason: 'Neophyte role reconciliation'
+              });
+            }
           }
         }
 
