@@ -416,6 +416,12 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       decision: 'approved'
     });
     assert.equal(advancedTrialReview.status, 'approved');
+    assert.deepEqual(advancedTrialReview.pointChange, {
+      userId: 'rank-test',
+      previousTotal: 50,
+      awardedPoints: 5,
+      newTotal: 55
+    });
     assert.equal(await getMemberAarPoints('rank-test'), 55);
     await assert.rejects(
       trials.createTrialSubmission({
