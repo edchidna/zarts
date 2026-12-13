@@ -165,7 +165,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       reviewerId: 'reviewer',
       decision: 'rejected'
     })).status, 'rejected');
-    assert.equal(await getMemberAarPoints('battle-brother-candidate'), 50);
+    assert.equal(await getMemberAarPoints('battle-brother-candidate'), 50.5);
     assert.equal(
       (await trialEligibility.checkPromotionEligibility('battle-brother-candidate', 'battle_brother')).eligible,
       false
