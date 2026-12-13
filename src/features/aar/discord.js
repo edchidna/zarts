@@ -392,10 +392,17 @@ async function submitAar(interaction, mode, difficulty, config) {
   }
 }
 
-function registerAarInteractions(client, config) {
+const { isCommandAllowed } = require('../../permissions/command-permissions');
+const { denyInteraction } = require('../../permissions/denial');
+
+function registerAarInteractions(client, config, permissionPolicy) {
   client.on('interactionCreate', async interaction => {
     try {
       if (interaction.isChatInputCommand() && interaction.commandName === 'aar-panel') {
+        if (!isCommandAllowed(interaction, permissionPolicy)) {
+          await denyInteraction(interaction);
+          return;
+        }
         const reportChannelId = config.channels.report;
         if (!reportChannelId) {
           await interaction.reply({ content: 'The AAR report channel is not configured.', ephemeral: true });
