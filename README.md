@@ -70,8 +70,10 @@ The /help output is filtered through the same permission policy used by command 
 
 - AAR submissions use modal forms, evidence archiving, reaction-based review and an append-only AAR Points ledger.
 - Neophyte Trials track three distinct approved completions. Graduation updates the member's rank and queues the required Discord role changes.
-- Advanced and Officer Trials use eligibility checks, separate approval progress and applicant-only Trial AAR Points.
-- Officer and auxiliary department ranks are stored separately from the main Chapter rank.
+- Advanced and Officer Trials use eligibility checks, separate approval progress and applicant-only Trial AAR Points. Great Khan and Administrator can bypass only the rank/points eligibility gate for testing; the trial evidence, review and promotion rules remain in force.
+- Officer and auxiliary department ranks are stored separately from the main Chapter rank. Battle-Brother promotion is officer-issued after Scout rank, 50 AAR Points and an approved Lethal/Absolute Operations report; it is not automatic. Proven Warrior progression remains automatic at its approved threshold.
+- `/promotion main` and `/promotion officer` require the officer to select a permitted Brotherhood for the target rank. `/promotion auxiliary` requires the officer to manually select the department's one approved affiliation. The selected affiliation role is granted alongside the rank role.
+- Promotion decrees are sent to the configured promotion channel and signed with the issuing officer's highest Chapter hierarchy rank. The exact approved promotion text is loaded from `PROMOTION_DECREE_TEMPLATE`; the bot does not invent replacement wording.
 - Hunt submission mechanics are configurable. The challenge catalogue is intentionally empty until challenge names, requirements, scoring, completer rules and reward roles are approved.
 - Hunt duplicate detection flags suspicious submissions for manual review. It does not declare fraud automatically.
 - Hunt reward discrepancies can be resolved only by High Officer and above. NCOs and Auxiliary Officers can investigate but cannot authorize role removal.
@@ -96,7 +98,8 @@ The report, report overview, Hunt overview, leaderboard, promotion, NCO Review a
 
 - Hunt challenge catalogue: no challenge names, requirements, scoring or reward roles have been invented.
 - Neophyte graduation decree: publication remains pending until the exact approved decree wording is added.
-- Promotion decree copy: do not substitute generic lore text for the approved Chapter promotion drafts.
+- Promotion decree copy: add the exact approved Chapter promotion draft to `PROMOTION_DECREE_TEMPLATE`, using `{{MEMBER}}`, `{{RANK}}`, `{{BROTHERHOOD}}`, `{{SIGNER}}` and `{{SIGNER_RANK}}`.
+- Brotherhood/affiliation role IDs still missing: Spearpoint Brotherhood and the four auxiliary affiliation roles. Their menu options are defined, but the bot refuses to record a promotion until the selected role ID is configured.
 
 ## Validation and release gates
 
