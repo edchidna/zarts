@@ -82,6 +82,19 @@ function buildCommands() {
           .addStringOption(option =>
             option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500))),
     new SlashCommandBuilder()
+      .setName('double-aarpoints')
+      .setDescription('Start or stop the Double AAR Points event.')
+      .addSubcommand(subcommand =>
+        subcommand.setName('start').setDescription('Activate Double AAR Points.')
+          .addIntegerOption(option =>
+            option.setName('duration_hours')
+              .setDescription('Event duration in whole hours')
+              .setRequired(true)
+              .setMinValue(1)
+              .setMaxValue(8760)))
+      .addSubcommand(subcommand =>
+        subcommand.setName('stop').setDescription('End the active Double AAR Points event immediately.')),
+    new SlashCommandBuilder()
       .setName('auditlog')
       .setDescription('View and manage the protected Chapter audit log.')
       .addSubcommand(subcommand =>
