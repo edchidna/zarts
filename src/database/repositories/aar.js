@@ -1,0 +1,173 @@
+'use strict';
+
+const { execute, withTransaction } = require('../client');
+const { addPointLedgerEntry } = require('./points');
+
+function normalizeParticipants(submitterId, participantIds) {
+  if (!Array.isArray(participantIds)) {
+    throw new TypeError('Participant IDs must be an array.');
+  }
+  const unique = [...new Set([submitterId, ...participantIds].filter(Boolean))];
+  if (unique.length > 3) {
+    throw new RangeError('An AAR squad cannot contain more than three participants.');
+  }
+  return unique;
+}
+
+async function createAarReport(input) {
+  if (!input?.submitterId || !input.guildId || !input.gameMode) {
+    throw new TypeError('Submitter, guild and game mode are required.');
+  }
+
+  const participants = normalizeParticipants(input.submitterId, input.participantIds || []);
+  const evidence = input.evidence || [];
+  if (evidence.length < 1 || evidence.length > 6) {
+    throw new RangeError('An AAR requires between one and six evidence files.');
+  }
+  if (!Number.isFinite(input.pointsPerParticipant) || input.pointsPerParticipant < 0) {
+    throw new TypeError('A valid non-negative per-participant point value is required.');
+  }
+
+  return withTransaction(async tx => {
+    const inserted = await tx.execute({
+      sql: `
+        INSERT INTO aar_reports
+          (submitter_id, game_mode, operation_name, difficulty,
+           details_json, points_per_participant)
+        VALUES (?, ?, ?, ?, ?, ?)
+      `,
+      args: [
+        input.submitterId,
+        input.gameMode,
+        input.operationName || null,
+        input.difficulty || null,
+        JSON.stringify(input.details || {}),
+        input.pointsPerParticipant
+      ]
+    });
+    const reportId = Number(inserted.lastInsertRowid);
+
+    for (const userId of participants) {
+      await tx.execute({
+        sql: `INSERT INTO aar_participants (report_id, user_id, is_submitter)
+              VALUES (?, ?, ?)`,
+        args: [reportId, userId, userId === input.submitterId ? 1 : 0]
+      });
+    }
+
+    for (const file of evidence) {
+      if (!file?.fileName || !file?.fileUrl) {
+        throw new TypeError('Each evidence item requires a file name and URL.');
+      }
+      await tx.execute({
+        sql: `
+          INSERT INTO aar_evidence
+            (report_id, attachment_id, file_name, file_url, content_type, file_size)
+          VALUES (?, ?, ?, ?, ?, ?)
+        `,
+        args: [
+          reportId,
+          file.attachmentId || null,
+          file.fileName,
+          file.fileUrl,
+          file.contentType || null,
+          Number.isInteger(file.fileSize) ? file.fileSize : null
+        ]
+      });
+    }
+
+    return reportId;
+  });
+}
+
+async function attachAarReviewReferences(reportId, { messageId, evidenceThreadId }) {
+  await execute({
+    sql: `
+      UPDATE aar_reports
+      SET review_message_id = ?, evidence_thread_id = ?
+      WHERE id = ? AND status = 'pending'
+    `,
+    args: [messageId || null, evidenceThreadId || null, reportId]
+  });
+}
+
+async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason = null }) {
+  if (!Number.isInteger(Number(reportId)) || !reviewerId) {
+    throw new TypeError('A valid report ID and reviewer ID are required.');
+  }
+  if (!['approved', 'rejected'].includes(decision)) {
+    throw new TypeError('Decision must be approved or rejected.');
+  }
+
+  return withTransaction(async tx => {
+    const reportResult = await tx.execute({
+      sql: 'SELECT * FROM aar_reports WHERE id = ?',
+      args: [Number(reportId)]
+    });
+    const report = reportResult.rows[0];
+    if (!report) return { status: 'not_found' };
+    if (report.status !== 'pending') return { status: 'already_reviewed' };
+
+    const participantResult = await tx.execute({
+      sql: 'SELECT user_id FROM aar_participants WHERE report_id = ?',
+      args: [Number(reportId)]
+    });
+    const participantIds = participantResult.rows.map(row => String(row.user_id));
+    if (participantIds.includes(reviewerId)) {
+      return { status: 'self_review' };
+    }
+
+    const updated = await tx.execute({
+      sql: `
+        UPDATE aar_reports
+        SET status = ?, reviewed_at = CURRENT_TIMESTAMP,
+            reviewer_id = ?, rejection_reason = ?
+        WHERE id = ? AND status = 'pending'
+      `,
+      args: [
+        decision,
+        reviewerId,
+        decision === 'rejected' ? rejectionReason : null,
+        Number(reportId)
+      ]
+    });
+    if (Number(updated.rowsAffected || 0) !== 1) {
+      return { status: 'already_reviewed' };
+    }
+
+    if (decision === 'approved') {
+      for (const userId of participantIds) {
+        await addPointLedgerEntry(tx, {
+          userId,
+          sourceType: 'aar_report',
+          sourceId: reportId,
+          points: Number(report.points_per_participant),
+          reason: `Approved AAR #${reportId}`,
+          actorUserId: reviewerId
+        });
+      }
+    }
+
+    await tx.execute({
+      sql: `
+        INSERT INTO audit_log
+          (event_type, actor_user_id, details_json)
+        VALUES (?, ?, ?)
+      `,
+      args: [
+        decision === 'approved' ? 'aar_approved' : 'aar_rejected',
+        reviewerId,
+        JSON.stringify({ reportId: Number(reportId), participantIds })
+      ]
+    });
+
+    return { status: decision, participantIds };
+  });
+}
+
+module.exports = {
+  createAarReport,
+  attachAarReviewReferences,
+  reviewAarReport,
+  normalizeParticipants
+};
