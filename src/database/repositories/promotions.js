@@ -15,6 +15,7 @@ async function promoteMember({
   reason = null,
   category = 'main',
   roleId = null,
+  previousRoleId = null,
   departmentKey = null
 }) {
   if (!userId || !newRankKey || !actorUserId) {
@@ -126,7 +127,8 @@ async function promoteMember({
       departmentKey,
       previousRankKey,
       newRankKey,
-      roleId
+      roleId,
+      previousRoleId: previousRoleId || null
     };
   });
 }
