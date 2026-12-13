@@ -80,10 +80,12 @@ function getNeophyteBaselineRoleActions(config) {
   const neophyteRoleId = config.rankRoles?.neophyte;
   const whiteScarsRoleId = config.rankRoles?.whiteScars;
   const rolesToClear = new Set([
-    ...Object.values(config.roles || {}),
+    ...['greatKhan', 'administrator', 'highOfficer', 'auxiliaryOfficer', 'nco']
+      .map(key => config.roles?.[key]),
     ...Object.values(config.rankRoles || {}),
     ...Object.values(config.brotherhoodRoles || {}),
     ...Object.values(config.auxiliaryAffiliationRoles || {}),
+    ...Object.values(config.huntRewardRoles || {}),
     ...Object.values(config.auxiliaryRoles || {}).flatMap(roles =>
       Object.values(roles || {})
     )
