@@ -176,27 +176,27 @@ async function createOrduHistoryCard({
     '<defs><linearGradient id="nameGradient" x1="35%" y1="35%" x2="75%" y2="75%">' +
     '<stop offset="0%" stop-color="#8f1725"/><stop offset="100%" stop-color="#c52a38"/>' +
     '</linearGradient></defs>' +
-    '<path d="M0 0H1600V18H0Z" fill="#E3f2fc"/>' +
+    '<path d="M0 0H1600V18H0Z" fill="#9e1b2b"/>' +
     '<path d="M1150 0H1600V450L1400 650Z" fill="#ffffff" opacity=".025"/>' +
-    '<rect x="70" y="70" width="1460" height="230" rx="28" fill="#aeaeae" opacity=".045"/>' +
-    '<circle cx="166" cy="166" r="104" fill="#587a9d" opacity=".7"/>' +
+    '<rect x="70" y="70" width="1460" height="230" rx="28" fill="#8d2630" opacity=".045"/>' +
+    '<circle cx="166" cy="166" r="104" fill="#b52b35" opacity=".7"/>' +
     '<text x="310" y="153" fill="url(#nameGradient)" font-family="Pirata One, sans-serif" font-size="' + nameFontSize + '" font-weight="700">' + escapeSvgText(nameText) + '</text>' +
-    '<text x="314" y="215" fill="#8e2630" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + rankFontSize + '" font-weight="400">Rank: ' + rankOne + '</text>' +
-    (rankTwo ? '<text x="314" y="270" fill="#b9c5bd" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="39" font-weight="400">' + rankTwo + '</text>' : '') +
-    '<text x="110" y="382" fill="#b9c5bd" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">BROTHERHOOD</text>' +
-    '<text x="110" y="442" fill="#f3f0e8" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + brotherhoodFontSize + '" font-weight="700">' + safeBrotherhood + '</text>' +
-    '<text x="840" y="382" fill="#b9c5bd" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">AAR POINTS</text>' +
-    '<text x="840" y="442" fill="#f3f0e8" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="49" font-weight="700">' + escapeSvgText(formatPoints(aarPoints)) + '</text>' +
-    '<path d="M110 475H1490" stroke="#71827a" stroke-width="2" opacity=".45"/>' +
-    '<text x="110" y="550" fill="#b9c5bd" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">GENE SEED</text>' +
-    '<text x="110" y="610" fill="#f3f0e8" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="49" font-weight="700">' + escapeSvgText(geneSeedTotal) + '</text>' +
-    '<rect x="90" y="690" width="1420" height="145" rx="24" fill="#aeaeae" opacity=".045"/>' +
-    '<text x="110" y="748" fill="#b9c5bd" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">ARMOURY DATA</text>' +
-    '<text x="110" y="798" fill="#f3f0e8" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="49" font-weight="700">' + escapeSvgText(formatArmouryData(armouryDataTotal)) + '</text>' +
-    '<text x="840" y="550" fill="#9e1b2b" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">AWARDS</text>' +
+    '<text x="314" y="215" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + rankFontSize + '" font-weight="400">Rank: ' + rankOne + '</text>' +
+    (rankTwo ? '<text x="314" y="270" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="39" font-weight="400">' + rankTwo + '</text>' : '') +
+    '<text x="110" y="382" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">BROTHERHOOD</text>' +
+    '<text x="110" y="442" fill="#352722" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + brotherhoodFontSize + '" font-weight="700">' + safeBrotherhood + '</text>' +
+    '<text x="840" y="382" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">AAR POINTS</text>' +
+    '<text x="840" y="442" fill="#352722" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="49" font-weight="700">' + escapeSvgText(formatPoints(aarPoints)) + '</text>' +
+    '<path d="M110 475H1490" stroke="#9e1b2b" stroke-width="2" opacity=".45"/>' +
+    '<text x="110" y="550" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">GENE SEED</text>' +
+    '<text x="110" y="610" fill="#352722" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="49" font-weight="700">' + escapeSvgText(geneSeedTotal) + '</text>' +
+    '<rect x="90" y="690" width="1420" height="145" rx="24" fill="#8d2630" opacity=".045"/>' +
+    '<text x="110" y="748" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">ARMOURY DATA</text>' +
+    '<text x="110" y="798" fill="#352722" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="49" font-weight="700">' + escapeSvgText(formatArmouryData(armouryDataTotal)) + '</text>' +
+    '<text x="840" y="550" fill="#9e1b2b" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">AWARDS</text>' +
     honorLeftSvg + honorRightSvg +
-    '<path d="M90 875H1510" stroke="#71827a" stroke-width="2" opacity=".55"/>' +
-    '<text x="1110" y="85" fill="#A9C8E6" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="2">WHITE SCARS · ORDU HISTORY</text>' +
+    '<path d="M90 875H1510" stroke="#9e1b2b" stroke-width="2" opacity=".55"/>' +
+    '' +
     '</svg>'
   );
 
@@ -221,7 +221,7 @@ async function createOrduHistoryCard({
     circularAvatar = Buffer.from(
       '<svg xmlns="http://www.w3.org/2000/svg" width="180" height="180">' +
       '<circle cx="90" cy="90" r="90" fill="#52625c"/>' +
-      '<text x="90" y="105" text-anchor="middle" fill="#f3f0e8" stroke="#0a1721" ' +
+      '<text x="90" y="105" text-anchor="middle" fill="#352722" stroke="#f5e9d8" ' +
       'stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" ' +
       'font-family="Pirata One, sans-serif" font-size="54" font-weight="700">WS</text></svg>'
     );
