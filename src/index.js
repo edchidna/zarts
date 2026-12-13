@@ -16,6 +16,7 @@ const { isCommandAllowed } = require('./permissions/command-permissions');
 const { denyInteraction } = require('./permissions/denial');
 const { registerAarInteractions } = require('./features/aar/discord');
 const { registerAarReview } = require('./discord/events/aar-review');
+const { registerHuntReview } = require('./discord/events/hunt-review');
 
 let client;
 let shuttingDown = false;
@@ -45,6 +46,7 @@ async function start() {
   registerMemberLifecycle(client);
   registerAarInteractions(client, config, permissionPolicy);
   registerAarReview(client, { config, permissionPolicy });
+  registerHuntReview(client, { config, permissionPolicy });
 
   client.once(Events.ClientReady, readyClient => {
     console.log(`Zarts is online as ${readyClient.user.tag}.`);
