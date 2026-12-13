@@ -99,7 +99,7 @@ function getConfigurationWarnings(config) {
   }
 
   for (const item of configuredIds) {
-    if (!/^\\d{17,20}$/.test(item.value)) {
+    if (!/^\d{17,20}$/.test(item.value)) {
       warnings.push(`${item.path} is not a valid Discord snowflake ID.`);
     }
   }
