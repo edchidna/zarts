@@ -1,94 +1,81 @@
 'use strict';
 
-const { EmbedBuilder } = require('discord.js');
 const { ensureMember } = require('../../database/repositories/members');
 const { getMemberAarPoints } = require('../../database/repositories/points');
-const { getMemberHonorHistory } = require('../../database/repositories/honors');
-const { getPromotionHistory } = require('../../database/repositories/promotions');
+const { getMemberHonorDisplayLayout } = require('../../database/repositories/honors');
 const {
   getMemberProfile,
   getMemberResourceTotals
 } = require('../../database/repositories/profile');
 const { MAIN_RANKS, OFFICER_RANKS, AUXILIARY_DEPARTMENTS } = require('../ranks/ranks');
+const { createOrduHistoryCard } = require('./card');
 
-function displayRank(rankKey, ranks) {
-  return ranks.find(rank => rank.key === rankKey)?.name || 'Neophyte';
+function getRankName(rankKey, ranks, fallback = null) {
+  return ranks.find(rank => rank.key === rankKey)?.name || fallback;
 }
 
-function auxiliaryRankName(departmentKey, rankKey) {
-  const ranks = AUXILIARY_DEPARTMENTS[departmentKey] || [];
-  return ranks.find(rank => rank.key === rankKey)?.name || null;
+function resolveOrduHistoryRanks(profile) {
+  const mainRank = getRankName(profile.main_rank_key, MAIN_RANKS, 'Neophyte');
+  const officerRank = getRankName(profile.officer_rank_key, OFFICER_RANKS);
+  const auxiliaryRanks = AUXILIARY_DEPARTMENTS[profile.auxiliary_department_key] || [];
+  const auxiliaryRank = getRankName(profile.auxiliary_rank_key, auxiliaryRanks);
+
+  return {
+    rankLine1: officerRank || mainRank,
+    rankLine2: auxiliaryRank || ''
+  };
 }
 
-function buildOrduHistoryEmbed({ user, profile, points, resources, honors, promotions }) {
-  const mainRank = displayRank(profile.main_rank_key, MAIN_RANKS);
-  const auxiliaryRank = profile.auxiliary_department_key
-    ? auxiliaryRankName(profile.auxiliary_department_key, profile.auxiliary_rank_key)
-    : null;
-  const officerRank = displayRank(profile.officer_rank_key, OFFICER_RANKS);
+function getBrotherhoodDisplayName(member, config) {
+  const roleId = config.rankRoles.windspeaker;
+  if (!roleId || !member.roles.cache.has(roleId)) return '—';
+  return 'Windspeaker Brotherhood';
+}
 
-  const embed = new EmbedBuilder()
-    .setTitle(`OrduHistory — ${user.displayName || user.username}`)
-    .setThumbnail(user.displayAvatarURL({ size: 256 }))
-    .addFields(
-      { name: 'Main Chapter Rank', value: mainRank, inline: true },
-      { name: 'AAR Points', value: Number(points.toFixed(2)).toString(), inline: true },
-      {
-        name: 'Resources',
-        value: `Gene Seed: ${resources.geneSeed}\nArmoury Data: ${resources.armouryData}`,
-        inline: true
-      }
-    );
+async function buildOrduHistoryCardForMember(member, config) {
+  await ensureMember(
+    member.id,
+    member.guild.id,
+    member.joinedAt?.toISOString() || null
+  );
 
-  if (auxiliaryRank) {
-    const departmentNames = {
-      techmarines: 'Techmarines',
-      chaplains: 'Chaplains',
-      stormseers: 'Stormseers',
-      emchis: 'Emchis'
-    };
-    embed.addFields({
-      name: departmentNames[profile.auxiliary_department_key] || 'Auxiliary Department',
-      value: auxiliaryRank,
-      inline: true
-    });
-  }
+  const [profile, points, resources, honorLayout] = await Promise.all([
+    getMemberProfile(member.id),
+    getMemberAarPoints(member.id),
+    getMemberResourceTotals(member.id),
+    getMemberHonorDisplayLayout(member.id)
+  ]);
 
-  if (profile.officer_rank_key) {
-    embed.addFields({
-      name: 'Officer Rank',
-      value: officerRank,
-      inline: true
-    });
-  }
+  if (!profile) throw new Error('No active Chapter member record was found.');
 
-  const activeHonors = honors.filter(item => Number(item.active) === 1);
-  embed.addFields({
-    name: 'Honors',
-    value: activeHonors.length
-      ? activeHonors.map(item => item.display_name?.trim() || item.honor_key).join('\n')
-      : 'No active Honors.',
-    inline: false
+  const ranks = resolveOrduHistoryRanks(profile);
+  const card = await createOrduHistoryCard({
+    displayName: member.displayName || member.user.username,
+    ...ranks,
+    brotherhoodName: getBrotherhoodDisplayName(member, config),
+    avatarUrl: member.user.displayAvatarURL({ extension: 'png', size: 256 }),
+    aarPoints: points,
+    geneSeedTotal: resources.geneSeed,
+    armouryDataTotal: resources.armouryData,
+    honorLayout
   });
 
-  if (promotions.length) {
-    embed.addFields({
-      name: 'Recent Promotions',
-      value: promotions.slice(0, 5).map(item =>
-        `${item.previous_rank_key} → ${item.new_rank_key} (${item.created_at})`
-      ).join('\n'),
-      inline: false
-    });
-  }
-
-  return embed;
+  return card;
 }
 
-function registerOrduHistoryCommand(client) {
+function registerOrduHistoryCommand(client, config) {
   client.on('interactionCreate', async interaction => {
     if (!interaction.isChatInputCommand() || interaction.commandName !== 'orduhistory') return;
 
     try {
+      if (!interaction.guild) {
+        await interaction.reply({
+          content: 'OrduHistory is only available inside the Chapter server.',
+          ephemeral: true
+        });
+        return;
+      }
+
       const target = interaction.options.getUser('member', false) || interaction.user;
       if (target.bot) {
         await interaction.reply({
@@ -98,42 +85,21 @@ function registerOrduHistoryCommand(client) {
         return;
       }
 
+      await interaction.deferReply();
       const member = await interaction.guild.members.fetch(target.id);
-      await ensureMember(
-        member.id,
-        interaction.guild.id,
-        member.joinedAt?.toISOString() || null
-      );
+      const card = await buildOrduHistoryCardForMember(member, config);
 
-      const [profile, points, resources, honors, promotions] = await Promise.all([
-        getMemberProfile(target.id),
-        getMemberAarPoints(target.id),
-        getMemberResourceTotals(target.id),
-        getMemberHonorHistory(target.id),
-        getPromotionHistory(target.id)
-      ]);
-
-      if (!profile) {
-        await interaction.reply({
-          content: 'No active Chapter record was found for this member.',
-          ephemeral: true
-        });
-        return;
-      }
-
-      const embed = buildOrduHistoryEmbed({
-        user: member.user,
-        profile,
-        points,
-        resources,
-        honors,
-        promotions
+      await interaction.editReply({
+        files: [{ attachment: card, name: 'ordu-history.png' }],
+        allowedMentions: { parse: [] }
       });
-
-      await interaction.reply({ embeds: [embed] });
     } catch (error) {
-      console.error('OrduHistory command failed:', error);
-      if (!interaction.replied && !interaction.deferred) {
+      console.error('OrduHistory card generation failed:', error);
+      if (interaction.deferred || interaction.replied) {
+        await interaction.editReply({
+          content: 'OrduHistory could not be generated. Please try again later.'
+        }).catch(() => {});
+      } else {
         await interaction.reply({
           content: 'OrduHistory could not be generated. Please try again later.',
           ephemeral: true
@@ -143,4 +109,9 @@ function registerOrduHistoryCommand(client) {
   });
 }
 
-module.exports = { registerOrduHistoryCommand, buildOrduHistoryEmbed };
+module.exports = {
+  registerOrduHistoryCommand,
+  resolveOrduHistoryRanks,
+  getBrotherhoodDisplayName,
+  buildOrduHistoryCardForMember
+};
