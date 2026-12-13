@@ -14,7 +14,7 @@
     "backup": "node scripts/backup-database.js",
     "restore": "node scripts/restore-database.js",
     "test": "node --test",
-    "test:turso-remote": "node scripts/test-turso-remote.js"
+    "test:turso-remote": "node scripts/turso-remote-smoke.js"
   },
   "dependencies": {
     "@libsql/client": "0.18.0",
