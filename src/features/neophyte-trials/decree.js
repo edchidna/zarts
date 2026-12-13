@@ -1,5 +1,7 @@
 'use strict';
 
+const { Events } = require('discord.js');
+
 const { createHash } = require('node:crypto');
 const {
   getPendingGraduationDecrees,
@@ -166,7 +168,7 @@ async function publishPendingGraduationDecrees(client, config) {
 }
 
 function registerGraduationDecreeRecovery(client, config) {
-  client.once('ready', async () => {
+  client.once(Events.ClientReady, async () => {
     try {
       const results = await publishPendingGraduationDecrees(client, config);
       const published = results.filter(result => result.status === 'published').length;
