@@ -7,7 +7,7 @@ Reference source: `edchidna/Servitor`, branch `servitor-1-12-26-fixed`
 
 ## Current implementation checkpoint
 
-The initial implementation is now present on `development`. On first startup, existing main, Officer and Auxiliary progression is imported from configured Discord roles; later restarts preserve database state, while new/rejoining members are reset to Neophyte. The repository contains the Discord entry point, centralized permission policy, async Turso client, versioned SQL migrations, feature repositories and handlers for AAR, Hunts, Neophyte/Advanced/Officer Trials, promotion, points, Honors, OrduHistory, leaderboard, Double AAR, audit, persistent jobs, and logical backup/restore.
+The initial implementation is now present on `development`. On first startup, existing main, Officer and Auxiliary progression is imported from configured Discord roles; later restarts preserve database state, while new/rejoining members are reset to Neophyte. The repository contains the Discord entry point, centralized permission policy, async Turso client, versioned SQL migrations, feature repositories and handlers for AAR, Hunts, Neophyte/Advanced/Officer Trials, promotion, points, Honors, OrduHistory, leaderboard, Double AAR, audit, persistent jobs.
 
 Automated validation currently runs on Node.js 22 through GitHub Actions. The latest completed run at this checkpoint passed 64 tests, including local libSQL migrations, AAR approval, member departure/rejoin and rollback, shared squad progression, Hunt duplicate/reward protection, Trial progression, Honors, audit cleanup, restricted audit-reminder thread membership and backup/restore.
 
@@ -254,7 +254,6 @@ The following implementation areas are present in the `development` branch:
 | Leaderboard and Double AAR Points | Implemented | Verify channel access and live event announcements |
 | Audit commands and cleanup reminder | Implemented | Verify private-thread permissions and file delivery |
 | Persistent scheduler and recovery | Implemented | Test restart and missed-run behaviour on the remote database |
-| Backup and restore tooling | Implemented | Perform a disposable remote restore rehearsal |
 | Automated CI | Passing on Node.js 22 | Continue running on every development update |
 | Remote Turso smoke test | Script implemented with empty-database guard | Requires a newly created disposable Turso database |
 | Live Discord acceptance | Not yet run | Requires bot credentials and final channel/role configuration |
