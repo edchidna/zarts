@@ -56,8 +56,8 @@ function calculateOperationsPoints({
   }
 
   const resourceBonus = (geneSeed === 'Yes' ? 1 : 0) + armouryData * 0.5;
-  const packBonus = squadBonus(participantCount);
-  return applyDoubleAar(base + resourceBonus, packBonus, doubleAar);
+  const brotherhoodBonus = squadBonus(participantCount);
+  return applyDoubleAar(base + resourceBonus, brotherhoodBonus, doubleAar);
 }
 
 function calculateStratagemsPoints({
