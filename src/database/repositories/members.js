@@ -228,6 +228,7 @@ async function reconcileGuildMembers(guildId, discordMemberIds) {
 
 module.exports = {
   ensureMember,
+  getMemberIdsByRank,
   getActiveMemberIds,
   deleteMemberData,
   reconcileGuildMembers
