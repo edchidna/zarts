@@ -1,21 +1,55 @@
 'use strict';
 
+const { createHash } = require('node:crypto');
 const {
   getPendingGraduationDecrees,
-  updateGraduationDecree
+  updateGraduationDecrees
 } = require('../../database/repositories/role-actions');
 
-function renderGraduationDecree(template, graduateIds, approvingOfficerId) {
+function renderGraduationDecree(
+  template,
+  graduateIds,
+  approvingOfficerId,
+  approvingOfficerRank
+) {
   if (!template || typeof template !== 'string') {
     throw new Error('The approved Neophyte graduation decree template is not configured.');
   }
-  if (!template.includes('{{GRADUATES}}') || !template.includes('{{APPROVING_OFFICER}}')) {
-    throw new Error('The graduation decree template must include {{GRADUATES}} and {{APPROVING_OFFICER}} placeholders.');
+  if (
+    !Array.isArray(graduateIds) ||
+    graduateIds.length < 1 ||
+    graduateIds.length > 2 ||
+    new Set(graduateIds).size !== graduateIds.length
+  ) {
+    throw new TypeError('A graduation decree must contain one or two unique graduates.');
   }
+  if (!approvingOfficerId || !approvingOfficerRank) {
+    throw new TypeError('The approving officer identity and Chapter rank are required.');
+  }
+
+  const required = [
+    '{{GRADUATES}}',
+    '{{APPROVING_OFFICER}}',
+    '{{APPROVING_OFFICER_RANK}}'
+  ];
+  const missing = required.filter(token => !template.includes(token));
+  if (missing.length > 0) {
+    throw new Error(
+      'The graduation decree template must include ' + missing.join(', ') + ' placeholders.'
+    );
+  }
+
   const graduates = graduateIds.map(id => `<@${id}>`).join(' and ');
   return template
     .replaceAll('{{GRADUATES}}', graduates)
-    .replaceAll('{{APPROVING_OFFICER}}', `<@${approvingOfficerId}>`);
+    .replaceAll('{{APPROVING_OFFICER}}', `<@${approvingOfficerId}>`)
+    .replaceAll('{{APPROVING_OFFICER_RANK}}', String(approvingOfficerRank));
+}
+
+function createGraduationNonce(submissionId, approvingOfficerId) {
+  const key = `${submissionId}:${approvingOfficerId}`;
+  const digest = createHash('sha256').update(key).digest('hex').slice(0, 20);
+  return `grad-${digest}`;
 }
 
 async function publishPendingGraduationDecrees(client, config) {
@@ -28,64 +62,112 @@ async function publishPendingGraduationDecrees(client, config) {
     groups.get(key).push(item);
   }
 
-  for (const items of groups.values()) {
+  const results = [];
+  for (const [groupKey, items] of groups) {
     const graduateIds = items.map(item => String(item.user_id));
+    const userIds = [...new Set(graduateIds)];
     const approverId = String(items[0].approving_officer_id);
+    const approverRank = items[0].approving_officer_rank;
 
-    const template = config.graduationDecreeTemplate || '';
-    if (!template) {
-      for (const item of items) {
-        await updateGraduationDecree({
-          userId: String(item.user_id),
+    try {
+      const template = config.graduationDecreeTemplate || '';
+      if (!template.trim()) {
+        await updateGraduationDecrees({
+          userIds,
           status: 'pending_template',
           error: 'Awaiting the exact approved Chapter graduation decree text.'
         });
+        results.push({ status: 'pending_template', userIds });
+        continue;
       }
-      continue;
-    }
 
-    try {
       const channelId = config.channels.promotion;
       if (!channelId) throw new Error('Promotion announcement channel is not configured.');
       const channel = await client.channels.fetch(channelId);
-      if (!channel?.isTextBased() || !channel.isSendable()) {
-        throw new Error('Promotion announcement channel is unavailable.');
+      if (!channel?.isTextBased() || !channel.isSendable() || !channel.messages?.fetch) {
+        throw new Error('Promotion announcement channel is unavailable or cannot be searched.');
       }
 
       const content = renderGraduationDecree(
         template,
-        graduateIds,
+        userIds,
+        approverId,
+        approverRank
+      );
+      const nonce = createGraduationNonce(
+        items[0].third_trial_submission_id,
         approverId
       );
-      const message = await channel.send({
-        content,
-        allowedMentions: { users: [...graduateIds, approverId] }
+
+      await updateGraduationDecrees({
+        userIds,
+        status: 'pending_publish',
+        error: null
       });
 
-      for (const item of items) {
-        await updateGraduationDecree({
-          userId: String(item.user_id),
+      const recentMessages = await channel.messages.fetch({ limit: 100 }).catch(() => null);
+      const existing = recentMessages?.find(message =>
+        message.author?.id === client.user.id &&
+        String(message.nonce || '') === nonce
+      );
+
+      if (existing) {
+        await updateGraduationDecrees({
+          userIds,
           status: 'published',
-          messageId: message.id
+          messageId: existing.id,
+          error: null
         });
+        results.push({ status: 'published', userIds, messageId: existing.id, recovered: true });
+        continue;
       }
+
+      const message = await channel.send({
+        content,
+        nonce,
+        enforceNonce: true,
+        allowedMentions: {
+          parse: [],
+          users: [...new Set([...userIds, approverId])]
+        }
+      });
+
+      await updateGraduationDecrees({
+        userIds,
+        status: 'published',
+        messageId: message.id,
+        error: null
+      });
+      results.push({ status: 'published', userIds, messageId: message.id });
     } catch (error) {
-      for (const item of items) {
-        await updateGraduationDecree({
-          userId: String(item.user_id),
+      try {
+        await updateGraduationDecrees({
+          userIds,
           status: 'failed',
           error: error.message
         });
+      } catch (stateError) {
+        console.error('Could not persist graduation decree failure state:', stateError);
       }
-      console.error('Neophyte graduation decree could not be published:', error);
+      console.error(`Neophyte graduation decree group ${groupKey} could not be published:`, error);
+      results.push({ status: 'failed', userIds, error: error.message });
     }
   }
+
+  return results;
 }
 
 function registerGraduationDecreeRecovery(client, config) {
   client.once('ready', async () => {
     try {
-      await publishPendingGraduationDecrees(client, config);
+      const results = await publishPendingGraduationDecrees(client, config);
+      const published = results.filter(result => result.status === 'published').length;
+      const pendingTemplate = results.filter(result => result.status === 'pending_template').length;
+      const failed = results.filter(result => result.status === 'failed').length;
+      console.log(
+        `Neophyte graduation decree recovery completed: ${published} published, ` +
+        `${pendingTemplate} awaiting exact template, ${failed} failed.`
+      );
     } catch (error) {
       console.error('Pending Neophyte graduation decree recovery failed:', error);
     }
@@ -95,5 +177,6 @@ function registerGraduationDecreeRecovery(client, config) {
 module.exports = {
   registerGraduationDecreeRecovery,
   renderGraduationDecree,
+  createGraduationNonce,
   publishPendingGraduationDecrees
 };
