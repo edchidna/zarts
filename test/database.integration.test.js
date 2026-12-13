@@ -50,6 +50,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     await ensureMember('submitter-leaves', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('veteran-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('officer-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('wrong-sergeant-rank', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('aux-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('rejoin-test', 'guild-1', '2026-01-01T00:00:00.000Z');
     await database.execute({
@@ -427,6 +428,26 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(
       (await trialEligibility.checkPromotionEligibility('officer-candidate', 'sergeant')).eligible,
       true
+    );
+
+    await database.execute({
+      sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = 'wrong-sergeant-rank'"
+    });
+    await database.execute({
+      sql: `
+        INSERT INTO aar_point_ledger (user_id, source_type, source_id, points)
+        VALUES ('wrong-sergeant-rank', 'manual_adjustment', 'wrong-sergeant-250', 250)
+      `
+    });
+    await database.execute({
+      sql: `
+        INSERT INTO trial_progress (user_id, trial_system, trial_key, submission_id)
+        VALUES ('wrong-sergeant-rank', 'officer', 'sergeant', 993)
+      `
+    });
+    assert.equal(
+      (await trialEligibility.checkPromotionEligibility('wrong-sergeant-rank', 'sergeant')).eligible,
+      false
     );
 
     assert.equal(
