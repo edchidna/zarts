@@ -49,12 +49,7 @@ const AUXILIARY_DEPARTMENTS = Object.freeze({
 });
 
 const AUTOMATIC_PROMOTION_RULES = Object.freeze({
-  battle_brother: {
-    requiredPoints: 50,
-    qualifyingReport: report =>
-      report.game_mode === 'operations' &&
-      ['Lethal', 'Absolute'].includes(report.difficulty)
-  },
+  // Battle-Brother is officer-issued through /promotion after eligibility is met.
   proven_warrior: {
     requiredPoints: 500,
     qualifyingReport: () => true
