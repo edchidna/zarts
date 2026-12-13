@@ -19,7 +19,13 @@ function resolvePermissionKey(interaction) {
   const command = interaction.commandName;
   if (command === 'honor') {
     const subcommand = interaction.options.getSubcommand(false);
-    return ['rename', 'layout'].includes(subcommand) ? 'honorSettings' : 'honorAwards';
+    if (['rename', 'layout'].includes(subcommand)) return 'honorSettings';
+    if (subcommand === 'list') return 'honorList';
+    if (subcommand === 'history') {
+      const target = interaction.options.getUser('member', false);
+      return target && target.id !== interaction.user.id ? 'honorHistoryOther' : 'public';
+    }
+    return 'honorAwards';
   }
   return COMMAND_POLICY[command] || 'deny';
 }
@@ -35,6 +41,8 @@ function isCommandAllowed(interaction, policy) {
     points: policy.canManagePoints,
     doubleAar: policy.canActivateDoubleAar,
     honorAwards: policy.canManageHonorAwards,
+    honorList: policy.canViewHonorList,
+    honorHistoryOther: policy.canViewOtherHonorHistory,
     honorSettings: policy.canManageHonorSettings,
     audit: policy.canManageAudit
   };
