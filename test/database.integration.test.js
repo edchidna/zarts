@@ -162,6 +162,30 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       roleId: 'test-reward-role',
       status: 'granted'
     });
+    const rewardGrant = await hunts.getHuntRewardGrant({
+      submissionId: hunt.submissionId,
+      userId: 'hunt-completer',
+      roleId: 'test-reward-role'
+    });
+    assert.equal(rewardGrant.grant_status, 'granted');
+    await hunts.updateHuntRewardGrant({
+      submissionId: hunt.submissionId,
+      userId: 'hunt-completer',
+      roleId: 'test-reward-role',
+      status: 'revoked'
+    });
+    const revokedGrant = await hunts.getHuntRewardGrant({
+      submissionId: hunt.submissionId,
+      userId: 'hunt-completer',
+      roleId: 'test-reward-role'
+    });
+    assert.equal(revokedGrant.grant_status, 'revoked');
+    await hunts.updateHuntRewardGrant({
+      submissionId: hunt.submissionId,
+      userId: 'hunt-completer',
+      roleId: 'test-reward-role',
+      status: 'granted'
+    });
 
     const duplicateHunt = await hunts.createHuntSubmission({
       challengeKey: 'white_scars_test_challenge',
