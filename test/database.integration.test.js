@@ -26,6 +26,7 @@ const rankProgression = require('../src/database/repositories/rank-progression')
 const trials = require('../src/database/repositories/trials');
 const trialEligibility = require('../src/features/trials/eligibility');
 const promotionRepository = require('../src/database/repositories/promotions');
+const { syncPendingRankRoles } = require('../src/features/ranks/role-sync');
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zarts-test-'));
