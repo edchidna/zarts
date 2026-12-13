@@ -8,6 +8,7 @@ const {
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { evaluateAutomaticPromotion } = require('../../database/repositories/rank-progression');
 const { syncPendingRankRoles } = require('../../features/ranks/role-sync');
+const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -114,6 +115,14 @@ function registerAarReview(client, { config, permissionPolicy }) {
         content: receipt,
         allowedMentions: { parse: [], users: [user.id] }
       });
+
+      if (decision === 'approved') {
+        try {
+          await refreshLeaderboard(client, config);
+        } catch (error) {
+          console.error('Could not refresh leaderboard after AAR approval:', error);
+        }
+      }
     } catch (error) {
       console.error('AAR review reaction could not be processed:', error);
     }
