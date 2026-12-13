@@ -76,6 +76,6 @@ test('weekly leaderboard SQL includes approved AAR reports only inside the curre
     ]);
   } finally {
     await database.closeDatabase();
-    fs.rmSync(directory, { recursive: true, force: true });
+    fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
