@@ -973,6 +973,60 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
             WHERE event_type = 'audit_cleanup' AND actor_user_id = 'former_member'`
     });
     assert.equal(Number(protectedCleanupActors.rows[0].count), 2);
+
+    // A failed final member deletion must roll back every earlier cleanup
+    // update, including JSON scrubbing and ledger/audit changes.
+    await ensureMember('rollback-user', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await database.execute({
+      sql: `INSERT INTO aar_reports
+        (submitter_id, game_mode, details_json, points_per_participant)
+        VALUES ('rollback-user', 'operations', ?, 1)`,
+      args: [JSON.stringify({ participantIds: ['rollback-user'] })]
+    });
+    await database.execute({
+      sql: `INSERT INTO aar_point_ledger
+        (user_id, source_type, source_id, points)
+        VALUES ('rollback-user', 'manual_adjustment', 'rollback-points', 12)`
+    });
+    await database.execute({
+      sql: `INSERT INTO audit_log
+        (event_type, actor_user_id, target_user_id, details_json)
+        VALUES ('rollback_test', 'rollback-user', 'rollback-user', '{}')`
+    });
+    await database.execute(`
+      CREATE TRIGGER fail_rollback_member_delete
+      BEFORE DELETE ON members
+      WHEN OLD.user_id = 'rollback-user'
+      BEGIN
+        SELECT RAISE(ABORT, 'simulated member cleanup failure');
+      END
+    `);
+
+    await assert.rejects(
+      () => deleteMemberData('rollback-user'),
+      /simulated member cleanup failure/
+    );
+    await database.execute('DROP TRIGGER fail_rollback_member_delete');
+
+    const rollbackMember = await database.execute({
+      sql: `SELECT user_id FROM members WHERE user_id = 'rollback-user'`
+    });
+    assert.equal(rollbackMember.rows.length, 1);
+    assert.equal(await getMemberAarPoints('rollback-user'), 12);
+
+    const rollbackReport = await database.execute({
+      sql: `SELECT details_json FROM aar_reports WHERE submitter_id = 'rollback-user'`
+    });
+    assert.deepEqual(JSON.parse(rollbackReport.rows[0].details_json), {
+      participantIds: ['rollback-user']
+    });
+
+    const rollbackAudit = await database.execute({
+      sql: `SELECT actor_user_id, target_user_id FROM audit_log
+            WHERE event_type = 'rollback_test'`
+    });
+    assert.equal(rollbackAudit.rows[0].actor_user_id, 'rollback-user');
+    assert.equal(rollbackAudit.rows[0].target_user_id, 'rollback-user');
   } finally {
     await database.closeDatabase();
     fs.rmSync(directory, { recursive: true, force: true });
