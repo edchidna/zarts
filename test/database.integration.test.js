@@ -16,7 +16,7 @@ const {
   createAarReport,
   reviewAarReport
 } = require('../src/database/repositories/aar');
-const { getMemberAarPoints } = require('../src/database/repositories/points');
+const { getMemberAarPoints, adjustAarPoints } = require('../src/database/repositories/points');
 const doubleAar = require('../src/database/repositories/double-aar');
 const honors = require('../src/database/repositories/honors');
 const promotions = require('../src/database/repositories/promotions');
@@ -91,6 +91,23 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       sql: "SELECT grant_status FROM rank_role_grants WHERE user_id = 'rank-test'"
     });
     assert.equal(pendingRankGrant.rows[0].grant_status, 'pending');
+
+    const addedPoints = await adjustAarPoints({
+      userId: 'rank-test',
+      points: 2.5,
+      reason: 'Verified manual addition',
+      actorUserId: 'reviewer'
+    });
+    assert.equal(addedPoints.total, 52.5);
+
+    const deductedPoints = await adjustAarPoints({
+      userId: 'rank-test',
+      points: -1.5,
+      reason: 'Verified manual deduction',
+      actorUserId: 'reviewer'
+    });
+    assert.equal(deductedPoints.total, 51);
+    assert.equal(await getMemberAarPoints('rank-test'), 51);
 
     const reportId = await createAarReport({
       submitterId: 'submitter',
