@@ -77,7 +77,7 @@ test('OrduHistory displays selected main and auxiliary affiliations without cate
   );
 });
 
-test('OrduHistory renders the original card design as a PNG attachment', async () => {
+test('OrduHistory renders the White Scars card design as a PNG attachment', async () => {
   const avatar = await sharp({
     create: {
       width: 64,
