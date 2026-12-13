@@ -5,6 +5,25 @@ const { execute, withTransaction } = require('../client');
 async function ensureMember(userId, guildId, joinedAt = null) {
   if (!userId || !guildId) throw new TypeError('userId and guildId are required.');
 
+  const existing = await execute({
+    sql: 'SELECT joined_at FROM members WHERE user_id = ?',
+    args: [userId]
+  });
+  const previousJoinedAt = existing.rows[0]?.joined_at;
+  if (previousJoinedAt && joinedAt) {
+    const previousTime = new Date(previousJoinedAt).getTime();
+    const currentTime = new Date(joinedAt).getTime();
+    if (
+      Number.isFinite(previousTime) &&
+      Number.isFinite(currentTime) &&
+      previousTime !== currentTime
+    ) {
+      // Discord's joinedAt changes when someone leaves and later rejoins.
+      // This also catches a leave/rejoin cycle that happened while Zarts was offline.
+      await deleteMemberData(userId);
+    }
+  }
+
   await execute({
     sql: `
       INSERT INTO members (user_id, guild_id, joined_at, membership_status)
