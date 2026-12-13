@@ -14,6 +14,8 @@ const { registerMemberLifecycle } = require('./discord/events/member-lifecycle')
 const { createPermissionPolicy } = require('./permissions/policies');
 const { isCommandAllowed } = require('./permissions/command-permissions');
 const { denyInteraction } = require('./permissions/denial');
+const { registerAarInteractions } = require('./features/aar/discord');
+const { registerAarReview } = require('./discord/events/aar-review');
 
 let client;
 let shuttingDown = false;
@@ -41,6 +43,8 @@ async function start() {
   });
 
   registerMemberLifecycle(client);
+  registerAarInteractions(client, config, permissionPolicy);
+  registerAarReview(client, { config, permissionPolicy });
 
   client.once(Events.ClientReady, readyClient => {
     console.log(`Zarts is online as ${readyClient.user.tag}.`);
@@ -48,6 +52,7 @@ async function start() {
 
   client.on(Events.InteractionCreate, async interaction => {
     if (!interaction.isChatInputCommand()) return;
+    if (interaction.commandName === 'aar-panel') return;
 
     if (!isCommandAllowed(interaction, permissionPolicy)) {
       await denyInteraction(interaction);
@@ -75,10 +80,6 @@ async function start() {
       return;
     }
 
-    await interaction.reply({
-      content: 'This command is not available yet.',
-      ephemeral: true
-    });
   });
 
   client.on(Events.Error, error => {
