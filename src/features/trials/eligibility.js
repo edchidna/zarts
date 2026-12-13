@@ -2,6 +2,7 @@
 
 const { execute } = require('../../database/client');
 const { getMemberAarPoints } = require('../../database/repositories/points');
+const { AUXILIARY_DEPARTMENTS } = require('../ranks/ranks');
 
 const ADVANCED_TRIAL_RULES = Object.freeze({
   veteran: {
@@ -147,6 +148,48 @@ async function checkKhanStratagemCompletion(userId) {
   };
 }
 
+async function checkAuxiliaryPromotionEligibility(userId, departmentKey, targetRankKey) {
+  const ranks = AUXILIARY_DEPARTMENTS[departmentKey];
+  if (!ranks) return { eligible: false, reason: 'Unknown auxiliary department.' };
+
+  const targetIndex = ranks.findIndex(rank => rank.key === targetRankKey);
+  if (targetIndex < 0) return { eligible: false, reason: 'Unknown auxiliary rank.' };
+
+  const member = await getMemberProgression(userId);
+  if (!member) return { eligible: false, reason: 'Member record not found.' };
+
+  if (
+    member.auxiliary_department_key &&
+    member.auxiliary_department_key !== departmentKey
+  ) {
+    return {
+      eligible: false,
+      reason: `Member already belongs to the ${member.auxiliary_department_key} department.`
+    };
+  }
+
+  const requiredPreviousRank = targetIndex === ranks.length - 1
+    ? null
+    : ranks[targetIndex + 1].key;
+  const currentRank = member.auxiliary_rank_key || null;
+  const eligible = requiredPreviousRank
+    ? member.auxiliary_department_key === departmentKey && currentRank === requiredPreviousRank
+    : currentRank === null;
+
+  return {
+    eligible,
+    departmentKey,
+    targetRankKey,
+    currentRank: currentRank || 'none',
+    requiredPreviousRank: requiredPreviousRank || 'none',
+    reason: eligible
+      ? null
+      : requiredPreviousRank
+        ? `Requires the immediately preceding rank: ${requiredPreviousRank}.`
+        : 'The lowest department rank can only be assigned to a member not already in an auxiliary department.'
+  };
+}
+
 async function checkPromotionEligibility(userId, targetRankKey) {
   const member = await getMemberProgression(userId);
   if (!member) return { eligible: false, reason: 'Member record not found.' };
@@ -222,5 +265,6 @@ module.exports = {
   checkAdvancedTrialEligibility,
   checkOfficerTrialEligibility,
   checkKhanStratagemCompletion,
-  checkPromotionEligibility
+  checkPromotionEligibility,
+  checkAuxiliaryPromotionEligibility
 };
