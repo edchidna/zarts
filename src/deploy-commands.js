@@ -2,6 +2,7 @@
 
 const { REST, Routes, SlashCommandBuilder } = require('discord.js');
 const { loadConfig } = require('./config/env');
+const { logConfigurationWarnings } = require('./config/validate');
 
 function buildCommands() {
   const commands = [
@@ -189,6 +190,7 @@ function buildCommands() {
 
 async function deployCommands() {
   const config = loadConfig();
+  logConfigurationWarnings(config);
   const commands = buildCommands();
   const rest = new REST({ version: '10' }).setToken(config.discord.token);
   await rest.put(
