@@ -12,6 +12,7 @@ const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 
 function registerMemberLifecycle(client, config) {
   const reconcilingGuilds = new Map();
+  const reconciliationResults = new Map();
 
   client.on(Events.GuildMemberAdd, async member => {
     if (member.user.bot) return;
@@ -113,14 +114,31 @@ function registerMemberLifecycle(client, config) {
 
     reconcilingGuilds.set(guild.id, reconciliation);
     try {
-      return await reconciliation;
+      const result = await reconciliation;
+      reconciliationResults.set(guild.id, result);
+      return result;
+    } catch (error) {
+      reconciliationResults.set(guild.id, {
+        status: 'failed',
+        checked: 0,
+        departed: 0,
+        error: error.message
+      });
+      throw error;
     } finally {
       reconcilingGuilds.delete(guild.id);
     }
   }
 
+  async function waitForMemberReconciliation(guildId) {
+    const active = reconcilingGuilds.get(guildId);
+    if (active) return active;
+    return reconciliationResults.get(guildId) || { status: 'not_started' };
+  }
+
   client.once(Events.ClientReady, async readyClient => {
-    for (const guild of readyClient.guilds.cache.values()) {
+    const guilds = [...readyClient.guilds.cache.values()];
+    await Promise.all(guilds.map(async guild => {
       try {
         await reconcileGuild(guild, readyClient, 'startup');
       } catch (error) {
@@ -129,14 +147,14 @@ function registerMemberLifecycle(client, config) {
           error
         );
       }
-    }
+    }));
   });
 
   // Gateway resumes can occur without another ClientReady event. Recheck
   // only guilds on the resumed shard, and never overlap a guild's own scan.
   client.on(Events.ShardResume, async shardId => {
-    for (const guild of client.guilds.cache.values()) {
-      if (guild.shardId !== shardId) continue;
+    const guilds = [...client.guilds.cache.values()].filter(guild => guild.shardId === shardId);
+    await Promise.all(guilds.map(async guild => {
       try {
         await reconcileGuild(guild, client, 'gateway resume');
       } catch (error) {
@@ -145,8 +163,10 @@ function registerMemberLifecycle(client, config) {
           error
         );
       }
-    }
+    }));
   });
+
+  client.waitForMemberReconciliation = waitForMemberReconciliation;
 }
 
 module.exports = { registerMemberLifecycle };
