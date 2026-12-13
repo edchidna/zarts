@@ -24,6 +24,7 @@ const { registerPromotionCommands } = require('./features/promotions/discord');
 const { registerAuditCommands } = require('./features/audit/discord');
 const { registerDoubleAarCommands } = require('./features/double-aar/discord');
 const { registerHonorCommands } = require('./features/honors/discord');
+const { registerOrduHistoryCommand } = require('./features/orduhistory/discord');
 const { createScheduler } = require('./jobs/scheduler');
 
 let client;
@@ -63,6 +64,7 @@ async function start() {
   registerAuditCommands(client, permissionPolicy);
   registerDoubleAarCommands(client, permissionPolicy);
   registerHonorCommands(client, permissionPolicy);
+  registerOrduHistoryCommand(client);
 
   client.once(Events.ClientReady, readyClient => {
     console.log(`Zarts is online as ${readyClient.user.tag}.`);
