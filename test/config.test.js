@@ -53,6 +53,29 @@ test('local libSQL file configuration does not require a remote auth token', () 
   });
 });
 
+test('confirmed White Scars channel and role IDs have safe defaults', () => {
+  withCleanEnvironment(() => {
+    process.env.DISCORD_TOKEN = 'test-token';
+    process.env.CLIENT_ID = '123';
+    process.env.GUILD_ID = '456';
+    process.env.TURSO_DATABASE_URL = 'file:./zarts-test.db';
+
+    const config = loadConfig();
+    assert.equal(config.channels.report, '1579904113100202105');
+    assert.equal(config.channels.reportOverview, '1579904228086915182');
+    assert.equal(config.channels.huntOverview, '1579904468990955580');
+    assert.equal(config.channels.leaderboard, '1579913126353309837');
+    assert.equal(config.channels.gatheringOfKhans, '1579891035788808344');
+    assert.equal(config.channels.promotion, '1580023411583754280');
+    assert.equal(config.roles.greatKhan, '1579797251847487619');
+    assert.equal(config.roles.administrator, '1579909836118827219');
+    assert.equal(config.roles.highOfficer, '1579804213670707282');
+    assert.equal(config.roles.auxiliaryOfficer, '1580236337460551731');
+    assert.equal(config.roles.nco, '1579804393467809873');
+    assert.equal(config.rankRoles.windspeaker, '1579874768352575740');
+  });
+});
+
 test('remote Turso configuration requires an auth token', () => {
   withCleanEnvironment(() => {
     process.env.DISCORD_TOKEN = 'test-token';
