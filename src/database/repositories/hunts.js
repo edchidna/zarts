@@ -223,10 +223,16 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
             String(submission.details_json || '{}')
           ]
         });
-        participant.pointsAwarded = Number(pointClaim.rowsAffected || 0) === 1;
+        const pointClaimCreated = Number(pointClaim.rowsAffected || 0) === 1;
+        const previousPointsResult = await tx.execute({
+          sql: 'SELECT COALESCE(SUM(points), 0) AS total FROM aar_point_ledger WHERE user_id = ?',
+          args: [participant.userId]
+        });
+        const previousTotal = Number(previousPointsResult.rows[0]?.total || 0);
+        let awardedPoints = 0;
 
-        if (participant.pointsAwarded) {
-          await addPointLedgerEntry(tx, {
+        if (pointClaimCreated) {
+          const ledgerCreated = await addPointLedgerEntry(tx, {
             userId: participant.userId,
             sourceType: 'hunt',
             sourceId: submissionId,
@@ -234,7 +240,15 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
             reason: `Approved Hunt submission #${submissionId}`,
             actorUserId: reviewerId
           });
+          if (ledgerCreated) awardedPoints = Number(submission.points_per_participant);
         }
+
+        participant.pointsAwarded = awardedPoints !== 0;
+        participant.pointChange = {
+          previousTotal,
+          awardedPoints,
+          newTotal: previousTotal + awardedPoints
+        };
 
         if (participant.isCompleter && submission.reward_role_id) {
           const rewardClaim = await tx.execute({
