@@ -11,11 +11,12 @@ const { queueRoleAction } = require('../../database/repositories/role-actions');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 
 function registerMemberLifecycle(client, config) {
+  const targetGuildId = String(config.discord.guildId);
   const reconcilingGuilds = new Map();
   const reconciliationResults = new Map();
 
   client.on(Events.GuildMemberAdd, async member => {
-    if (member.user.bot) return;
+    if (member.guild.id !== targetGuildId || member.user.bot) return;
     try {
       await ensureMember(
         member.id,
@@ -39,6 +40,7 @@ function registerMemberLifecycle(client, config) {
   });
 
   client.on(Events.GuildMemberRemove, async member => {
+    if (member.guild.id !== targetGuildId) return;
     try {
       const deleted = await deleteMemberData(member.id);
       console.log(
@@ -137,33 +139,32 @@ function registerMemberLifecycle(client, config) {
   }
 
   client.once(Events.ClientReady, async readyClient => {
-    const guilds = [...readyClient.guilds.cache.values()];
-    await Promise.all(guilds.map(async guild => {
-      try {
-        await reconcileGuild(guild, readyClient, 'startup');
-      } catch (error) {
-        console.error(
-          `Member reconciliation failed for guild ${guild.id}; no absence-based deletion was performed:`,
-          error
-        );
-      }
-    }));
+    try {
+      const guild = readyClient.guilds.cache.get(targetGuildId) ||
+        await readyClient.guilds.fetch(targetGuildId);
+      await reconcileGuild(guild, readyClient, 'startup');
+    } catch (error) {
+      console.error(
+        `Member reconciliation failed for configured guild ${targetGuildId}; no absence-based deletion was performed:`,
+        error
+      );
+    }
   });
 
   // Gateway resumes can occur without another ClientReady event. Recheck
-  // only guilds on the resumed shard, and never overlap a guild's own scan.
+  // only the configured Chapter guild when its shard resumes.
   client.on(Events.ShardResume, async shardId => {
-    const guilds = [...client.guilds.cache.values()].filter(guild => guild.shardId === shardId);
-    await Promise.all(guilds.map(async guild => {
-      try {
-        await reconcileGuild(guild, client, 'gateway resume');
-      } catch (error) {
-        console.error(
-          `Post-reconnect member reconciliation failed for guild ${guild.id}; no absence-based deletion was performed:`,
-          error
-        );
-      }
-    }));
+    try {
+      const guild = client.guilds.cache.get(targetGuildId) ||
+        await client.guilds.fetch(targetGuildId);
+      if (guild.shardId !== shardId) return;
+      await reconcileGuild(guild, client, 'gateway resume');
+    } catch (error) {
+      console.error(
+        `Post-reconnect member reconciliation failed for configured guild ${targetGuildId}; no absence-based deletion was performed:`,
+        error
+      );
+    }
   });
 
   client.waitForMemberReconciliation = waitForMemberReconciliation;
