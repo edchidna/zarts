@@ -2,7 +2,7 @@
 
 const { execute, withTransaction } = require('../client');
 
-async function ensureMember(userId, guildId, joinedAt = null) {
+async function ensureMember(userId, guildId, joinedAt = null, initialProgression = null) {
   if (!userId || !guildId) throw new TypeError('userId and guildId are required.');
 
   const existing = await execute({
@@ -10,6 +10,8 @@ async function ensureMember(userId, guildId, joinedAt = null) {
     args: [userId]
   });
   const previousJoinedAt = existing.rows[0]?.joined_at;
+  let rejoined = false;
+
   if (previousJoinedAt && joinedAt) {
     const previousTime = new Date(previousJoinedAt).getTime();
     const currentTime = new Date(joinedAt).getTime();
@@ -19,23 +21,47 @@ async function ensureMember(userId, guildId, joinedAt = null) {
       previousTime !== currentTime
     ) {
       // Discord's joinedAt changes when someone leaves and later rejoins.
-      // This also catches a leave/rejoin cycle that happened while Zarts was offline.
+      // A rejoining member must not regain progression from any stale Discord roles.
       await deleteMemberData(userId);
+      rejoined = true;
     }
   }
 
+  const progression = rejoined ? null : initialProgression;
+  const mainRankKey = progression?.mainRankKey || 'neophyte';
+  const officerRankKey = progression?.officerRankKey || null;
+  const auxiliaryDepartmentKey = progression?.auxiliaryDepartmentKey || null;
+  const auxiliaryRankKey = progression?.auxiliaryRankKey || null;
+
   await execute({
     sql: `
-      INSERT INTO members (user_id, guild_id, joined_at, membership_status)
-      VALUES (?, ?, ?, 'active')
+      INSERT INTO members (
+        user_id, guild_id, joined_at, main_rank_key, officer_rank_key,
+        auxiliary_department_key, auxiliary_rank_key, membership_status
+      )
+      VALUES (?, ?, ?, ?, ?, ?, ?, 'active')
       ON CONFLICT(user_id) DO UPDATE SET
         guild_id = excluded.guild_id,
         joined_at = COALESCE(members.joined_at, excluded.joined_at),
         membership_status = 'active',
         updated_at = CURRENT_TIMESTAMP
     `,
-    args: [userId, guildId, joinedAt]
+    args: [
+      userId,
+      guildId,
+      joinedAt,
+      mainRankKey,
+      officerRankKey,
+      auxiliaryDepartmentKey,
+      auxiliaryRankKey
+    ]
   });
+
+  return {
+    created: existing.rows.length === 0 || rejoined,
+    rejoined,
+    progressionInitialized: existing.rows.length === 0 || rejoined
+  };
 }
 
 async function getMemberIdsByRank(guildId, rankKey) {
