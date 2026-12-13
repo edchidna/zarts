@@ -47,7 +47,7 @@ test('OrduHistory uses specific rank titles without hierarchy prefixes', () => {
 test('OrduHistory identifies the Windspeaker Brotherhood affiliation without a category prefix', () => {
   const member = {
     roles: {
-      cache: new Map([['windspeaker-role', { id: 'windspeaker-role' }])
+      cache: new Map([['windspeaker-role', { id: 'windspeaker-role' }]])
     }
   };
   assert.equal(
