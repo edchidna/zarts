@@ -73,8 +73,9 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
     if (roleId) {
       await tx.execute({
         sql: `
-          INSERT INTO rank_role_grants (user_id, rank_key, role_id, previous_role_id)
-          VALUES (?, ?, ?, ?)
+          INSERT INTO rank_role_grants
+            (user_id, rank_key, role_id, previous_role_id, additional_role_id)
+          VALUES (?, ?, ?, ?, NULL)
           ON CONFLICT(user_id, rank_key) DO UPDATE SET
             role_id = excluded.role_id,
             previous_role_id = excluded.previous_role_id,
@@ -117,7 +118,7 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
 async function getPendingRankRoleGrants(userId = null) {
   const result = await execute({
     sql: `
-      SELECT id, user_id, rank_key, role_id, previous_role_id, attempts
+      SELECT id, user_id, rank_key, role_id, previous_role_id, additional_role_id, attempts
       FROM rank_role_grants
       WHERE grant_status IN ('pending', 'failed')
         AND (? IS NULL OR user_id = ?)
