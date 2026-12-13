@@ -291,7 +291,8 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
         .filter(item => decision === 'approved' && !item.pointsAwarded)
         .map(item => item.userId),
       alreadyRewardedUserIds: participants
-        .filter(item => decision === 'approved' && item.isCompleter && !item.rewardEligible)
+        .filter(item => decision === 'approved' && submission.reward_role_id &&
+          item.isCompleter && !item.rewardEligible)
         .map(item => item.userId),
       rewardRoleId: decision === 'approved' ? submission.reward_role_id : null
     };
