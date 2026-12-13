@@ -1,0 +1,111 @@
+'use strict';
+
+const { Events } = require('discord.js');
+const {
+  getHuntSubmissionByMessageId,
+  reviewHuntSubmission
+} = require('../../database/repositories/hunts');
+const { recordAuditEvent } = require('../../database/repositories/audit');
+const { reconcileApprovedHuntReward } = require('../../features/hunts/rewards');
+
+async function removeReaction(reaction, userId) {
+  try {
+    await reaction.users.remove(userId);
+  } catch (error) {
+    console.warn('Could not remove unauthorized Hunt review reaction:', error.message);
+  }
+}
+
+function registerHuntReview(client, { config, permissionPolicy }) {
+  client.on(Events.MessageReactionAdd, async (reaction, user) => {
+    if (user.bot) return;
+
+    try {
+      if (reaction.partial) reaction = await reaction.fetch();
+      if (reaction.message?.partial) await reaction.message.fetch();
+
+      const message = reaction.message;
+      if (!message?.guild || message.channelId !== config.channels.huntReview) return;
+
+      const emoji = reaction.emoji.name;
+      if (!['✅', '❌'].includes(emoji)) return;
+
+      const member = await message.guild.members.fetch(user.id);
+      if (!permissionPolicy.canReviewHuntSafety(member)) {
+        await removeReaction(reaction, user.id);
+        await recordAuditEvent({
+          eventType: 'permission_denied',
+          actorUserId: user.id,
+          actorTag: user.tag,
+          commandName: 'hunt_review_reaction',
+          details: { messageId: message.id, channelId: message.channelId, emoji },
+          denialReason: 'Hunt review authority required'
+        });
+        return;
+      }
+
+      const submission = await getHuntSubmissionByMessageId(message.id);
+      if (!submission || !['pending', 'flagged'].includes(submission.status)) {
+        await removeReaction(reaction, user.id);
+        return;
+      }
+
+      const decision = emoji === '✅' ? 'approved' : 'rejected';
+      const result = await reviewHuntSubmission({
+        submissionId: Number(submission.id),
+        reviewerId: user.id,
+        decision
+      });
+
+      if (result.status === 'self_review') {
+        await removeReaction(reaction, user.id);
+        await recordAuditEvent({
+          eventType: 'hunt_self_review_blocked',
+          actorUserId: user.id,
+          actorTag: user.tag,
+          commandName: 'hunt_review_reaction',
+          details: { submissionId: Number(submission.id) }
+        });
+        return;
+      }
+
+      if (!['approved', 'rejected'].includes(result.status)) {
+        await removeReaction(reaction, user.id);
+        return;
+      }
+
+      const rewardResults = [];
+      if (decision === 'approved' && result.rewardRoleId) {
+        for (const participant of result.participants.filter(item => item.isCompleter)) {
+          rewardResults.push(await reconcileApprovedHuntReward({
+            client,
+            guild: message.guild,
+            config,
+            submissionId: Number(submission.id),
+            userId: participant.userId,
+            roleId: result.rewardRoleId
+          }));
+        }
+      }
+
+      const conflictCount = rewardResults.filter(item => item.status === 'conflict' || item.status === 'failed').length;
+      const safetyText = result.safetyFlag
+        ? '\n**Safety flag:** This submission had a completer-overlap warning and was reviewed manually.'
+        : '';
+      const rewardText = conflictCount
+        ? `\n**Reward follow-up:** ${conflictCount} role discrepancy/failure alert(s) were sent to NCO Review. No questionable role was removed automatically.`
+        : '';
+
+      await message.reply({
+        content: decision === 'approved'
+          ? `Hunt #${submission.id} approved by <@${user.id}>. AAR Points have been awarded to all participants.${safetyText}${rewardText}`
+          : `Hunt #${submission.id} rejected by <@${user.id}>. No AAR Points or reward roles were awarded.${safetyText}`,
+        allowedMentions: { users: [user.id] }
+      });
+    } catch (error) {
+      console.error('Hunt review reaction could not be processed:', error);
+    }
+  });
+}
+
+module.exports = { registerHuntReview };
