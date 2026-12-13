@@ -33,6 +33,7 @@ test('gateway resume checks only guilds on the resumed shard', async () => {
   };
 
   registerMemberLifecycle(client, {
+    discord: { guildId: 'guild-1' },
     rankRoles: { neophyte: 'neophyte-role' }
   });
 
