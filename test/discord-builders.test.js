@@ -26,6 +26,7 @@ test('all deployed slash commands serialize successfully', () => {
     'advanced-trials-panel',
     'orduhistory',
     'honor',
+    'hunt-reward',
     'double-aarpoints',
     'auditlog'
   ]);
