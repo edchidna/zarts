@@ -29,6 +29,7 @@ const trialEligibility = require('../src/features/trials/eligibility');
 const auditRepository = require('../src/database/repositories/audit');
 const promotionRepository = require('../src/database/repositories/promotions');
 const { syncPendingRankRoles } = require('../src/features/ranks/role-sync');
+const { runPendingAarEscalation } = require('../src/jobs/pending-aar-escalation');
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
   const directory = fs.mkdtempSync(path.join(os.tmpdir(), 'zarts-test-'));
@@ -38,6 +39,27 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     await database.initializeDatabase({ url: `file:${databasePath}` });
     const applied = await runMigrations();
     assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022']);
+
+    const escalationChannels = [];
+    const escalationResult = await runPendingAarEscalation({
+      channels: {
+        fetch: async channelId => {
+          escalationChannels.push(channelId);
+          return {
+            isTextBased: () => true,
+            isSendable: () => true,
+            messages: { fetch: async () => [] },
+            send: async () => ({ id: 'unexpected-message' })
+          };
+        }
+      }
+    }, {
+      channels: { aarReview: 'aar-review-channel', ncoReview: 'nco-review-channel', reportOverview: null },
+      roles: { administrator: 'admin-role', greatKhan: 'khan-role', nco: 'nco-role', auxiliaryOfficer: 'aux-role', highOfficer: 'high-role' },
+      discord: { guildId: 'guild-1' }
+    });
+    assert.deepEqual(escalationChannels, ['aar-review-channel']);
+    assert.deepEqual(escalationResult, { checked: 0, notified: 0 });
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
