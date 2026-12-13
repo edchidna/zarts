@@ -1,0 +1,67 @@
+'use strict';
+
+const { execute } = require('../client');
+
+async function getPendingRoleActions(userId = null) {
+  const result = await execute({
+    sql: `
+      SELECT id, user_id, role_id, action_type, reason, attempts
+      FROM role_reconciliation_actions
+      WHERE status IN ('pending', 'failed')
+        AND (? IS NULL OR user_id = ?)
+      ORDER BY created_at ASC, id ASC
+    `,
+    args: [userId, userId]
+  });
+  return result.rows;
+}
+
+async function updateRoleAction({ id, status, error = null }) {
+  if (!['completed', 'failed'].includes(status)) {
+    throw new TypeError('Invalid role action status.');
+  }
+  await execute({
+    sql: `
+      UPDATE role_reconciliation_actions
+      SET status = ?, attempts = attempts + 1,
+          last_error = ?, updated_at = CURRENT_TIMESTAMP
+      WHERE id = ?
+    `,
+    args: [status, error, id]
+  });
+}
+
+async function getPendingGraduationDecrees() {
+  const result = await execute({
+    sql: `
+      SELECT user_id, third_trial_submission_id, approving_officer_id,
+             decree_status
+      FROM neophyte_graduations
+      WHERE decree_status IN ('pending_template', 'pending_publish', 'failed')
+      ORDER BY graduated_at ASC
+    `
+  });
+  return result.rows;
+}
+
+async function updateGraduationDecree({ userId, status, messageId = null, error = null }) {
+  if (!['pending_template', 'pending_publish', 'published', 'failed'].includes(status)) {
+    throw new TypeError('Invalid graduation decree status.');
+  }
+  await execute({
+    sql: `
+      UPDATE neophyte_graduations
+      SET decree_status = ?, decree_message_id = COALESCE(?, decree_message_id),
+          last_error = ?
+      WHERE user_id = ?
+    `,
+    args: [status, messageId, error, userId]
+  });
+}
+
+module.exports = {
+  getPendingRoleActions,
+  updateRoleAction,
+  getPendingGraduationDecrees,
+  updateGraduationDecree
+};
