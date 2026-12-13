@@ -48,3 +48,59 @@ test('gateway resume checks only guilds on the resumed shard', async () => {
   const reconciliation = await client.waitForMemberReconciliation('guild-1');
   assert.equal(reconciliation.status, 'incomplete');
 });
+
+
+test('startup reconciliation fetches only the configured Chapter guild', async () => {
+  const listeners = new Map();
+  let chapterFetches = 0;
+  let otherGuildFetches = 0;
+
+  const chapterGuild = {
+    id: 'chapter-guild',
+    shardId: 0,
+    memberCount: 3,
+    members: {
+      fetch: async () => {
+        chapterFetches += 1;
+        return new Map([['bot-user', { user: { bot: true } }]]);
+      }
+    }
+  };
+  const otherGuild = {
+    id: 'other-guild',
+    shardId: 0,
+    memberCount: 1,
+    members: {
+      fetch: async () => {
+        otherGuildFetches += 1;
+        return new Map([['other-user', { user: { bot: false } }]]);
+      }
+    }
+  };
+
+  const guildCache = new Map([
+    [chapterGuild.id, chapterGuild],
+    [otherGuild.id, otherGuild]
+  ]);
+  const client = {
+    guilds: {
+      cache: guildCache,
+      fetch: async id => guildCache.get(id)
+    },
+    on(event, callback) {
+      listeners.set(event, callback);
+    },
+    once(event, callback) {
+      listeners.set(event, callback);
+    }
+  };
+
+  registerMemberLifecycle(client, {
+    discord: { guildId: 'chapter-guild' },
+    rankRoles: { neophyte: null }
+  });
+
+  await listeners.get(Events.ClientReady)(client);
+  assert.equal(chapterFetches, 1);
+  assert.equal(otherGuildFetches, 0);
+});
