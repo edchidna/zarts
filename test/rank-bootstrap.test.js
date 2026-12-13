@@ -127,7 +127,8 @@ test('new and returning member role reset preserves only Neophyte and base White
     },
     auxiliaryRoles: {
       techmarines: { masterOfTheForge: 'master-forge' }
-    }
+    },
+    huntRewardRoles: { challengeA: 'hunt-reward' }
   });
 
   assert.deepEqual(actions[0], { roleId: 'neophyte', actionType: 'add' });
@@ -139,6 +140,7 @@ test('new and returning member role reset preserves only Neophyte and base White
   assert.ok(removed.includes('firefist'));
   assert.ok(removed.includes('forge-affiliation'));
   assert.ok(removed.includes('master-forge'));
+  assert.ok(removed.includes('hunt-reward'));
   assert.equal(removed.includes('white-scars'), false);
   assert.equal(removed.includes('neophyte'), false);
 });
