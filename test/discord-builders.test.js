@@ -31,6 +31,9 @@ test('all deployed slash commands serialize successfully', () => {
     'double-aarpoints',
     'auditlog'
   ]);
+  const aarPointCommand = commands.find(command => command.name === 'aarpoint');
+  assert.ok(aarPointCommand);
+  assert.deepEqual(aarPointCommand.options.map(option => option.name), ['add', 'deduct']);
   for (const command of commands) {
     assert.equal(typeof command.name, 'string');
     assert.ok(command.name.length > 0);
