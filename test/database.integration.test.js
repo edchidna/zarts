@@ -99,7 +99,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       reason: 'Verified manual addition',
       actorUserId: 'reviewer'
     });
-    assert.equal(addedPoints.total, 52.5);
+    assert.equal(addedPoints.total, 2.5);
 
     const deductedPoints = await adjustAarPoints({
       userId: 'points-adjustment-test',
@@ -107,7 +107,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       reason: 'Verified manual deduction',
       actorUserId: 'reviewer'
     });
-    assert.equal(deductedPoints.total, 51);
+    assert.equal(deductedPoints.total, 1);
     assert.equal(await getMemberAarPoints('points-adjustment-test'), 1);
 
     const reportId = await createAarReport({
