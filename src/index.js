@@ -24,6 +24,7 @@ const { registerTrialReview } = require('./discord/events/trial-review');
 const { registerTrialInteractions } = require('./features/trials/discord');
 const { registerGraduationDecreeRecovery } = require('./features/neophyte-trials/decree');
 const { registerPromotionCommands } = require('./features/promotions/discord');
+const { registerPromotionDecreeRecovery } = require('./features/promotions/decree');
 const { registerAarPointCommands } = require('./features/points/discord');
 const { registerAuditCommands } = require('./features/audit/discord');
 const { registerDoubleAarCommands } = require('./features/double-aar/discord');
@@ -69,6 +70,7 @@ async function start() {
   registerTrialInteractions(client, config, permissionPolicy);
   registerGraduationDecreeRecovery(client, config);
   registerPromotionCommands(client, config, permissionPolicy);
+  registerPromotionDecreeRecovery(client, config);
   registerAarPointCommands(client, config, permissionPolicy);
   registerAuditCommands(client, permissionPolicy);
   registerDoubleAarCommands(client, permissionPolicy);
