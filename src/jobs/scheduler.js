@@ -2,6 +2,7 @@
 
 const {
   getSchedulerJob,
+  initializeSchedulerJob,
   setSchedulerJobRunning,
   setSchedulerJobCompleted,
   setSchedulerJobFailed
@@ -114,7 +115,7 @@ function createScheduler(client, config) {
 
         if (!state) {
           const initialRun = definition.initialRun(now);
-          await setSchedulerJobCompleted(jobKey, initialRun.toISOString());
+          await initializeSchedulerJob(jobKey, initialRun.toISOString());
           state = await getSchedulerJob(jobKey);
         }
 
