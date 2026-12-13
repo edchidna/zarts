@@ -1,0 +1,64 @@
+'use strict';
+
+const { execute } = require('../client');
+
+async function recordPermissionDenial(interaction, reason = 'permission_denied') {
+  await execute({
+    sql: `
+      INSERT INTO audit_log
+        (event_type, actor_user_id, actor_tag, command_name, denial_reason, details_json)
+      VALUES ('permission_denied', ?, ?, ?, ?, ?)
+    `,
+    args: [
+      interaction.user?.id || null,
+      interaction.user?.tag || interaction.user?.username || null,
+      interaction.commandName || interaction.customId || 'unknown',
+      reason,
+      JSON.stringify({
+        guildId: interaction.guildId || null,
+        channelId: interaction.channelId || null
+      })
+    ]
+  });
+}
+
+async function getAuditEntries({ olderThanDays = null, limit = 100 } = {}) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 500) {
+    throw new RangeError('Audit result limit must be between 1 and 500.');
+  }
+
+  const result = await execute({
+    sql: `
+      SELECT id, event_type, actor_user_id, actor_tag, command_name,
+             target_user_id, details_json, denial_reason, created_at
+      FROM audit_log
+      WHERE (? IS NULL OR created_at < datetime('now', ?))
+      ORDER BY created_at DESC, id DESC
+      LIMIT ?
+    `,
+    args: [
+      olderThanDays === null ? null : 0,
+      olderThanDays === null ? null : `-${Number(olderThanDays)} days`,
+      limit
+    ]
+  });
+  return result.rows;
+}
+
+async function previewAuditCleanup(days = 30) {
+  if (!Number.isInteger(days) || days < 1) {
+    throw new RangeError('Cleanup age must be a positive whole number of days.');
+  }
+  const result = await execute({
+    sql: `SELECT COUNT(*) AS count FROM audit_log
+          WHERE created_at < datetime('now', ?)`,
+    args: [`-${days} days`]
+  });
+  return Number(result.rows[0]?.count || 0);
+}
+
+module.exports = {
+  recordPermissionDenial,
+  getAuditEntries,
+  previewAuditCleanup
+};
