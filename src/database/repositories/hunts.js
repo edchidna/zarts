@@ -183,7 +183,9 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
     });
     const participants = participantsResult.rows.map(row => ({
       userId: String(row.user_id),
-      isCompleter: Number(row.is_completer) === 1
+      isCompleter: Number(row.is_completer) === 1,
+      pointsAwarded: false,
+      rewardEligible: false
     }));
     if (participants.some(item => item.userId === reviewerId)) {
       return { status: 'self_review' };
@@ -207,25 +209,59 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
 
     if (decision === 'approved') {
       for (const participant of participants) {
-        await addPointLedgerEntry(tx, {
-          userId: participant.userId,
-          sourceType: 'hunt',
-          sourceId: submissionId,
-          points: Number(submission.points_per_participant),
-          reason: `Approved Hunt submission #${submissionId}`,
-          actorUserId: reviewerId
+        const pointClaim = await tx.execute({
+          sql: `
+            INSERT OR IGNORE INTO hunt_point_awards
+              (challenge_key, user_id, submission_id, points_awarded)
+            VALUES (?, ?, ?, ?)
+          `,
+          args: [
+            String(submission.challenge_key),
+            participant.userId,
+            Number(submissionId),
+            Number(submission.points_per_participant)
+          ]
         });
+        participant.pointsAwarded = Number(pointClaim.rowsAffected || 0) === 1;
+
+        if (participant.pointsAwarded) {
+          await addPointLedgerEntry(tx, {
+            userId: participant.userId,
+            sourceType: 'hunt',
+            sourceId: submissionId,
+            points: Number(submission.points_per_participant),
+            reason: `Approved Hunt submission #${submissionId}`,
+            actorUserId: reviewerId
+          });
+        }
 
         if (participant.isCompleter && submission.reward_role_id) {
-          await tx.execute({
+          const rewardClaim = await tx.execute({
             sql: `
-              INSERT INTO hunt_reward_grants
-                (submission_id, user_id, role_id, grant_status)
-              VALUES (?, ?, ?, 'pending')
-              ON CONFLICT(submission_id, user_id, role_id) DO NOTHING
+              INSERT OR IGNORE INTO hunt_reward_claims
+                (challenge_key, user_id, submission_id, role_id)
+              VALUES (?, ?, ?, ?)
             `,
-            args: [Number(submissionId), participant.userId, submission.reward_role_id]
+            args: [
+              String(submission.challenge_key),
+              participant.userId,
+              Number(submissionId),
+              String(submission.reward_role_id)
+            ]
           });
+          participant.rewardEligible = Number(rewardClaim.rowsAffected || 0) === 1;
+
+          if (participant.rewardEligible) {
+            await tx.execute({
+              sql: `
+                INSERT INTO hunt_reward_grants
+                  (submission_id, user_id, role_id, grant_status)
+                VALUES (?, ?, ?, 'pending')
+                ON CONFLICT(submission_id, user_id, role_id) DO NOTHING
+              `,
+              args: [Number(submissionId), participant.userId, submission.reward_role_id]
+            });
+          }
         }
       }
     }
@@ -251,6 +287,12 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
       status: decision,
       safetyFlag: submission.safety_flag || null,
       participants,
+      alreadyAwardedUserIds: participants
+        .filter(item => decision === 'approved' && !item.pointsAwarded)
+        .map(item => item.userId),
+      alreadyRewardedUserIds: participants
+        .filter(item => decision === 'approved' && item.isCompleter && !item.rewardEligible)
+        .map(item => item.userId),
       rewardRoleId: decision === 'approved' ? submission.reward_role_id : null
     };
   });
