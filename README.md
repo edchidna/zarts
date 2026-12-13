@@ -77,13 +77,13 @@ The /help output is filtered through the same permission policy used by command 
 - Hunt submission mechanics are configurable. The challenge catalogue is intentionally empty until challenge names, requirements, scoring, completer rules and reward roles are approved.
 - Hunt duplicate detection flags suspicious submissions for manual review. It does not declare fraud automatically. Each participant receives AAR Points and resource credit only once per challenge, and each completer can claim a challenge reward role only once.
 - Hunt reward discrepancies can be resolved only by High Officer and above. NCOs and Auxiliary Officers can investigate but cannot authorize role removal.
-- On first startup, existing members' main, Officer and Auxiliary progression is initialized from their configured Discord roles. Later restarts do not overwrite stored progression. New and returning members start as Neophytes; previous rank, Officer, Brotherhood and Auxiliary roles are cleared while the base White Scars role is retained. Member departure removes personal Chapter records in one database transaction. Reconnect reconciliation is scoped to the configured Chapter guild and serialized to prevent stale snapshots from restoring departed records.
+- On first startup, existing members' main, Officer and Auxiliary progression is initialized from their configured Discord roles. Later restarts do not overwrite stored progression. New and returning members start as Neophytes; previous rank, Chapter authority, Officer, Brotherhood and Auxiliary roles are cleared while the base White Scars role is retained. Member departure removes personal Chapter records in one database transaction. Reconnect reconciliation is scoped to the configured Chapter guild and serialized to prevent stale snapshots from restoring departed records.
 - Scheduled work is persisted in Turso: hourly pending AAR escalation in the AAR Review channel, weekly Wednesday 12:00 WIB leaderboard refresh, and the monthly restricted audit cleanup reminder. The NCO Review channel is reserved for Hunt duplicate-safety and reward-role discrepancy alerts.
 - Audit cleanup is manual, requires confirmation, removes records older than 30 days and retains a protected cleanup record.
 
 ## Configuration still required
 
-The .env.example file lists the required Discord and Turso values. The following server-specific channel/role values must be verified before live operation:
+The .env.example file lists the required Discord and Turso values. Startup logs warnings for missing feature configuration without blocking development startup. The following server-specific channel/role values must be verified before live operation:
 
 - AAR report, AAR review and leaderboard channels
 - Hunt review channel
