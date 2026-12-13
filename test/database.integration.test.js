@@ -332,6 +332,18 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       `
     });
     assert.equal(Number(retainedHuntReward.rows[0].count), 1);
+
+    await deleteMemberData('reviewer');
+    const anonymizedDoubleAar = await database.execute({
+      sql: "SELECT started_by, ended_by FROM double_aar_events ORDER BY id DESC LIMIT 1"
+    });
+    assert.equal(anonymizedDoubleAar.rows[0].started_by, 'former_member');
+    assert.equal(anonymizedDoubleAar.rows[0].ended_by, 'former_member');
+
+    const anonymizedGraduation = await database.execute({
+      sql: "SELECT approving_officer_id FROM neophyte_graduations WHERE user_id = 'neophyte-test'"
+    });
+    assert.equal(anonymizedGraduation.rows[0].approving_officer_id, 'former_member');
   } finally {
     await database.closeDatabase();
     fs.rmSync(directory, { recursive: true, force: true });
