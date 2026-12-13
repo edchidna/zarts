@@ -68,17 +68,17 @@ The /help output is filtered through the same permission policy used by command 
 
 ## Feature notes
 
-- AAR submissions use modal forms, evidence archiving, reaction-based review and an append-only AAR Points ledger.
+- AAR submissions use modal forms, evidence archiving, reaction-based review and an append-only AAR Points ledger. Approval receipts show each participant's old and new AAR Points totals.
 - Neophyte Trials track three distinct approved completions. Graduation updates the member's rank and queues the required Discord role changes.
-- Advanced and Officer Trials use eligibility checks, separate approval progress and applicant-only Trial AAR Points. Great Khan and Administrator can bypass only the rank/points eligibility gate for testing; the trial evidence, review and promotion rules remain in force.
+- Advanced and Officer Trials use eligibility checks, separate approval progress, pending-completion claims to prevent duplicate credit, and applicant-only Trial AAR Points. Review receipts show the applicant's old and new AAR Points totals. Great Khan and Administrator can bypass only the rank/points eligibility gate for testing; the trial evidence, review and promotion rules remain in force.
 - Officer and auxiliary department ranks are stored separately from the main Chapter rank. Battle-Brother promotion is officer-issued after Scout rank, 50 AAR Points and an approved Lethal/Absolute Operations report; it is not automatic. Proven Warrior progression remains automatic at its approved threshold.
 - `/promotion main` and `/promotion officer` require the officer to select a permitted Brotherhood for the target rank. `/promotion auxiliary` requires the officer to manually select the department's one approved affiliation. The selected affiliation role is granted alongside the rank role.
 - Promotion decrees are sent to the configured promotion channel and signed with the issuing officer's highest Chapter hierarchy rank. The exact approved promotion text is loaded from `PROMOTION_DECREE_TEMPLATE`; the bot does not invent replacement wording.
 - Hunt submission mechanics are configurable. The challenge catalogue is intentionally empty until challenge names, requirements, scoring, completer rules and reward roles are approved.
-- Hunt duplicate detection flags suspicious submissions for manual review. It does not declare fraud automatically.
+- Hunt duplicate detection flags suspicious submissions for manual review. It does not declare fraud automatically. Each participant receives AAR Points and resource credit only once per challenge, and each completer can claim a challenge reward role only once.
 - Hunt reward discrepancies can be resolved only by High Officer and above. NCOs and Auxiliary Officers can investigate but cannot authorize role removal.
-- Member departure removes that member's personal Chapter records in a single database transaction. A changed Discord join timestamp also detects a leave/rejoin cycle missed while the bot was offline.
-- Scheduled work is persisted in Turso: hourly pending AAR escalation, weekly Wednesday 12:00 WIB leaderboard refresh, and the monthly restricted audit cleanup reminder.
+- Member departure removes that member's personal Chapter records in a single database transaction. Member events and reconnect reconciliation are scoped to the configured Chapter guild and serialized to prevent a stale member snapshot from restoring a departed record. A changed Discord join timestamp also detects a leave/rejoin cycle missed while the bot was offline.
+- Scheduled work is persisted in Turso: hourly pending AAR escalation in the AAR Review channel, weekly Wednesday 12:00 WIB leaderboard refresh, and the monthly restricted audit cleanup reminder. The NCO Review channel is reserved for Hunt duplicate-safety and reward-role discrepancy alerts.
 - Audit cleanup is manual, requires confirmation, removes records older than 30 days and retains a protected cleanup record.
 
 ## Configuration still required
