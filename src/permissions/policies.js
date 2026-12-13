@@ -18,6 +18,12 @@ function createPermissionPolicy(config) {
     role.greatKhan
   ].filter(Boolean);
 
+  const highOfficerAndAbove = [
+    role.highOfficer,
+    role.administrator,
+    role.greatKhan
+  ].filter(Boolean);
+
   const adminAndGreatKhan = [
     role.administrator,
     role.greatKhan
