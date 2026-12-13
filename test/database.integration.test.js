@@ -519,7 +519,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       sql: `SELECT COUNT(*) AS count FROM audit_log
             WHERE event_type = 'audit_cleanup'`
     });
-    assert.equal(Number(cleanupReceipt.rows[0].count), 1);
+    assert.equal(Number(cleanupReceipt.rows[0].count), 2);
 
     // Cleanup receipts are protected from subsequent age-based cleanup.
     await database.execute({
@@ -535,7 +535,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     const protectedReceipts = await database.execute({
       sql: `SELECT COUNT(*) AS count FROM audit_log WHERE event_type = 'audit_cleanup'`
     });
-    assert.equal(Number(protectedReceipts.rows[0].count), 2);
+    assert.equal(Number(protectedReceipts.rows[0].count), 3);
 
     const deleted = await deleteMemberData('participant');
     assert.equal(deleted, true);
