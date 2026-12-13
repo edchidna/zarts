@@ -575,9 +575,27 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       userId: 'submitter',
       newRankKey: 'battle_brother',
       actorUserId: 'reviewer',
+      actorRankName: 'NCO',
+      rankName: 'Battle-Brother',
+      roleId: 'battle-brother-role',
+      additionalRoleId: 'firefist-brotherhood-role',
+      affiliationKey: 'firefist',
+      affiliationName: 'Firefist Brotherhood',
       reason: 'integration test'
     });
     assert.equal(promotion.status, 'promoted');
+    assert.ok(promotion.promotionId > 0);
+    assert.ok(promotion.decreeId > 0);
+    const promotionDecree = await promotions.getPromotionDecree(promotion.decreeId);
+    assert.equal(promotionDecree.rank_name, 'Battle-Brother');
+    assert.equal(promotionDecree.affiliation_name, 'Firefist Brotherhood');
+    assert.equal(promotionDecree.actor_rank_name, 'NCO');
+    assert.equal(promotionDecree.status, 'pending_template');
+    const promotionGrant = await database.execute({
+      sql: "SELECT additional_role_id FROM rank_role_grants WHERE user_id = 'submitter' AND rank_key = 'battle_brother'",
+      args: []
+    });
+    assert.equal(promotionGrant.rows[0].additional_role_id, 'firefist-brotherhood-role');
 
     await database.execute({
       sql: `INSERT INTO audit_log (event_type, created_at)
@@ -648,6 +666,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(Number(retainedHuntReward.rows[0].count), 1);
 
     await deleteMemberData('reviewer');
+    const signerAfterDeparture = await promotions.getPromotionDecree(promotion.decreeId);
+    assert.equal(signerAfterDeparture.actor_user_id, 'former_member');
     const anonymizedDoubleAar = await database.execute({
       sql: "SELECT started_by, ended_by FROM double_aar_events ORDER BY id DESC LIMIT 1"
     });
