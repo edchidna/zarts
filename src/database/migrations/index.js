@@ -40,7 +40,15 @@ async function runMigrations() {
         .filter(Boolean);
 
       for (const sql of statements) {
-        await tx.execute(sql);
+        try {
+          await tx.execute(sql);
+        } catch (error) {
+          const excerpt = sql.replace(/\s+/g, ' ').slice(0, 240);
+          throw new Error(
+            `Migration ${migration.version} failed while executing: ${excerpt}`,
+            { cause: error }
+          );
+        }
       }
 
       await tx.execute({
