@@ -6,6 +6,16 @@ const { execute, withTransaction } = require('../client');
 
 const MIGRATIONS_DIRECTORY = __dirname;
 
+function splitMigrationStatements(sql) {
+  return String(sql)
+    .split(';')
+    .map(statement => statement
+      .replace(/^\\s*(?:(?:--[^\\r\\n]*)(?:\\r?\\n|$)\\s*)+/, '')
+      .trim()
+    )
+    .filter(Boolean);
+}
+
 function discoverMigrations() {
   return fs.readdirSync(MIGRATIONS_DIRECTORY)
     .filter(file => /^\d+_[a-z0-9_-]+\.sql$/i.test(file))
@@ -34,10 +44,7 @@ async function runMigrations() {
 
     await withTransaction(async tx => {
       // SQL files contain fixed, reviewed migration statements only.
-      const statements = migration.sql
-        .split(';')
-        .map(statement => statement.trim())
-        .filter(Boolean);
+      const statements = splitMigrationStatements(migration.sql);
 
       for (const sql of statements) {
         try {
@@ -63,4 +70,4 @@ async function runMigrations() {
   return migrations.map(migration => migration.version);
 }
 
-module.exports = { runMigrations, discoverMigrations };
+module.exports = { runMigrations, discoverMigrations, splitMigrationStatements };
