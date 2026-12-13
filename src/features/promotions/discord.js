@@ -382,9 +382,11 @@ function registerPromotionCommands(client, config, permissionPolicy) {
           : '**Role assignment:** completed.',
         decreeResult.status === 'published'
           ? '**Promotion decree:** published in <#' + config.channels.promotion + '>.'
-          : decreeResult.status === 'pending_template'
-            ? '**Promotion decree:** waiting for the exact approved promotion text to be configured. No replacement wording was invented.'
-            : '**Promotion decree:** publication is pending retry; the promotion record is saved.'
+          : decreeResult.status === 'not_created'
+            ? '**Promotion decree:** the approved decree is specifically for Scout-to-Battle-Brother elevation; no decree is issued for this rank change.'
+            : decreeResult.status === 'pending_template'
+              ? '**Promotion decree:** waiting for the exact approved promotion text to be configured.'
+              : '**Promotion decree:** publication is pending retry; the promotion record is saved.'
       ];
 
       await interaction.reply({
