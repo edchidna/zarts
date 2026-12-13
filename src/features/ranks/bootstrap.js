@@ -75,6 +75,30 @@ function inferMemberProgressionFromRoles(member, config) {
   };
 }
 
+
+function getNeophyteBaselineRoleActions(config) {
+  const neophyteRoleId = config.rankRoles?.neophyte;
+  const whiteScarsRoleId = config.rankRoles?.whiteScars;
+  const rolesToClear = new Set([
+    ...Object.values(config.roles || {}),
+    ...Object.values(config.rankRoles || {}),
+    ...Object.values(config.brotherhoodRoles || {}),
+    ...Object.values(config.auxiliaryAffiliationRoles || {}),
+    ...Object.values(config.auxiliaryRoles || {}).flatMap(roles =>
+      Object.values(roles || {})
+    )
+  ].filter(roleId =>
+    roleId &&
+    roleId !== neophyteRoleId &&
+    roleId !== whiteScarsRoleId
+  ));
+
+  return [
+    ...(neophyteRoleId ? [{ roleId: neophyteRoleId, actionType: 'add' }] : []),
+    ...[...rolesToClear].map(roleId => ({ roleId, actionType: 'remove' }))
+  ];
+}
+
 async function ensureMemberFromDiscord(member, config) {
   const progression = inferMemberProgressionFromRoles(member, config);
   for (const warning of progression.warnings) {
@@ -90,5 +114,6 @@ async function ensureMemberFromDiscord(member, config) {
 
 module.exports = {
   inferMemberProgressionFromRoles,
+  getNeophyteBaselineRoleActions,
   ensureMemberFromDiscord
 };
