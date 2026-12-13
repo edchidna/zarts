@@ -431,6 +431,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
 
     const honorList = await honors.listHonors();
     assert.equal(honorList.length, 10);
+    assert.equal(honorList[0].display_name, 'Honor 1');
+    assert.equal(honorList[9].display_name, 'Honor 10');
     const firstHonor = await honors.giveHonor({
       honorKey: 'honor_1',
       userId: 'submitter',
