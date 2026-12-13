@@ -813,7 +813,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     const signerAfterDeparture = await promotions.getPromotionDecree(promotion.decreeId);
     assert.equal(signerAfterDeparture.actor_user_id, 'former_member');
     const anonymizedDoubleAar = await database.execute({
-      sql: "SELECT started_by, ended_by FROM double_aar_events ORDER BY id DESC LIMIT 1"
+      sql: "SELECT started_by, ended_by FROM double_aar_events WHERE id = ?",
+      args: [activeEvent.event.id]
     });
     assert.equal(anonymizedDoubleAar.rows[0].started_by, 'former_member');
     assert.equal(anonymizedDoubleAar.rows[0].ended_by, 'former_member');
