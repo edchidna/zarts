@@ -82,6 +82,53 @@ function buildCommands() {
           .addStringOption(option =>
             option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500))),
     new SlashCommandBuilder()
+      .setName('honor')
+      .setDescription('Manage the Chapter Honor system.')
+      .addSubcommand(subcommand =>
+        subcommand.setName('give').setDescription('Award an Honor to a member.')
+          .addUserOption(option =>
+            option.setName('member').setDescription('Honor recipient').setRequired(true))
+          .addStringOption(option =>
+            option.setName('honor').setDescription('Honor slot').setRequired(true)
+              .addChoices(...Array.from({ length: 10 }, (_, index) => ({
+                name: `Honor Slot ${index + 1}`,
+                value: `honor_${index + 1}`
+              })))))
+      .addSubcommand(subcommand =>
+        subcommand.setName('remove').setDescription('Revoke the most recent active Honor award.')
+          .addUserOption(option =>
+            option.setName('member').setDescription('Honor recipient').setRequired(true))
+          .addStringOption(option =>
+            option.setName('honor').setDescription('Honor slot').setRequired(true)
+              .addChoices(...Array.from({ length: 10 }, (_, index) => ({
+                name: `Honor Slot ${index + 1}`,
+                value: `honor_${index + 1}`
+              })))))
+      .addSubcommand(subcommand =>
+        subcommand.setName('list').setDescription('List active Honor awards.'))
+      .addSubcommand(subcommand =>
+        subcommand.setName('history').setDescription('View a member’s Honor history.')
+          .addUserOption(option =>
+            option.setName('member').setDescription('Member (defaults to yourself)').setRequired(false)))
+      .addSubcommand(subcommand =>
+        subcommand.setName('rename').setDescription('Rename an Honor slot.')
+          .addStringOption(option =>
+            option.setName('honor').setDescription('Honor slot').setRequired(true)
+              .addChoices(...Array.from({ length: 10 }, (_, index) => ({
+                name: `Honor Slot ${index + 1}`,
+                value: `honor_${index + 1}`
+              }))))
+          .addStringOption(option =>
+            option.setName('name').setDescription('New Honor display name').setRequired(true).setMaxLength(100)))
+      .addSubcommand(subcommand =>
+        subcommand.setName('layout').setDescription('Change the Honor display layout.')
+          .addStringOption(option =>
+            option.setName('mode').setDescription('Honor layout mode').setRequired(true)
+              .addChoices(
+                { name: 'Fixed', value: 'fixed' },
+                { name: 'Sequential', value: 'sequential' }
+              ))),
+    new SlashCommandBuilder()
       .setName('double-aarpoints')
       .setDescription('Start or stop the Double AAR Points event.')
       .addSubcommand(subcommand =>
