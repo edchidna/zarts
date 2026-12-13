@@ -74,7 +74,7 @@ function createHonorColumnSvg(items, x) {
   return items.map((item, index) => {
     if (!item) return '';
     const y = 610 + (index * 42);
-    const name = (item.display_name || ('Honor Slot ' + item.display_order)) +
+    const name = (item.display_name || ('Honor ' + item.display_order)) +
       (Number(item.count || 1) > 1 ? ' ×' + item.count : '');
     return '<text x="' + (x + 48) + '" y="' + y + '" fill="#f3f0e8" ' +
       'stroke="#0a1721" stroke-width="1.5" stroke-linejoin="round" ' +
