@@ -76,8 +76,8 @@ function createHonorColumnSvg(items, x) {
     const y = 610 + (index * 42);
     const name = (item.display_name || ('Honor ' + item.display_order)) +
       (Number(item.count || 1) > 1 ? ' ×' + item.count : '');
-    return '<text x="' + (x + 48) + '" y="' + y + '" fill="#f3f0e8" ' +
-      'stroke="#0a1721" stroke-width="1.5" stroke-linejoin="round" ' +
+    return '<text x="' + (x + 48) + '" y="' + y + '" fill="#352722" ' +
+      'stroke="#f5e9d8" stroke-width="1.5" stroke-linejoin="round" ' +
       'paint-order="stroke fill" font-family="Pirata One, sans-serif" ' +
       'font-size="28" font-weight="700">' + escapeSvgText(name) + '</text>';
   }).join('');
@@ -131,24 +131,19 @@ async function createOrduHistoryCard({
   const width = 1600;
   const height = 1000;
   const avatarSize = 180;
-  const backgroundPath = path.join(ASSETS_DIRECTORY, 'ordu-background.svg');
+  const backgroundPath = path.join(ASSETS_DIRECTORY, 'ordu-background.png');
+  const fallbackBackgroundPath = path.join(ASSETS_DIRECTORY, 'ordu-background.svg');
+  const selectedBackgroundPath = fs.existsSync(backgroundPath)
+    ? backgroundPath
+    : fallbackBackgroundPath;
 
-  if (!fs.existsSync(backgroundPath)) {
+  if (!fs.existsSync(selectedBackgroundPath)) {
     throw new Error('The White Scars OrduHistory background asset is missing.');
   }
 
-  const backgroundBuffer = await sharp(backgroundPath, {
+  const backgroundBuffer = await sharp(selectedBackgroundPath, {
     limitInputPixels: width * height
   }).resize(width, height, { fit: 'cover' }).png().toBuffer();
-
-  const darkOverlay = Buffer.from(
-    '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '">' +
-    '<rect width="100%" height="100%" fill="#000000" opacity="0.72"/></svg>'
-  );
-  const darkenedBackground = await sharp(backgroundBuffer)
-    .composite([{ input: darkOverlay }])
-    .png()
-    .toBuffer();
 
   const safeName = Array.from(String(displayName || 'Unknown Member').replace(/\s+/g, ' ').trim());
   const maximumNameLength = 42;
@@ -179,14 +174,14 @@ async function createOrduHistoryCard({
   const cardSvg = Buffer.from(
     '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' +
     '<defs><linearGradient id="nameGradient" x1="35%" y1="35%" x2="75%" y2="75%">' +
-    '<stop offset="0%" stop-color="#A9C8E6"/><stop offset="100%" stop-color="#59c5e9"/>' +
+    '<stop offset="0%" stop-color="#8f1725"/><stop offset="100%" stop-color="#c52a38"/>' +
     '</linearGradient></defs>' +
     '<path d="M0 0H1600V18H0Z" fill="#E3f2fc"/>' +
     '<path d="M1150 0H1600V450L1400 650Z" fill="#ffffff" opacity=".025"/>' +
     '<rect x="70" y="70" width="1460" height="230" rx="28" fill="#aeaeae" opacity=".045"/>' +
     '<circle cx="166" cy="166" r="104" fill="#587a9d" opacity=".7"/>' +
     '<text x="310" y="153" fill="url(#nameGradient)" font-family="Pirata One, sans-serif" font-size="' + nameFontSize + '" font-weight="700">' + escapeSvgText(nameText) + '</text>' +
-    '<text x="314" y="215" fill="#b9c5bd" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + rankFontSize + '" font-weight="400">Rank: ' + rankOne + '</text>' +
+    '<text x="314" y="215" fill="#8e2630" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + rankFontSize + '" font-weight="400">Rank: ' + rankOne + '</text>' +
     (rankTwo ? '<text x="314" y="270" fill="#b9c5bd" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="39" font-weight="400">' + rankTwo + '</text>' : '') +
     '<text x="110" y="382" fill="#b9c5bd" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">BROTHERHOOD</text>' +
     '<text x="110" y="442" fill="#f3f0e8" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + brotherhoodFontSize + '" font-weight="700">' + safeBrotherhood + '</text>' +
@@ -198,7 +193,7 @@ async function createOrduHistoryCard({
     '<rect x="90" y="690" width="1420" height="145" rx="24" fill="#aeaeae" opacity=".045"/>' +
     '<text x="110" y="748" fill="#b9c5bd" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">ARMOURY DATA</text>' +
     '<text x="110" y="798" fill="#f3f0e8" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="49" font-weight="700">' + escapeSvgText(formatArmouryData(armouryDataTotal)) + '</text>' +
-    '<text x="840" y="550" fill="#A9C8E6" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">AWARDS</text>' +
+    '<text x="840" y="550" fill="#9e1b2b" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">AWARDS</text>' +
     honorLeftSvg + honorRightSvg +
     '<path d="M90 875H1510" stroke="#71827a" stroke-width="2" opacity=".55"/>' +
     '<text x="1110" y="85" fill="#A9C8E6" stroke="#0a1721" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="2">WHITE SCARS · ORDU HISTORY</text>' +
@@ -239,7 +234,7 @@ async function createOrduHistoryCard({
   }
 
   const cardDesign = await renderOrduHistorySvg(cardSvg);
-  return sharp(darkenedBackground, {
+  return sharp(backgroundBuffer, {
     limitInputPixels: width * height
   }).composite([
     { input: cardDesign },
