@@ -82,6 +82,11 @@ function buildCommands() {
           .addStringOption(option =>
             option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500))),
     new SlashCommandBuilder()
+      .setName('orduhistory')
+      .setDescription('View a Chapter member’s OrduHistory profile.')
+      .addUserOption(option =>
+        option.setName('member').setDescription('Member (defaults to yourself)').setRequired(false)),
+    new SlashCommandBuilder()
       .setName('honor')
       .setDescription('Manage the Chapter Honor system.')
       .addSubcommand(subcommand =>
