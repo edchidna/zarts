@@ -9,7 +9,17 @@ const ENV_KEYS = [
   'CLIENT_ID',
   'GUILD_ID',
   'TURSO_DATABASE_URL',
-  'TURSO_AUTH_TOKEN'
+  'TURSO_AUTH_TOKEN',
+  'FIREFIST_BROTHERHOOD_ROLE_ID',
+  'EAGLE_BROTHERHOOD_ROLE_ID',
+  'WINDSPEAKER_BROTHERHOOD_ROLE_ID',
+  'SPEARPOINT_BROTHERHOOD_ROLE_ID',
+  'BROTHERHOOD_OF_THE_FORGE_ROLE_ID',
+  'RECLUSIAM_OF_THE_STORM_ROLE_ID',
+  'BROTHERHOOD_OF_THE_STORM_ROLE_ID',
+  'APOTHECARION_OF_THE_KHAN_ROLE_ID',
+  'PROMOTION_DECREE_TEMPLATE',
+  'NEOPHYTE_GRADUATION_DECREE_TEMPLATE'
 ];
 
 function withCleanEnvironment(callback) {
@@ -73,6 +83,12 @@ test('confirmed White Scars channel and role IDs have safe defaults', () => {
     assert.equal(config.roles.auxiliaryOfficer, '1580236337460551731');
     assert.equal(config.roles.nco, '1579804393467809873');
     assert.equal(config.rankRoles.windspeaker, '1579874768352575740');
+    assert.equal(config.brotherhoodRoles.firefist, '1579874076745273535');
+    assert.equal(config.brotherhoodRoles.eagle, '1580228956467236935');
+    assert.equal(config.brotherhoodRoles.windspeaker, '1579874768352575740');
+    assert.equal(config.brotherhoodRoles.spearpoint, null);
+    assert.equal(config.auxiliaryAffiliationRoles.techmarines, null);
+    assert.equal(config.promotionDecreeTemplate, '');
   });
 });
 
