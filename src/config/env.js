@@ -1,0 +1,71 @@
+'use strict';
+
+require('dotenv').config();
+
+const REQUIRED_VARIABLES = [
+  'DISCORD_TOKEN',
+  'CLIENT_ID',
+  'GUILD_ID',
+  'TURSO_DATABASE_URL'
+];
+
+function readOptionalId(name) {
+  const value = process.env[name]?.trim();
+  return value || null;
+}
+
+function loadConfig() {
+  const missing = REQUIRED_VARIABLES.filter(name => {
+    const value = process.env[name];
+    return typeof value !== 'string' || value.trim() === '';
+  });
+
+  if (missing.length > 0) {
+    throw new Error(`Missing required environment variable(s): ${missing.join(', ')}`);
+  }
+
+  const databaseUrl = process.env.TURSO_DATABASE_URL.trim();
+  const isLocalFile = databaseUrl.startsWith('file:');
+  const authToken = process.env.TURSO_AUTH_TOKEN?.trim() || null;
+
+  if (!isLocalFile && !authToken) {
+    throw new Error('TURSO_AUTH_TOKEN is required for a remote Turso database.');
+  }
+
+  return Object.freeze({
+    discord: Object.freeze({
+      token: process.env.DISCORD_TOKEN.trim(),
+      clientId: process.env.CLIENT_ID.trim(),
+      guildId: process.env.GUILD_ID.trim()
+    }),
+    database: Object.freeze({
+      url: databaseUrl,
+      authToken
+    }),
+    channels: Object.freeze({
+      report: readOptionalId('REPORT_CHANNEL_ID'),
+      aarReview: readOptionalId('REVIEW_CHANNEL_ID'),
+      leaderboard: readOptionalId('LEADERBOARD_CHANNEL_ID'),
+      huntReview: readOptionalId('HUNT_REVIEW_CHANNEL_ID'),
+      ncoReview: readOptionalId('NCO_REVIEW_CHANNEL_ID'),
+      neophyteTrialPanel: readOptionalId('NEOPHYTE_TRIAL_PANEL_CHANNEL_ID'),
+      neophyteTrialReview: readOptionalId('NEOPHYTE_TRIAL_REVIEW_CHANNEL_ID'),
+      advancedTrialPanel: readOptionalId('ADVANCED_TRIAL_PANEL_CHANNEL_ID'),
+      advancedTrialReview: readOptionalId('ADVANCED_TRIAL_REVIEW_CHANNEL_ID'),
+      gatheringOfKhans: readOptionalId('GATHERING_OF_KHANS_CHANNEL_ID')
+    }),
+    roles: Object.freeze({
+      greatKhan: readOptionalId('GREAT_KHAN_ROLE_ID'),
+      administrator: readOptionalId('ADMINISTRATOR_ROLE_ID'),
+      highOfficer: readOptionalId('HIGH_OFFICER_ROLE_ID'),
+      auxiliaryOfficer: readOptionalId('AUXILIARY_OFFICER_ROLE_ID'),
+      nco: readOptionalId('NCO_ROLE_ID')
+    }),
+    authorizedUsers: Object.freeze({
+      spearpointOfficer: readOptionalId('SPEARPOINT_OFFICER_USER_ID') || '1581332000965656616',
+      doubleAar: readOptionalId('DOUBLE_AAR_AUTHORIZED_USER_ID') || '560078464368115714'
+    })
+  });
+}
+
+module.exports = { loadConfig };
