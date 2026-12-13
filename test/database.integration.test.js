@@ -1257,6 +1257,6 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(rollbackAudit.rows[0].target_user_id, 'rollback-user');
   } finally {
     await database.closeDatabase();
-    fs.rmSync(directory, { recursive: true, force: true });
+    fs.rmSync(directory, { recursive: true, force: true, maxRetries: 10, retryDelay: 100 });
   }
 });
