@@ -21,10 +21,7 @@ function resolvePermissionKey(interaction) {
     const subcommand = interaction.options.getSubcommand(false);
     if (['rename', 'layout'].includes(subcommand)) return 'honorSettings';
     if (subcommand === 'list') return 'honorList';
-    if (subcommand === 'history') {
-      const target = interaction.options.getUser('member', false);
-      return target && target.id !== interaction.user.id ? 'honorHistoryOther' : 'public';
-    }
+    if (subcommand === 'history') return 'honorAwards';
     return 'honorAwards';
   }
   return COMMAND_POLICY[command] || 'deny';
