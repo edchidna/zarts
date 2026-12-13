@@ -90,7 +90,7 @@ The .env.example file lists the required Discord and Turso values. The following
 - Main Chapter, Officer and auxiliary department role IDs
 - Hunt reward role IDs when challenge definitions are added
 
-The report overview, NCO Review and Gathering of Khans channel IDs currently have the previously confirmed defaults in the environment loader. Verify that those IDs still refer to the intended channels in the target server.
+The report, report overview, Hunt overview, leaderboard, promotion, NCO Review and Gathering of Khans channel IDs currently have the previously confirmed defaults in the environment loader. Verify that those IDs still refer to the intended channels in the target server.
 
 ## Content deliberately left pending
 
