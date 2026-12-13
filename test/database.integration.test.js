@@ -30,6 +30,10 @@ const trialEligibility = require('../src/features/trials/eligibility');
 const auditRepository = require('../src/database/repositories/audit');
 const promotionRepository = require('../src/database/repositories/promotions');
 const { syncPendingRankRoles } = require('../src/features/ranks/role-sync');
+const {
+  syncPendingRoleActions
+} = require('../src/features/ranks/role-actions');
+const { queueRoleAction } = require('../src/database/repositories/role-actions');
 const { runPendingAarEscalation } = require('../src/jobs/pending-aar-escalation');
 const { registerMemberLifecycle } = require('../src/discord/events/member-lifecycle');
 
@@ -721,6 +725,65 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       sql: "SELECT COUNT(*) AS count FROM role_reconciliation_actions WHERE user_id = 'neophyte-test'"
     });
     assert.equal(Number(graduationActions.rows[0].count), 4);
+
+    await ensureMember('role-action-order-test', 'guild-1', '2026-01-01T00:00:00.000Z');
+    for (const roleId of ['scout-role', 'white-scars-role', 'windspeaker-role']) {
+      await queueRoleAction({
+        userId: 'role-action-order-test',
+        roleId,
+        actionType: 'add',
+        reason: 'Neophyte graduation'
+      });
+    }
+    await queueRoleAction({
+      userId: 'role-action-order-test',
+      roleId: 'neophyte-role',
+      actionType: 'remove',
+      reason: 'Neophyte graduation'
+    });
+    const memberRoleSet = new Set(['neophyte-role']);
+    let failWhiteScarsRole = true;
+    const roleSyncMember = {
+      id: 'role-action-order-test',
+      user: { bot: false },
+      roles: {
+        cache: memberRoleSet,
+        add: async role => {
+          if (role.id === 'white-scars-role' && failWhiteScarsRole) {
+            throw new Error('simulated role hierarchy failure');
+          }
+          memberRoleSet.add(role.id);
+        },
+        remove: async role => { memberRoleSet.delete(role.id); }
+      }
+    };
+    const roleSyncGuild = {
+      members: { fetch: async () => roleSyncMember },
+      roles: { fetch: async roleId => ({ id: roleId }) }
+    };
+    const roleSyncClient = { guilds: { fetch: async () => roleSyncGuild } };
+    const firstRoleSync = await syncPendingRoleActions(
+      roleSyncClient,
+      'guild-1',
+      'role-action-order-test'
+    );
+    assert.equal(firstRoleSync.some(item => item.status === 'deferred'), true);
+    assert.equal(memberRoleSet.has('neophyte-role'), true);
+    assert.equal(memberRoleSet.has('scout-role'), true);
+    assert.equal(memberRoleSet.has('white-scars-role'), false);
+
+    failWhiteScarsRole = false;
+    const secondRoleSync = await syncPendingRoleActions(
+      roleSyncClient,
+      'guild-1',
+      'role-action-order-test'
+    );
+    assert.equal(secondRoleSync.every(item => item.status === 'completed'), true);
+    assert.equal(memberRoleSet.has('neophyte-role'), false);
+    assert.equal(memberRoleSet.has('scout-role'), true);
+    assert.equal(memberRoleSet.has('white-scars-role'), true);
+    assert.equal(memberRoleSet.has('windspeaker-role'), true);
+
     const graduationSigner = await database.execute({
       sql: "SELECT approving_officer_rank FROM neophyte_graduations WHERE user_id = 'neophyte-test'"
     });
