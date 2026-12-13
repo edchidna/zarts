@@ -1,6 +1,6 @@
 'use strict';
 
-const { ensureMember } = require('../../database/repositories/members');
+const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const { getMemberAarPoints } = require('../../database/repositories/points');
 const { getMemberHonorDisplayLayout } = require('../../database/repositories/honors');
 const {
@@ -52,11 +52,7 @@ function getBrotherhoodDisplayName(member, config) {
 }
 
 async function buildOrduHistoryCardForMember(member, config) {
-  await ensureMember(
-    member.id,
-    member.guild.id,
-    member.joinedAt?.toISOString() || null
-  );
+  await ensureMemberFromDiscord(member, config);
 
   const [profile, points, resources, honorLayout] = await Promise.all([
     getMemberProfile(member.id),
