@@ -19,7 +19,7 @@ const {
   attachTrialReviewReferences,
   updateTrialEvidenceArchive
 } = require('../../database/repositories/trials');
-const { ensureMember } = require('../../database/repositories/members');
+const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const { getTrialKeys, checkAdvancedTrialEligibility, checkOfficerTrialEligibility } = require('./eligibility');
 const {
   calculateOperationsPoints,
@@ -492,7 +492,7 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
       const member = await guild.members.fetch(userId);
       if (!member || member.user.bot) throw new Error('All Trial participants must be active human server members.');
       members.push(member);
-      await ensureMember(member.id, guild.id, member.joinedAt?.toISOString() || null);
+      await ensureMemberFromDiscord(member, config);
     }
 
     const existingKeys = await getTrialKeys(interaction.user.id, system);
