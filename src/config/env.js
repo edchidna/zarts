@@ -108,6 +108,7 @@ function loadConfig() {
         emchiAspirant: readOptionalId('EMCHI_ASPIRANT_ROLE_ID')
       })
     }),
+    graduationDecreeTemplate: process.env.NEOPHYTE_GRADUATION_DECREE_TEMPLATE?.trim() || '',
     authorizedUsers: Object.freeze({
       spearpointOfficer: readOptionalId('SPEARPOINT_OFFICER_USER_ID') || '1581332000965656616',
       doubleAar: readOptionalId('DOUBLE_AAR_AUTHORIZED_USER_ID') || '560078464368115714'
