@@ -14,26 +14,60 @@ function registerMemberLifecycle(client, config) {
   const targetGuildId = String(config.discord.guildId);
   const reconcilingGuilds = new Map();
   const reconciliationResults = new Map();
+  const reconciliationTasks = new Map();
+  const guildQueues = new Map();
+
+  function enqueueGuildOperation(guildId, operation) {
+    const previous = guildQueues.get(guildId) || Promise.resolve();
+    const current = previous.catch(() => {}).then(operation);
+    guildQueues.set(guildId, current);
+    return current.finally(() => {
+      if (guildQueues.get(guildId) === current) guildQueues.delete(guildId);
+    });
+  }
+
+  function queueReconciliation(guildId, operation) {
+    const task = enqueueGuildOperation(guildId, operation);
+    reconciliationTasks.set(guildId, task);
+    task.then(
+      result => {
+        reconciliationResults.set(guildId, result);
+        if (reconciliationTasks.get(guildId) === task) reconciliationTasks.delete(guildId);
+      },
+      error => {
+        reconciliationResults.set(guildId, {
+          status: 'failed',
+          checked: 0,
+          departed: 0,
+          error: error.message
+        });
+        if (reconciliationTasks.get(guildId) === task) reconciliationTasks.delete(guildId);
+      }
+    );
+    return task;
+  }
 
   client.on(Events.GuildMemberAdd, async member => {
     if (member.guild.id !== targetGuildId || member.user.bot) return;
     try {
-      await ensureMember(
-        member.id,
-        member.guild.id,
-        member.joinedAt?.toISOString() || new Date().toISOString()
-      );
-      const neophyteRoleId = config.rankRoles.neophyte;
-      if (neophyteRoleId && !member.roles.cache.has(neophyteRoleId)) {
-        await queueRoleAction({
-          userId: member.id,
-          roleId: neophyteRoleId,
-          actionType: 'add',
-          reason: 'New or returning member Neophyte baseline'
-        });
-        await syncPendingRoleActions(client, member.guild.id, member.id);
-      }
-      console.log('Registered returning/new member ' + member.id + ' as a Neophyte baseline.');
+      await enqueueGuildOperation(member.guild.id, async () => {
+        await ensureMember(
+          member.id,
+          member.guild.id,
+          member.joinedAt?.toISOString() || new Date().toISOString()
+        );
+        const neophyteRoleId = config.rankRoles.neophyte;
+        if (neophyteRoleId && !member.roles.cache.has(neophyteRoleId)) {
+          await queueRoleAction({
+            userId: member.id,
+            roleId: neophyteRoleId,
+            actionType: 'add',
+            reason: 'New or returning member Neophyte baseline'
+          });
+          await syncPendingRoleActions(client, member.guild.id, member.id);
+        }
+        console.log('Registered returning/new member ' + member.id + ' as a Neophyte baseline.');
+      });
     } catch (error) {
       console.error(`Could not register joining member ${member.id}:`, error);
     }
@@ -42,12 +76,14 @@ function registerMemberLifecycle(client, config) {
   client.on(Events.GuildMemberRemove, async member => {
     if (member.guild.id !== targetGuildId) return;
     try {
-      const deleted = await deleteMemberData(member.id);
-      console.log(
-        deleted
-          ? `Deleted Chapter records for departing member ${member.id}.`
-          : `No Chapter member record existed for departing member ${member.id}.`
-      );
+      await enqueueGuildOperation(member.guild.id, async () => {
+        const deleted = await deleteMemberData(member.id);
+        console.log(
+          deleted
+            ? `Deleted Chapter records for departing member ${member.id}.`
+            : `No Chapter member record existed for departing member ${member.id}.`
+        );
+      });
     } catch (error) {
       console.error(
         `Member departure cleanup failed for ${member.id}; transaction rolled back:`,
@@ -133,6 +169,8 @@ function registerMemberLifecycle(client, config) {
   }
 
   async function waitForMemberReconciliation(guildId) {
+    const scheduled = reconciliationTasks.get(guildId);
+    if (scheduled) return scheduled;
     const active = reconcilingGuilds.get(guildId);
     if (active) return active;
     return reconciliationResults.get(guildId) || { status: 'not_started' };
@@ -140,9 +178,11 @@ function registerMemberLifecycle(client, config) {
 
   client.once(Events.ClientReady, async readyClient => {
     try {
-      const guild = readyClient.guilds.cache.get(targetGuildId) ||
-        await readyClient.guilds.fetch(targetGuildId);
-      await reconcileGuild(guild, readyClient, 'startup');
+      await queueReconciliation(targetGuildId, async () => {
+        const guild = readyClient.guilds.cache.get(targetGuildId) ||
+          await readyClient.guilds.fetch(targetGuildId);
+        return reconcileGuild(guild, readyClient, 'startup');
+      });
     } catch (error) {
       console.error(
         `Member reconciliation failed for configured guild ${targetGuildId}; no absence-based deletion was performed:`,
@@ -155,10 +195,12 @@ function registerMemberLifecycle(client, config) {
   // only the configured Chapter guild when its shard resumes.
   client.on(Events.ShardResume, async shardId => {
     try {
-      const guild = client.guilds.cache.get(targetGuildId) ||
-        await client.guilds.fetch(targetGuildId);
-      if (guild.shardId !== shardId) return;
-      await reconcileGuild(guild, client, 'gateway resume');
+      await queueReconciliation(targetGuildId, async () => {
+        const guild = client.guilds.cache.get(targetGuildId) ||
+          await client.guilds.fetch(targetGuildId);
+        if (guild.shardId !== shardId) return { status: 'not_resumed', checked: 0, departed: 0 };
+        return reconcileGuild(guild, client, 'gateway resume');
+      });
     } catch (error) {
       console.error(
         `Post-reconnect member reconciliation failed for configured guild ${targetGuildId}; no absence-based deletion was performed:`,
