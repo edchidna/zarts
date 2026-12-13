@@ -74,8 +74,12 @@ async function syncPendingRankRoles(client, guildId, userId = null) {
 function registerRankRoleSync(client, config) {
   client.once('ready', async () => {
     try {
-      const reconciliation = await client.waitForMemberReconciliation?.(config.discord.guildId);
-      if (reconciliation && reconciliation.status !== 'complete') {
+      if (typeof client.waitForMemberReconciliation !== 'function') {
+        console.warn('Rank role recovery skipped: member reconciliation readiness is unavailable.');
+        return;
+      }
+      const reconciliation = await client.waitForMemberReconciliation(config.discord.guildId);
+      if (reconciliation.status !== 'complete') {
         console.warn(
           'Rank role recovery skipped because startup member reconciliation was ' +
           reconciliation.status + '.'
@@ -94,8 +98,12 @@ function registerRankRoleSync(client, config) {
     const guild = client.guilds.cache.find(item => item.shardId === shardId && item.id === config.discord.guildId);
     if (!guild) return;
     try {
-      const reconciliation = await client.waitForMemberReconciliation?.(guild.id);
-      if (reconciliation && reconciliation.status !== 'complete') {
+      if (typeof client.waitForMemberReconciliation !== 'function') {
+        console.warn('Post-reconnect rank role recovery skipped: member reconciliation readiness is unavailable.');
+        return;
+      }
+      const reconciliation = await client.waitForMemberReconciliation(guild.id);
+      if (reconciliation.status !== 'complete') {
         console.warn('Post-reconnect rank role recovery skipped because member reconciliation was ' + reconciliation.status + '.');
         return;
       }
