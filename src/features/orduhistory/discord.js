@@ -27,9 +27,28 @@ function resolveOrduHistoryRanks(profile) {
 }
 
 function getBrotherhoodDisplayName(member, config) {
-  const roleId = config.rankRoles.windspeaker;
-  if (!roleId || !member.roles.cache.has(roleId)) return '—';
-  return 'Windspeaker Brotherhood';
+  const labels = [
+    ['firefist', 'Firefist Brotherhood'],
+    ['eagle', 'Eagle Brotherhood'],
+    ['windspeaker', 'Windspeaker Brotherhood'],
+    ['spearpoint', 'Spearpoint Brotherhood']
+  ];
+  const mainAffiliations = labels
+    .filter(([key]) => config.brotherhoodRoles?.[key] && member.roles.cache.has(config.brotherhoodRoles[key]))
+    .map(([, label]) => label);
+
+  const auxiliaryLabels = [
+    ['techmarines', 'Brotherhood of the Forge'],
+    ['chaplains', 'Reclusiam of the Storm'],
+    ['stormseers', 'Brotherhood of the Storm'],
+    ['emchis', 'Apothecarion of the Khan']
+  ];
+  const auxiliaryAffiliations = auxiliaryLabels
+    .filter(([key]) => config.auxiliaryAffiliationRoles?.[key] && member.roles.cache.has(config.auxiliaryAffiliationRoles[key]))
+    .map(([, label]) => label);
+
+  const affiliations = [...mainAffiliations, ...auxiliaryAffiliations];
+  return affiliations.length > 0 ? affiliations.join(' / ') : '—';
 }
 
 async function buildOrduHistoryCardForMember(member, config) {
