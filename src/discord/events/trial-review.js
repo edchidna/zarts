@@ -8,6 +8,7 @@ const {
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 const { publishPendingGraduationDecrees } = require('../../features/neophyte-trials/decree');
+const { getSignerRank } = require('../../features/promotions/discord');
 
 function getReviewChannelId(config, trialSystem) {
   return trialSystem === 'neophyte'
@@ -80,7 +81,8 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         submissionId: Number(submission.id),
         reviewerId: interaction.user.id,
         decision,
-        roleIds: config.rankRoles
+        roleIds: config.rankRoles,
+        approverRankName: getSignerRank(member, config)
       });
 
       if (result.status === 'self_review') {
