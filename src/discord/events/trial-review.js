@@ -1,0 +1,124 @@
+'use strict';
+
+const { Events } = require('discord.js');
+const {
+  getTrialSubmissionByMessageId,
+  reviewTrialSubmission
+} = require('../../database/repositories/trials');
+const { recordAuditEvent } = require('../../database/repositories/audit');
+const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
+const { publishPendingGraduationDecrees } = require('../../features/neophyte-trials/decree');
+
+function getReviewChannelId(config, trialSystem) {
+  return trialSystem === 'neophyte'
+    ? config.channels.neophyteTrialReview
+    : config.channels.advancedTrialReview;
+}
+
+function canReviewSubmission(policy, member, submission) {
+  if (submission.trial_system === 'neophyte') {
+    return policy.canReviewNeophyteTrial(member);
+  }
+  if (submission.trial_system === 'officer' || submission.trial_key === 'veteran') {
+    return policy.canReviewBattleLineTrial(member);
+  }
+  if (['bladeguard_veteran', 'sternguard_veteran'].includes(submission.trial_key)) {
+    return policy.canReviewVeteranEliteTrial(member);
+  }
+  return false;
+}
+
+function registerTrialReview(client, { config, permissionPolicy }) {
+  client.on(Events.InteractionCreate, async interaction => {
+    if (!interaction.isButton()) return;
+
+    const match = interaction.customId.match(/^zarts_trial_(approve|reject)_(\d+)$/);
+    if (!match) return;
+
+    try {
+      const submission = await getTrialSubmissionByMessageId(interaction.message.id);
+      if (!submission || Number(submission.id) !== Number(match[2])) {
+        await interaction.reply({
+          content: 'This Trial review is no longer available.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      const expectedChannelId = getReviewChannelId(config, submission.trial_system);
+      if (!expectedChannelId || interaction.channelId !== expectedChannelId) {
+        await interaction.reply({
+          content: 'This Trial must be reviewed in its configured review channel.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      const member = await interaction.guild.members.fetch(interaction.user.id);
+      if (!canReviewSubmission(permissionPolicy, member, submission)) {
+        await recordAuditEvent({
+          eventType: 'permission_denied',
+          actorUserId: interaction.user.id,
+          actorTag: interaction.user.tag,
+          commandName: 'trial_review_button',
+          details: { submissionId: Number(submission.id), decision: match[1] },
+          denialReason: 'Trial-specific review authority required'
+        });
+        await interaction.reply({
+          content: 'You do not have permission to use this command.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      await interaction.deferUpdate();
+      const decision = match[1] === 'approve' ? 'approved' : 'rejected';
+      const result = await reviewTrialSubmission({
+        submissionId: Number(submission.id),
+        reviewerId: interaction.user.id,
+        decision,
+        roleIds: config.rankRoles
+      });
+
+      if (result.status === 'self_review') {
+        await interaction.followUp({
+          content: 'You cannot review this Trial submission.',
+          ephemeral: true
+        });
+        return;
+      }
+      if (!['approved', 'rejected'].includes(result.status)) {
+        await interaction.followUp({
+          content: 'This Trial submission has already been reviewed or is unavailable.',
+          ephemeral: true
+        });
+        return;
+      }
+
+      await interaction.message.edit({ components: [] });
+      if (result.graduatedUserIds?.length) {
+        for (const userId of result.graduatedUserIds) {
+          await syncPendingRoleActions(client, interaction.guildId, userId);
+        }
+        await publishPendingGraduationDecrees(client, config);
+      }
+
+      await interaction.followUp({
+        content: decision === 'approved'
+          ? `Trial submission #${submission.id} approved. Progress has been recorded.`
+          : `Trial submission #${submission.id} rejected. No Trial progress was recorded.`,
+        ephemeral: true
+      });
+    } catch (error) {
+      console.error('Trial review action failed:', error);
+      if (!interaction.deferred && !interaction.replied) {
+        await interaction.reply({
+          content: 'The Trial review could not be completed. Please try again.',
+          ephemeral: true
+        }).catch(() => {});
+      }
+    }
+  });
+}
+
+module.exports = { registerTrialReview };
