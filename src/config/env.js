@@ -61,6 +61,17 @@ function loadConfig() {
       auxiliaryOfficer: readOptionalId('AUXILIARY_OFFICER_ROLE_ID'),
       nco: readOptionalId('NCO_ROLE_ID')
     }),
+    rankRoles: Object.freeze({
+      neophyte: readOptionalId('NEOPHYTE_ROLE_ID'),
+      scout: readOptionalId('SCOUT_ROLE_ID'),
+      battleBrother: readOptionalId('BATTLE_BROTHER_ROLE_ID') || '1579800789453635614',
+      provenWarrior: readOptionalId('PROVEN_WARRIOR_ROLE_ID'),
+      veteran: readOptionalId('VETERAN_ROLE_ID'),
+      bladeguardVeteran: readOptionalId('BLADEGUARD_VETERAN_ROLE_ID'),
+      sternguardVeteran: readOptionalId('STERNGUARD_VETERAN_ROLE_ID'),
+      whiteScars: readOptionalId('WHITE_SCARS_ROLE_ID'),
+      windspeaker: readOptionalId('WINDSPEAKER_ROLE_ID')
+    }),
     authorizedUsers: Object.freeze({
       spearpointOfficer: readOptionalId('SPEARPOINT_OFFICER_USER_ID') || '1581332000965656616',
       doubleAar: readOptionalId('DOUBLE_AAR_AUTHORIZED_USER_ID') || '560078464368115714'
