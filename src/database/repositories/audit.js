@@ -31,6 +31,16 @@ async function recordAuditEvent({
 }
 
 async function recordPermissionDenial(interaction, reason = 'permission_denied') {
+  let subcommand = null;
+  try {
+    subcommand = interaction.options?.getSubcommand(false) || null;
+  } catch {
+    // Component interactions and commands without subcommands use their root name.
+  }
+  const commandName = interaction.commandName
+    ? [interaction.commandName, subcommand].filter(Boolean).join(' ')
+    : (interaction.customId || 'unknown');
+
   await execute({
     sql: `
       INSERT INTO audit_log
@@ -40,7 +50,7 @@ async function recordPermissionDenial(interaction, reason = 'permission_denied')
     args: [
       interaction.user?.id || null,
       interaction.user?.tag || interaction.user?.username || null,
-      interaction.commandName || interaction.customId || 'unknown',
+      commandName,
       reason,
       JSON.stringify({
         guildId: interaction.guildId || null,
