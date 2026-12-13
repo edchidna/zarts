@@ -38,9 +38,18 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       }
 
       const targetUser = interaction.options.getUser('member', true);
-      const category = interaction.options.getString('category', true);
+      const subcommand = interaction.options.getSubcommand();
+      const category = subcommand === 'main'
+        ? 'main'
+        : subcommand === 'officer'
+          ? 'officer'
+          : subcommand === 'auxiliary'
+            ? 'auxiliary'
+            : null;
       const rankKey = interaction.options.getString('rank', true);
-      const departmentKey = interaction.options.getString('department', false);
+      const departmentKey = category === 'auxiliary'
+        ? interaction.options.getString('department', true)
+        : null;
       const reason = interaction.options.getString('reason', false);
 
       if (targetUser.bot) {
@@ -56,6 +65,11 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       );
 
       let eligibility;
+      if (!category) {
+        await interaction.reply({ content: 'Invalid promotion category.', ephemeral: true });
+        return;
+      }
+
       if (category === 'auxiliary') {
         eligibility = await checkAuxiliaryPromotionEligibility(
           targetUser.id,
