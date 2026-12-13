@@ -8,7 +8,6 @@ const {
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 const { publishPendingGraduationDecrees } = require('../../features/neophyte-trials/decree');
-const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 const { getSignerRank } = require('../../features/promotions/discord');
 
 function formatPoints(value) {
