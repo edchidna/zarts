@@ -82,8 +82,19 @@ async function publishPendingGraduationDecrees(client, config) {
   }
 }
 
+function registerGraduationDecreeRecovery(client, config) {
+  client.once('ready', async () => {
+    try {
+      await publishPendingGraduationDecrees(client, config);
+    } catch (error) {
+      console.error('Pending Neophyte graduation decree recovery failed:', error);
+    }
+  });
+}
+
 module.exports = {
   GRADUATION_DECREE_TEMPLATE,
+  registerGraduationDecreeRecovery,
   renderGraduationDecree,
   publishPendingGraduationDecrees
 };
