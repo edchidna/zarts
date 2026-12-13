@@ -82,6 +82,12 @@ function buildCommands() {
           .addStringOption(option =>
             option.setName('reason').setDescription('Optional promotion record note').setRequired(false).setMaxLength(500))),
     new SlashCommandBuilder()
+      .setName('neophyte-trials-panel')
+      .setDescription('Publish the Neophyte Trials panel.'),
+    new SlashCommandBuilder()
+      .setName('advanced-trials-panel')
+      .setDescription('Publish the Advanced Trials panel.'),
+    new SlashCommandBuilder()
       .setName('orduhistory')
       .setDescription('View a Chapter member’s OrduHistory profile.')
       .addUserOption(option =>
