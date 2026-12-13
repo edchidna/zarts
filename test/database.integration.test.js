@@ -88,8 +88,11 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
         rankRoleIds: { battleBrother: 'test-battle-brother-role' }
       }
     });
-    assert.equal(rankResult.status, 'promoted');
-    assert.equal(rankResult.newRankKey, 'battle_brother');
+    assert.equal(rankResult.status, 'no_automatic_promotion');
+    const rankAfterAarApproval = await database.execute({
+      sql: "SELECT main_rank_key FROM members WHERE user_id = 'rank-test'"
+    });
+    assert.equal(rankAfterAarApproval.rows[0].main_rank_key, 'scout');
     const pendingRankGrant = await database.execute({
       sql: "SELECT grant_status FROM rank_role_grants WHERE user_id = 'rank-test'"
     });
