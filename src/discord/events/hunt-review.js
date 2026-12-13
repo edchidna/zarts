@@ -7,7 +7,6 @@ const {
 } = require('../../database/repositories/hunts');
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { reconcileApprovedHuntReward } = require('../../features/hunts/rewards');
-const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -122,14 +121,6 @@ function registerHuntReview(client, { config, permissionPolicy }) {
           : `Hunt #${submission.id} rejected by <@${user.id}>. No AAR Points or reward roles were awarded.${safetyText}`,
         allowedMentions: { parse: [], users: [user.id] }
       });
-
-      if (decision === 'approved') {
-        try {
-          await refreshLeaderboard(client, config);
-        } catch (error) {
-          console.error('Could not refresh leaderboard after Hunt approval:', error);
-        }
-      }
     } catch (error) {
       console.error('Hunt review reaction could not be processed:', error);
     }
