@@ -34,13 +34,15 @@ const {
 const { alertNco } = require('./rewards');
 
 function getConfiguredChallenges() {
-  return HUNT_CHALLENGES.filter(challenge =>
-    challenge &&
-    challenge.key &&
-    challenge.name &&
-    challenge.rewardRoleEnv &&
-    process.env[challenge.rewardRoleEnv]
-  );
+  return HUNT_CHALLENGES.filter(challenge => {
+    try {
+      validateChallenge(challenge);
+      return Boolean(process.env[challenge.rewardRoleEnv]);
+    } catch (error) {
+      console.error('Ignoring invalid Hunt challenge configuration:', error.message);
+      return false;
+    }
+  });
 }
 
 function validateChallenge(challenge) {
