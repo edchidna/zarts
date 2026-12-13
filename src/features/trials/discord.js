@@ -492,7 +492,12 @@ async function handleTrialModal(interaction, config) {
       throw new Error('This Trial has already been approved for your record.');
     }
     if (system === 'neophyte') {
+      const neophyteRoleId = config.rankRoles.neophyte;
       for (const completerId of completerIds) {
+        const completerMember = members.find(member => member.id === completerId);
+        if (!completerMember || !neophyteRoleId || !completerMember.roles.cache.has(neophyteRoleId)) {
+          throw new Error(`<@${completerId}> must hold the Neophyte role to receive Neophyte Trial credit.`);
+        }
         const keys = await getTrialKeys(completerId, 'neophyte');
         if (keys.has(trialKey)) throw new Error(`<@${completerId}> has already completed this Neophyte Trial.`);
       }
@@ -520,6 +525,19 @@ async function handleTrialModal(interaction, config) {
       const eligibility = await checkOfficerTrialEligibility(interaction.user.id, eligibilityKey);
       if (!eligibility.eligible) {
         throw new Error(`Not eligible. Current rank: ${eligibility.currentRank || 'none'}; required rank: ${eligibility.requiredRank}; current AAR Points: ${eligibility.currentPoints}; required AAR Points: ${eligibility.requiredPoints}.`);
+      }
+    }
+
+    if (trialKey === 'sergeant' && participantIds.length < 2) {
+      throw new Error('Sergeant Trial requires a duo or trio squad.');
+    }
+    if (trialKey === 'veteran_sergeant') {
+      if (participantIds.length !== 3) {
+        throw new Error('Veteran Sergeant Trial requires exactly three squad members.');
+      }
+      const whiteScarsRoleId = config.rankRoles.whiteScars;
+      if (!whiteScarsRoleId || members.some(member => !member.roles.cache.has(whiteScarsRoleId))) {
+        throw new Error('Every member of a Veteran Sergeant squad must hold the White Scars role.');
       }
     }
 
