@@ -3,6 +3,7 @@
 require('dotenv').config();
 
 const { APPROVED_GRADUATION_DECREE_TEMPLATE } = require('../features/neophyte-trials/decree-template');
+const { APPROVED_PROMOTION_DECREE_TEMPLATE } = require('../features/promotions/decree-template');
 
 const REQUIRED_VARIABLES = [
   'DISCORD_TOKEN',
@@ -129,7 +130,7 @@ function loadConfig() {
       })
     }),
     graduationDecreeTemplate: process.env.NEOPHYTE_GRADUATION_DECREE_TEMPLATE?.trim() || APPROVED_GRADUATION_DECREE_TEMPLATE,
-    promotionDecreeTemplate: process.env.PROMOTION_DECREE_TEMPLATE?.trim() || '',
+    promotionDecreeTemplate: process.env.PROMOTION_DECREE_TEMPLATE?.trim() || APPROVED_PROMOTION_DECREE_TEMPLATE,
     authorizedUsers: Object.freeze({
       spearpointOfficer: readOptionalId('SPEARPOINT_OFFICER_USER_ID') || '1581332000965656616',
       doubleAar: readOptionalId('DOUBLE_AAR_AUTHORIZED_USER_ID') || '560078464368115714'
