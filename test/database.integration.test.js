@@ -48,6 +48,23 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     await ensureMember('veteran-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('officer-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('aux-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('rejoin-test', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await database.execute({
+      sql: `
+        INSERT INTO aar_point_ledger (user_id, source_type, source_id, points)
+        VALUES ('rejoin-test', 'manual_adjustment', 'rejoin-old-points', 250)
+      `
+    });
+    await database.execute({
+      sql: "UPDATE members SET main_rank_key = 'veteran' WHERE user_id = 'rejoin-test'"
+    });
+    await ensureMember('rejoin-test', 'guild-1', '2026-02-01T00:00:00.000Z');
+    assert.equal(await getMemberAarPoints('rejoin-test'), 0);
+    const rejoinedMember = await database.execute({
+      sql: "SELECT main_rank_key, joined_at FROM members WHERE user_id = 'rejoin-test'"
+    });
+    assert.equal(rejoinedMember.rows[0].main_rank_key, 'neophyte');
+    assert.equal(rejoinedMember.rows[0].joined_at, '2026-02-01T00:00:00.000Z');
     await database.execute({
       sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = 'rank-test'"
     });
