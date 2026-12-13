@@ -65,6 +65,70 @@ async function adjustAarPoints({ userId, points, reason, actorUserId }) {
   return { adjustmentId, total: await getMemberAarPoints(userId) };
 }
 
+function formatSqliteUtcTimestamp(date) {
+  return date.toISOString().slice(0, 19).replace('T', ' ');
+}
+
+function getWeeklyLeaderboardPeriod(now = new Date()) {
+  if (!(now instanceof Date) || Number.isNaN(now.getTime())) {
+    throw new TypeError('A valid date is required for the weekly leaderboard period.');
+  }
+
+  // The weekly reset is Wednesday at 12:00 WIB (05:00 UTC).
+  const start = new Date(Date.UTC(
+    now.getUTCFullYear(),
+    now.getUTCMonth(),
+    now.getUTCDate(),
+    5, 0, 0, 0
+  ));
+  const daysSinceWednesday = (now.getUTCDay() - 3 + 7) % 7;
+  start.setUTCDate(start.getUTCDate() - daysSinceWednesday);
+
+  if (now.getTime() < start.getTime()) {
+    start.setUTCDate(start.getUTCDate() - 7);
+  }
+
+  const end = new Date(start);
+  end.setUTCDate(end.getUTCDate() + 7);
+
+  return {
+    start: formatSqliteUtcTimestamp(start),
+    end: formatSqliteUtcTimestamp(end)
+  };
+}
+
+async function getWeeklyLeaderboard(limit = 10, now = new Date()) {
+  if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
+    throw new RangeError('Leaderboard limit must be between 1 and 100.');
+  }
+
+  const period = getWeeklyLeaderboardPeriod(now);
+  const result = await execute({
+    sql: `
+      SELECT m.user_id, m.main_rank_key,
+             COALESCE(SUM(l.points), 0) AS total_points
+      FROM members m
+      INNER JOIN aar_point_ledger l ON l.user_id = m.user_id
+      WHERE m.membership_status = 'active'
+        AND l.source_type IN ('aar_report', 'trial_submission', 'hunt')
+        AND l.created_at >= ?
+        AND l.created_at < ?
+      GROUP BY m.user_id, m.main_rank_key
+      HAVING COALESCE(SUM(l.points), 0) > 0
+      ORDER BY total_points DESC, m.user_id ASC
+      LIMIT ?
+    `,
+    args: [period.start, period.end, limit]
+  });
+
+  return result.rows.map((row, index) => ({
+    position: index + 1,
+    userId: String(row.user_id),
+    mainRankKey: String(row.main_rank_key),
+    points: Number(row.total_points)
+  }));
+}
+
 async function getLeaderboard(limit = 10) {
   if (!Number.isInteger(limit) || limit < 1 || limit > 100) {
     throw new RangeError('Leaderboard limit must be between 1 and 100.');
@@ -97,5 +161,7 @@ module.exports = {
   getMemberAarPoints,
   addPointLedgerEntry,
   adjustAarPoints,
-  getLeaderboard
+  getLeaderboard,
+  getWeeklyLeaderboard,
+  getWeeklyLeaderboardPeriod
 };
