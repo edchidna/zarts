@@ -3,6 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const { createPermissionPolicy } = require('../src/permissions/policies');
+const { getHelpEntries } = require('../src/features/help/discord');
 
 function member(id, roleIds = []) {
   return {
@@ -71,4 +72,19 @@ test('only High Officer and above can resolve Hunt reward discrepancies', () => 
   assert.equal(policy.canResolveHuntRewardConflict(member('high-user', ['high'])), true);
   assert.equal(policy.canResolveHuntRewardConflict(member('aux-user', ['aux'])), false);
   assert.equal(policy.canResolveHuntRewardConflict(member('nco-user', ['nco'])), false);
+});
+
+test('/help reflects the same role permissions as command execution', () => {
+  const policy = createPermissionPolicy(config);
+  const publicCommands = getHelpEntries(member('ordinary', []), policy).map(item => item.command);
+  assert.deepEqual(publicCommands, ['/ping', '/help', '/orduhistory [member]']);
+
+  const highCommands = getHelpEntries(member('high-user', ['high']), policy).map(item => item.command);
+  assert.ok(highCommands.includes('/honor give|remove|list|history'));
+  assert.ok(highCommands.includes('/hunt-reward resolve'));
+  assert.ok(!highCommands.includes('/auditlog view|cleanup'));
+
+  const adminCommands = getHelpEntries(member('admin-user', ['admin']), policy).map(item => item.command);
+  assert.ok(adminCommands.includes('/auditlog view|cleanup'));
+  assert.ok(adminCommands.includes('/honor rename|layout'));
 });
