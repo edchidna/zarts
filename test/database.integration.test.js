@@ -36,7 +36,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: `file:${databasePath}` });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018']);
 
     await ensureMember('submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('participant', 'guild-1', '2026-01-01T00:00:00.000Z');
@@ -111,6 +111,77 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(deductedPoints.total, 1);
     assert.equal(await getMemberAarPoints('points-adjustment-test'), 1);
+
+    await ensureMember('battle-brother-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await database.execute({
+      sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = ?",
+      args: ['battle-brother-candidate']
+    });
+    await adjustAarPoints({
+      userId: 'battle-brother-candidate',
+      points: 50,
+      reason: 'Battle-Brother eligibility test points',
+      actorUserId: 'reviewer'
+    });
+
+    const substantialReportId = await createAarReport({
+      submitterId: 'battle-brother-candidate',
+      guildId: 'guild-1',
+      gameMode: 'operations',
+      operationName: 'Inferno',
+      difficulty: 'Substantial',
+      pointsPerParticipant: 0.5,
+      participantIds: [],
+      evidence: [{ fileName: 'substantial.png', fileUrl: 'https://example.invalid/substantial.png' }]
+    });
+    assert.equal((await reviewAarReport({
+      reportId: substantialReportId,
+      reviewerId: 'reviewer',
+      decision: 'approved'
+    })).status, 'approved');
+    assert.equal(
+      (await trialEligibility.checkPromotionEligibility('battle-brother-candidate', 'battle_brother')).eligible,
+      false
+    );
+
+    const lethalReportId = await createAarReport({
+      submitterId: 'battle-brother-candidate',
+      guildId: 'guild-1',
+      gameMode: 'operations',
+      operationName: 'Inferno',
+      difficulty: 'Lethal',
+      pointsPerParticipant: 0.5,
+      participantIds: [],
+      evidence: [{ fileName: 'lethal.png', fileUrl: 'https://example.invalid/lethal.png' }]
+    });
+    assert.equal((await reviewAarReport({
+      reportId: lethalReportId,
+      reviewerId: 'reviewer',
+      decision: 'approved'
+    })).status, 'approved');
+    const battleBrotherEligibility = await trialEligibility.checkPromotionEligibility(
+      'battle-brother-candidate',
+      'battle_brother'
+    );
+    assert.equal(battleBrotherEligibility.eligible, true);
+    assert.equal(battleBrotherEligibility.qualifyingReportId, lethalReportId);
+    const noAutomaticBattleBrother = await rankProgression.evaluateAutomaticPromotion({
+      userId: 'battle-brother-candidate',
+      approvedReport: {
+        reportId: lethalReportId,
+        reviewerId: 'reviewer',
+        game_mode: 'operations',
+        difficulty: 'Lethal',
+        rankRoleIds: { battleBrother: 'battle-brother-role' }
+      }
+    });
+    assert.equal(noAutomaticBattleBrother.status, 'no_automatic_promotion');
+    const candidateRank = await database.execute({
+      sql: 'SELECT main_rank_key FROM members WHERE user_id = ?',
+      args: ['battle-brother-candidate']
+    });
+    assert.equal(candidateRank.rows[0].main_rank_key, 'scout');
+
 
     const reportId = await createAarReport({
       submitterId: 'submitter',
