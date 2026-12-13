@@ -42,6 +42,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     await ensureMember('hunt-submitter', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('hunt-completer', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('rank-test', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('points-adjustment-test', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('neophyte-test', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('neophyte-shared', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('submitter-leaves', 'guild-1', '2026-01-01T00:00:00.000Z');
@@ -93,7 +94,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(pendingRankGrant.rows[0].grant_status, 'pending');
 
     const addedPoints = await adjustAarPoints({
-      userId: 'rank-test',
+      userId: 'points-adjustment-test',
       points: 2.5,
       reason: 'Verified manual addition',
       actorUserId: 'reviewer'
@@ -101,13 +102,13 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(addedPoints.total, 52.5);
 
     const deductedPoints = await adjustAarPoints({
-      userId: 'rank-test',
+      userId: 'points-adjustment-test',
       points: -1.5,
       reason: 'Verified manual deduction',
       actorUserId: 'reviewer'
     });
     assert.equal(deductedPoints.total, 51);
-    assert.equal(await getMemberAarPoints('rank-test'), 51);
+    assert.equal(await getMemberAarPoints('points-adjustment-test'), 1);
 
     const reportId = await createAarReport({
       submitterId: 'submitter',
