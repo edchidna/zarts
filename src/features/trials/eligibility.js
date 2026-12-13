@@ -194,6 +194,35 @@ async function checkPromotionEligibility(userId, targetRankKey) {
   const member = await getMemberProgression(userId);
   if (!member) return { eligible: false, reason: 'Member record not found.' };
 
+  if (targetRankKey === 'battle_brother') {
+    const eligibilityResult = await execute({
+      sql: `SELECT qualifying_report_id, eligible_at
+            FROM promotion_eligibility
+            WHERE user_id = ? AND rank_key = 'battle_brother'`,
+      args: [userId]
+    });
+    const eligibilityRecord = eligibilityResult.rows[0] || null;
+    const eligible =
+      member.main_rank_key === 'scout' &&
+      member.points >= 50 &&
+      Boolean(eligibilityRecord);
+
+    return {
+      eligible,
+      targetRankKey,
+      currentRank: member.main_rank_key,
+      requiredRank: 'scout',
+      currentPoints: member.points,
+      requiredPoints: 50,
+      qualifyingReportId: eligibilityRecord
+        ? Number(eligibilityRecord.qualifying_report_id)
+        : null,
+      reason: eligible
+        ? null
+        : 'Requires Scout rank, at least 50 AAR Points, and an approved Lethal or Absolute Operations report after reaching the threshold.'
+    };
+  }
+
   const mainRequirements = {
     veteran: {
       currentRank: 'proven_warrior',
