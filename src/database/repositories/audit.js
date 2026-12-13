@@ -2,6 +2,34 @@
 
 const { execute, withTransaction } = require('../client');
 
+async function recordAuditEvent({
+  eventType,
+  actorUserId = null,
+  actorTag = null,
+  commandName = null,
+  targetUserId = null,
+  details = {},
+  denialReason = null
+}) {
+  await execute({
+    sql: `
+      INSERT INTO audit_log
+        (event_type, actor_user_id, actor_tag, command_name,
+         target_user_id, details_json, denial_reason)
+      VALUES (?, ?, ?, ?, ?, ?, ?)
+    `,
+    args: [
+      eventType,
+      actorUserId,
+      actorTag,
+      commandName,
+      targetUserId,
+      JSON.stringify(details),
+      denialReason
+    ]
+  });
+}
+
 async function recordPermissionDenial(interaction, reason = 'permission_denied') {
   await execute({
     sql: `
@@ -90,6 +118,7 @@ async function previewAuditCleanup(days = 30) {
 
 module.exports = {
   recordPermissionDenial,
+  recordAuditEvent,
   getAuditEntries,
   previewAuditCleanup,
   cleanupAuditLog
