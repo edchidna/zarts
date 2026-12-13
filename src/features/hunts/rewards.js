@@ -1,7 +1,10 @@
 'use strict';
 
 const { execute } = require('../../database/client');
-const { updateHuntRewardGrant } = require('../../database/repositories/hunts');
+const {
+  updateHuntRewardGrant,
+  getHuntRewardGrant
+} = require('../../database/repositories/hunts');
 const { recordAuditEvent } = require('../../database/repositories/audit');
 
 async function alertNco(client, config, message) {
@@ -112,4 +115,69 @@ async function reconcileApprovedHuntReward({
   }
 }
 
-module.exports = { reconcileApprovedHuntReward, alertNco };
+async function resolveHuntRewardConflict({
+  guild,
+  submissionId,
+  userId,
+  roleId,
+  actorUserId,
+  action,
+  reason
+}) {
+  if (!['grant', 'remove'].includes(action)) {
+    throw new TypeError('Hunt reward resolution action must be grant or remove.');
+  }
+  if (!actorUserId || !reason?.trim()) {
+    throw new TypeError('A resolving officer and reason are required.');
+  }
+
+  const grant = await getHuntRewardGrant({ submissionId, userId, roleId });
+  if (!grant) return { status: 'grant_record_not_found' };
+  if (!['conflict', 'failed', 'pending', 'granted'].includes(grant.grant_status)) {
+    return { status: 'not_resolvable', currentStatus: grant.grant_status };
+  }
+
+  const member = await guild.members.fetch(userId);
+  const role = await guild.roles.fetch(roleId);
+  if (!member || member.user.bot || !role) {
+    throw new Error('The Hunt completer or reward role could not be found.');
+  }
+
+  const hasRole = member.roles.cache.has(roleId);
+  if (action === 'grant') {
+    if (!hasRole) {
+      await member.roles.add(role, `Authorized Hunt reward correction by ${actorUserId}: ${reason}`);
+    }
+    await updateHuntRewardGrant({
+      submissionId, userId, roleId, status: 'granted'
+    });
+  } else {
+    if (hasRole) {
+      await member.roles.remove(role, `Authorized Hunt reward removal by ${actorUserId}: ${reason}`);
+    }
+    await updateHuntRewardGrant({
+      submissionId, userId, roleId, status: 'revoked'
+    });
+  }
+
+  await recordAuditEvent({
+    eventType: 'hunt_reward_conflict_resolved',
+    actorUserId,
+    targetUserId: userId,
+    details: {
+      submissionId,
+      roleId,
+      action,
+      reason,
+      previousStatus: grant.grant_status
+    }
+  });
+
+  return { status: 'resolved', action, previousStatus: grant.grant_status };
+}
+
+module.exports = {
+  reconcileApprovedHuntReward,
+  resolveHuntRewardConflict,
+  alertNco
+};
