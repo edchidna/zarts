@@ -20,7 +20,6 @@ const { registerHuntReview } = require('./discord/events/hunt-review');
 const { registerHuntInteractions } = require('./features/hunts/discord');
 const { registerHuntRewardResolution } = require('./features/hunts/resolve');
 const { registerRankRoleSync } = require('./features/ranks/role-sync');
-const { registerRoleActionSync } = require('./features/ranks/role-actions');
 const { registerTrialReview } = require('./discord/events/trial-review');
 const { registerTrialInteractions } = require('./features/trials/discord');
 const { registerGraduationDecreeRecovery } = require('./features/neophyte-trials/decree');
@@ -58,14 +57,13 @@ async function start() {
     ]
   });
 
-  registerMemberLifecycle(client);
+  registerMemberLifecycle(client, config);
   registerAarInteractions(client, config, permissionPolicy);
   registerAarReview(client, { config, permissionPolicy });
   registerHuntReview(client, { config, permissionPolicy });
   registerHuntInteractions(client, config);
   registerHuntRewardResolution(client, permissionPolicy);
   registerRankRoleSync(client, config);
-  registerRoleActionSync(client, config);
   registerTrialReview(client, { config, permissionPolicy });
   registerTrialInteractions(client, config, permissionPolicy);
   registerGraduationDecreeRecovery(client, config);
