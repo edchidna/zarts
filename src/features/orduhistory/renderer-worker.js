@@ -1,0 +1,33 @@
+'use strict';
+
+const path = require('node:path');
+const { parentPort, workerData } = require('node:worker_threads');
+const { Resvg } = require('@resvg/resvg-js');
+
+try {
+  if (
+    !workerData ||
+    (typeof workerData.svg !== 'string' && !(workerData.svg instanceof Uint8Array))
+  ) {
+    throw new TypeError('OrduHistory SVG was not provided to the rendering worker.');
+  }
+
+  const svgInput = typeof workerData.svg === 'string'
+    ? workerData.svg
+    : Buffer.from(workerData.svg);
+
+  const renderer = new Resvg(svgInput, {
+    font: {
+      fontFiles: [
+        path.join(__dirname, '../../../assets/fonts/PirataOne-Regular.ttf')
+      ],
+      loadSystemFonts: true
+    }
+  });
+
+  parentPort.postMessage(renderer.render().asPng());
+} catch (error) {
+  parentPort.postMessage({
+    error: error && error.message ? error.message : String(error)
+  });
+}
