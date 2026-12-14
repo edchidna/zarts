@@ -638,7 +638,7 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
       const eligibilityKey = trialKey.startsWith('khan_') ? 'khan' : trialKey;
       const eligibility = await checkOfficerTrialEligibility(interaction.user.id, eligibilityKey);
       const submitterMember = await interaction.guild.members.fetch(interaction.user.id);
-      const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(submitterMember);
+      const eligibilityBypass = permissionPolicy.canBypassAdvancedTrialEligibility(submitterMember);
       if (!eligibility.eligible && !eligibilityBypass) {
         throw new Error(`Not eligible. Current rank: ${eligibility.currentRank || 'none'}; required rank: ${eligibility.requiredRank}; current AAR Points: ${eligibility.currentPoints}; required AAR Points: ${eligibility.requiredPoints}.`);
       }
@@ -877,7 +877,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           const selection = interaction.values[0];
           const eligibility = await checkOfficerTrialEligibility(interaction.user.id, selection);
           const submitterMember = await interaction.guild.members.fetch(interaction.user.id);
-          const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(submitterMember);
+          const eligibilityBypass = permissionPolicy.canBypassAdvancedTrialEligibility(submitterMember);
           if (!eligibility.eligible && !eligibilityBypass) {
             await interaction.reply({
               content: `**Not eligible for ${eligibility.trialName}.**\nRequired rank: ${eligibility.requiredRank}\nCurrent rank: ${eligibility.currentRank}\nRequired AAR Points: ${eligibility.requiredPoints}\nCurrent AAR Points: ${eligibility.currentPoints}`,
@@ -887,7 +887,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           }
 
           const eligibilityNote = !eligibility.eligible && eligibilityBypass
-            ? '\n\nGreat Khan override: rank and AAR Point eligibility bypassed. Evidence requirements and review still apply.'
+            ? '\n\nEligibility override: rank and AAR Point requirements bypassed. Evidence requirements and review still apply.'
             : '';
 
           if (selection === 'sergeant') {
@@ -921,7 +921,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           const operation = interaction.values[0];
           const submitterMember = await interaction.guild.members.fetch(interaction.user.id);
           const eligibility = await checkOfficerTrialEligibility(interaction.user.id, 'sergeant');
-          const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(submitterMember);
+          const eligibilityBypass = permissionPolicy.canBypassAdvancedTrialEligibility(submitterMember);
           if (!eligibility.eligible && !eligibilityBypass) {
             await interaction.reply({
               content: `Not eligible for Sergeant. Current rank: ${eligibility.currentRank}; required rank: ${eligibility.requiredRank}; current AAR Points: ${eligibility.currentPoints}; required AAR Points: ${eligibility.requiredPoints}.`,
