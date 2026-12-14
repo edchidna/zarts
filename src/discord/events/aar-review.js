@@ -11,6 +11,7 @@ const { evaluateAutomaticPromotion } = require('../../database/repositories/rank
 const { syncPendingRankRoles } = require('../../features/ranks/role-sync');
 const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 const { buildAarReviewCard } = require('../review-cards');
+const { restoreReviewEvidenceAttachmentIds } = require('../review-evidence');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -131,7 +132,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
           name: file.name,
           url: file.url
         }));
-        const storedEvidence = reviewData?.evidence || [];
+        const storedEvidence = restoreReviewEvidenceAttachmentIds(message, reviewData?.evidence || []);
         const attachmentsMatch = attachedEvidence.length === storedEvidence.length &&
           attachedEvidence.every((file, index) => file.name === storedEvidence[index].name);
         const evidence = attachmentsMatch ? attachedEvidence : (storedEvidence.length ? storedEvidence : attachedEvidence);
