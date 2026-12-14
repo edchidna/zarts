@@ -126,11 +126,14 @@ function registerAarReview(client, { config, permissionPolicy }) {
 
       try {
         const reviewData = await getAarReviewDataByMessageId(message.id);
-        const evidence = [...message.attachments.values()].map(file => ({
+        const attachedEvidence = [...message.attachments.values()].map(file => ({
           id: file.id,
           name: file.name,
           url: file.url
         }));
+        const evidence = attachedEvidence.length === reviewData?.evidence?.length
+          ? attachedEvidence
+          : (reviewData?.evidence || attachedEvidence);
         const card = buildAarReviewCard({
           report: reviewData || report,
           participantIds: reviewData?.participantIds || result.participantIds,
@@ -141,7 +144,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
         await message.edit({
           flags: MessageFlags.IsComponentsV2,
           components: [card],
-          attachments: evidence.map(file => ({ id: file.id })),
+          attachments: attachedEvidence.map(file => ({ id: file.id })),
           allowedMentions: { parse: [] }
         });
         await message.reactions.removeAll().catch(() => {});
