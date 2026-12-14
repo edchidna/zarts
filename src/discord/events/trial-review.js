@@ -205,9 +205,10 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         name: file.name,
         url: file.url
       }));
-      const evidence = attachedEvidence.length === reviewData?.evidence?.length
-        ? attachedEvidence
-        : (reviewData?.evidence || attachedEvidence);
+      const storedEvidence = reviewData?.evidence || [];
+      const attachmentsMatch = attachedEvidence.length === storedEvidence.length &&
+        attachedEvidence.every((file, index) => file.name === storedEvidence[index].name);
+      const evidence = attachmentsMatch ? attachedEvidence : (storedEvidence.length ? storedEvidence : attachedEvidence);
       const card = buildTrialReviewCard({
         submission,
         completerIds,
