@@ -74,11 +74,12 @@ function squadField(customId) {
     .setCustomId(customId)
     .setPlaceholder('Select up to 2 teammates')
     .setMinValues(0)
-    .setMaxValues(2);
+    .setMaxValues(2)
+    .setRequired(false);
 
   return new LabelBuilder()
-    .setLabel('Squad Members')
-    .setDescription('You are automatically included. Select up to two teammates.')
+    .setLabel('Pack Members')
+    .setDescription('You are automatically included. Select up to 2 Pack Members.')
     .setUserSelectMenuComponent(selector);
 }
 
