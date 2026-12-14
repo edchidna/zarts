@@ -367,34 +367,6 @@ async function submitHunt(interaction, config, challenge) {
     await message.react('❌');
 
     if (result.safetyFlag) {
-      embed.addFields({
-        name: 'Safety Flag — Manual Review Required',
-        value: result.safetyFlag
-      });
-    }
-
-    const collage = await createEvidenceCollage(preparedFiles);
-    const message = await reviewChannel.send({
-      embeds: [embed],
-      files: collage ? [{ attachment: collage, name: `hunt-${result.submissionId}-evidence-collage.png` }] : [],
-      allowedMentions: { users: participantIds }
-    });
-
-    const thread = await message.startThread({
-      name: `Hunt #${result.submissionId} Evidence`,
-      autoArchiveDuration: 1440
-    });
-    const archivedFiles = await archiveEvidenceFiles(thread, preparedFiles);
-    await updateHuntEvidenceArchive(result.submissionId, archivedFiles);
-    await attachHuntReviewReferences(result.submissionId, {
-      messageId: message.id,
-      evidenceThreadId: thread.id
-    });
-
-    await message.react('✅');
-    await message.react('❌');
-
-    if (result.safetyFlag) {
       await alertNco(
         interaction.client,
         config,
