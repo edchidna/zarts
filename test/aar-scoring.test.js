@@ -54,6 +54,16 @@ test('PVP victory and defeat use distinct base points', () => {
   }), 2);
 });
 
+test('Average is not an available Operations difficulty', () => {
+  assert.equal(Object.hasOwn(scoring.OPERATIONS_DIFFICULTY_POINTS, 'Average'), false);
+  assert.throws(() => scoring.calculateOperationsPoints({
+    difficulty: 'Average',
+    geneSeed: 'No',
+    armouryData: 0,
+    participantCount: 1
+  }), /Invalid Operations difficulty/);
+});
+
 test('invalid scoring input is rejected', () => {
   assert.throws(() => scoring.calculateSiegePoints({
     difficulty: 'Average',
