@@ -10,7 +10,7 @@ const { recordAuditEvent } = require('../../database/repositories/audit');
 const { evaluateAutomaticPromotion } = require('../../database/repositories/rank-progression');
 const { syncPendingRankRoles } = require('../../features/ranks/role-sync');
 const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
-const { buildAarReviewCard, formatPoints } = require('../review-cards');
+const { buildAarReviewCard } = require('../review-cards');
 
 async function removeReaction(reaction, userId) {
   try {
