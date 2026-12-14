@@ -98,7 +98,8 @@ function evidenceField() {
   const upload = new FileUploadBuilder()
     .setCustomId('trial_evidence')
     .setMinValues(1)
-    .setMaxValues(6);
+    .setMaxValues(6)
+    .setRequired(true);
   return new LabelBuilder()
     .setLabel('Evidence Files')
     .setDescription('Upload 1–6 proof files. Maximum 10 MB per file.')
