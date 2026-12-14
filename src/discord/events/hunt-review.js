@@ -10,7 +10,6 @@ const { recordAuditEvent } = require('../../database/repositories/audit');
 const { reconcileApprovedHuntReward } = require('../../features/hunts/rewards');
 const { getHuntChallenge } = require('../../features/hunts/catalogue');
 const { buildHuntReviewCard } = require('../review-cards');
-const { restoreReviewEvidenceAttachmentIds } = require('../review-evidence');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -130,15 +129,13 @@ function registerHuntReview(client, { config, permissionPolicy }) {
 
       try {
         const reviewData = await getHuntReviewDataByMessageId(message.id);
-        const attachedEvidence = [...message.attachments.values()].map(file => ({
-          id: file.id,
-          name: file.name,
-          url: file.url
-        }));
-        const storedEvidence = restoreReviewEvidenceAttachmentIds(message, reviewData?.evidence || []);
-        const attachmentsMatch = attachedEvidence.length === storedEvidence.length &&
-          attachedEvidence.every((file, index) => file.name === storedEvidence[index].name);
-        const evidence = attachmentsMatch ? attachedEvidence : (storedEvidence.length ? storedEvidence : attachedEvidence);
+        const evidence = reviewData?.evidence || [];
+        if (
+          evidence.length < 1 || evidence.length > 6 ||
+          evidence.some(file => !file.id || !file.name || !file.url)
+        ) {
+          throw new Error(`Hunt #${submission.id} has incomplete archived evidence metadata.`);
+        }
         const card = buildHuntReviewCard({
           submission: reviewData || submission,
           challenge: getHuntChallenge(submission.challenge_key),
@@ -151,8 +148,7 @@ function registerHuntReview(client, { config, permissionPolicy }) {
         await message.edit({
           flags: MessageFlags.IsComponentsV2,
           components: [card],
-          // Preserve the original evidence attachments when the final card is edited.
-          attachments: evidence.filter(file => file.id).map(file => ({ id: file.id })),
+          attachments: evidence.map(file => ({ id: file.id })),
           allowedMentions: { parse: [] }
         });
         await message.reactions.removeAll().catch(() => {});
