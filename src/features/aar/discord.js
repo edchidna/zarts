@@ -72,7 +72,7 @@ function selectField(customId, label, values) {
 function squadField(customId) {
   const selector = new UserSelectMenuBuilder()
     .setCustomId(customId)
-    .setPlaceholder('Select up to 2 teammates')
+    .setPlaceholder('Select up to 2 Brotherhood Members')
     .setMinValues(0)
     .setMaxValues(2)
     .setRequired(false);
