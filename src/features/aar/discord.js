@@ -367,6 +367,7 @@ async function submitAar(interaction, mode, difficulty, config) {
     await updateAarEvidenceArchive(reportId, attachedEvidence.map(file => ({
       fileName: file.name,
       fileUrl: file.url,
+      attachmentId: file.id,
       contentType: file.contentType,
       fileSize: file.size
     })));
