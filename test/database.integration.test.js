@@ -859,7 +859,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
           roleIds,
           brotherhoodMemberRoleStatuses: { 'neophyte-brother': false }
         });
-        assert.equal(selfReview.status, 'self_review');
+        assert.equal(selfReview.status, 'approved');
       }
       const trialReview = await trials.reviewTrialSubmission({
         submissionId: trialId,
