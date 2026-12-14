@@ -4,6 +4,7 @@ const { registerInteractionHandler } = require('../../discord/interaction-router
 
 const {
   MessageFlags,
+  AttachmentBuilder,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -29,11 +30,8 @@ const {
   calculateStratagemsPoints,
   calculateSiegePoints
 } = require('../aar/scoring');
-const {
-  prepareEvidenceFiles,
-  createEvidenceCollage,
-  archiveEvidenceFiles
-} = require('../aar/evidence');
+const { prepareEvidenceFiles } = require('../aar/evidence');
+const { buildTrialReviewCard } = require('../../discord/review-cards');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
 const { denyInteraction } = require('../../permissions/denial');
 
@@ -474,54 +472,61 @@ async function publishTrialSubmission(interaction, config, system, trialKey, com
     }))
   });
 
-  const embed = new EmbedBuilder()
-    .setTitle(`Trial Submission #${submissionId} — ${trialKey.replaceAll('_', ' ').toUpperCase()}`)
-    .setDescription([
-      '**Status:** Pending review',
-      `**Applicant / Submitter:** <@${interaction.user.id}>`,
-      `**Trial Completers:** ${completerIds.map(id => `<@${id}>`).join(', ') || 'Applicant only'}`,
-      ...(system === 'neophyte'
-        ? [`**Brotherhood Members:** ${participantIds.filter(id => !completerIds.includes(id)).map(id => `<@${id}>`).join(', ')}`,
-           '**Saga Points:** 0 to Trial Completers; 2 to each eligible Brotherhood Member (checked at approval).']
-        : [`**Brotherhood Members:** ${participantIds.map(id => `<@${id}>`).join(', ')}`,
-           `**AAR Points on approval (applicant only):** ${pointsPerApplicant}`]),
-      `**Evidence files:** ${preparedFiles.length}`
-    ].join('\n'))
-    .addFields(...Object.entries(details).map(([key, value]) => ({
-      name: key.replace(/[A-Z]/g, letter => ` ${letter}`).replace(/^./, letter => letter.toUpperCase()),
-      value: Array.isArray(value) ? value.join(', ') : String(value),
-      inline: true
-    })));
+  const brotherhoodMemberIds = participantIds.filter(id => !completerIds.includes(id));
+  const completerProgress = {};
+  if (system === 'neophyte') {
+    for (const userId of completerIds) {
+      completerProgress[userId] = (await getTrialKeys(userId, 'neophyte')).size;
+    }
+  }
 
-  const collage = await createEvidenceCollage(preparedFiles);
+  const reviewCard = buildTrialReviewCard({
+    submission: {
+      id: submissionId,
+      trial_system: system,
+      trial_key: trialKey,
+      submitter_id: interaction.user.id,
+      details_json: JSON.stringify(details),
+      points_per_applicant: pointsPerApplicant
+    },
+    completerIds,
+    participantIds,
+    brotherhoodMemberIds,
+    evidence: preparedFiles.map(file => file.name),
+    status: 'pending',
+    completerProgress
+  });
+
   const message = await reviewChannel.send({
-    embeds: [embed],
-    files: collage ? [{ attachment: collage, name: `trial-${submissionId}-evidence-collage.png` }] : [],
-    allowedMentions: { users: participantIds }
+    flags: MessageFlags.IsComponentsV2,
+    components: [reviewCard],
+    files: preparedFiles.map(file =>
+      new AttachmentBuilder(file.buffer, { name: file.name })
+    ),
+    allowedMentions: { parse: [] }
   });
 
-  const thread = await message.startThread({
-    name: `Trial #${submissionId} Evidence`,
-    autoArchiveDuration: 1440
-  });
-  const archivedFiles = await archiveEvidenceFiles(thread, preparedFiles);
-  await updateTrialEvidenceArchive(submissionId, archivedFiles);
+  const attachedEvidence = [...message.attachments.values()];
+  const attachmentsMatch = attachedEvidence.length === preparedFiles.length &&
+    attachedEvidence.every((file, index) => file.name === preparedFiles[index].name);
+  if (!attachmentsMatch) {
+    await message.delete().catch(() => {});
+    throw new Error('The original evidence attachments could not be verified on the Trial review card.');
+  }
+
+  await updateTrialEvidenceArchive(submissionId, attachedEvidence.map((file, index) => ({
+    fileName: preparedFiles[index].name,
+    fileUrl: file.url,
+    contentType: file.contentType || preparedFiles[index].contentType,
+    fileSize: file.size || preparedFiles[index].size
+  })));
   await attachTrialReviewReferences(submissionId, {
     messageId: message.id,
-    evidenceThreadId: thread.id
+    evidenceThreadId: null
   });
 
-  const approve = new ButtonBuilder()
-    .setCustomId(`zarts_trial_approve_${submissionId}`)
-    .setLabel('Approve')
-    .setStyle(ButtonStyle.Success);
-  const reject = new ButtonBuilder()
-    .setCustomId(`zarts_trial_reject_${submissionId}`)
-    .setLabel('Reject')
-    .setStyle(ButtonStyle.Danger);
-  await message.edit({
-    components: [new ActionRowBuilder().addComponents(approve, reject)]
-  });
+  await message.react('✅');
+  await message.react('❌');
 
   return submissionId;
 }
