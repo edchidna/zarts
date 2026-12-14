@@ -8,7 +8,6 @@ const COMMAND_POLICY = Object.freeze({
   'aar-panel': 'panels',
   'neophyte-trials-panel': 'panels',
   'advanced-trials-panel': 'panels',
-  'officer-trials-panel': 'panels',
   promotion: 'promotion',
   aarpoint: 'points',
   'double-aarpoints': 'doubleAar',
