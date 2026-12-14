@@ -8,7 +8,7 @@ const {
 } = require('../../database/repositories/rank-progression');
 
 async function syncRankRoleGrant({ guild, grant, testMode = false }) {
-  if (testMode) return { status: 'blocked_test_mode', userId: String(grant.user_id), rankKey: String(grant.rank_key) };
+  if (testMode || process.env.ZARTS_TEST_MODE?.trim().toLowerCase() === 'true') return { status: 'blocked_test_mode', userId: String(grant.user_id), rankKey: String(grant.rank_key) };
   try {
     const member = await guild.members.fetch(String(grant.user_id));
     const role = await guild.roles.fetch(String(grant.role_id));
@@ -65,7 +65,7 @@ async function syncRankRoleGrant({ guild, grant, testMode = false }) {
 }
 
 async function syncPendingRankRoles(client, guildId, userId = null, testMode = false) {
-  if (testMode) return [];
+  if (testMode || process.env.ZARTS_TEST_MODE?.trim().toLowerCase() === 'true') return [];
   const guild = await client.guilds.fetch(guildId);
   const grants = await getPendingRankRoleGrants(userId);
   const results = [];
