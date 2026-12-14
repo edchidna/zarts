@@ -95,14 +95,15 @@ async function createTrialSubmission(input) {
       await tx.execute({
         sql: `
           INSERT INTO trial_submission_members
-            (submission_id, user_id, is_completer, is_submitter)
-          VALUES (?, ?, ?, ?)
+            (submission_id, user_id, is_completer, is_submitter, is_brotherhood_member)
+          VALUES (?, ?, ?, ?, ?)
         `,
         args: [
           submissionId,
           userId,
           completerIds.includes(userId) ? 1 : 0,
-          userId === input.submitterId ? 1 : 0
+          userId === input.submitterId ? 1 : 0,
+          input.trialSystem === 'neophyte' && !completerIds.includes(userId) ? 1 : 0
         ]
       });
     }
@@ -217,7 +218,7 @@ async function reviewTrialSubmission({
 
     const membersResult = await tx.execute({
       sql: `
-        SELECT user_id, is_completer, is_submitter
+        SELECT user_id, is_completer, is_submitter, is_brotherhood_member
         FROM trial_submission_members WHERE submission_id = ?
       `,
       args: [Number(submissionId)]
@@ -225,7 +226,8 @@ async function reviewTrialSubmission({
     const members = membersResult.rows.map(row => ({
       userId: String(row.user_id),
       isCompleter: Number(row.is_completer) === 1,
-      isSubmitter: Number(row.is_submitter) === 1
+      isSubmitter: Number(row.is_submitter) === 1,
+      isBrotherhoodMember: Number(row.is_brotherhood_member) === 1
     }));
 
     const reviewerIsParticipant = members.some(member => member.userId === reviewerId);
@@ -235,7 +237,7 @@ async function reviewTrialSubmission({
 
     const completers = members.filter(member => member.isCompleter);
     const brotherhoodMembers = submission.trial_system === 'neophyte'
-      ? members.filter(member => !member.isCompleter)
+      ? members.filter(member => member.isBrotherhoodMember)
       : [];
     if (decision === 'approved' && submission.trial_system === 'neophyte') {
       const suppliedRoleIds = Object.keys(brotherhoodMemberRoleStatuses || {});
