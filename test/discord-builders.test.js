@@ -10,6 +10,7 @@ const {
 const {
   createNeophytePanel,
   createAdvancedPanel,
+  createOfficerPanel,
   createTrialModal
 } = require('../src/features/trials/discord');
 
@@ -25,6 +26,7 @@ test('all deployed slash commands serialize successfully', () => {
     'promotion',
     'neophyte-trials-panel',
     'advanced-trials-panel',
+    'officer-trials-panel',
     'orduhistory',
     'honor',
     'hunt-reward',
@@ -66,15 +68,28 @@ test('Neophyte panel uses one button and its modal matches the Servitor form', (
   );
 });
 
-test('Advanced and Officer Trial panels and modals serialize successfully', () => {
-  assert.doesNotThrow(() => createAdvancedPanel().components[0].toJSON());
+test('Advanced panel has exactly three buttons and Officer Trials has a separate panel', () => {
+  const advanced = createAdvancedPanel();
+  const advancedRow = advanced.components[0].toJSON();
+  assert.equal(advancedRow.components.length, 3);
+  assert.deepEqual(
+    advancedRow.components.map(component => component.custom_id),
+    ['zarts_advanced_veteran', 'zarts_advanced_bladeguard', 'zarts_advanced_sternguard']
+  );
 
+  const officer = createOfficerPanel();
+  const officerRow = officer.components[0].toJSON();
+  assert.equal(officerRow.components.length, 1);
+  assert.equal(officerRow.components[0].custom_id, 'zarts_officer_trials');
+});
+
+test('Advanced and Officer Trial modals serialize with the agreed fields', () => {
   const trialForms = [
     ['neophyte', 'select'],
     ['advanced', 'veteran'],
     ['advanced', 'bladeguard_chaos', 'chaos'],
     ['advanced', 'sternguard_tyranids', 'tyranids'],
-    ['officer', 'sergeant'],
+    ['officer', 'sergeant', 'Inferno'],
     ['officer', 'veteran_sergeant'],
     ['officer', 'lieutenant'],
     ['officer', 'khan_inferno']
@@ -83,6 +98,26 @@ test('Advanced and Officer Trial panels and modals serialize successfully', () =
   for (const args of trialForms) {
     assert.doesNotThrow(() => createTrialModal(...args).toJSON());
   }
+
+  const bladeguardFields = createTrialModal('advanced', 'bladeguard_chaos', 'chaos')
+    .toJSON().components.map(item => item.component.custom_id);
+  assert.deepEqual(bladeguardFields, [
+    'trial_damage',
+    'trial_gene_seed',
+    'trial_armoury_data',
+    'trial_squad',
+    'trial_evidence'
+  ]);
+
+  const sergeantFields = createTrialModal('officer', 'sergeant', 'Inferno')
+    .toJSON().components.map(item => item.component.custom_id);
+  assert.deepEqual(sergeantFields, [
+    'trial_incapacitations',
+    'trial_gene_seed',
+    'trial_armoury_data',
+    'trial_squad',
+    'trial_evidence'
+  ]);
 });
 
 test('AAR panel and all submission modals serialize successfully', () => {
