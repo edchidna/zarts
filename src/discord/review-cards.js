@@ -7,6 +7,12 @@ const {
   MediaGalleryBuilder,
   MediaGalleryItemBuilder
 } = require('discord.js');
+const {
+  OPERATIONS_DIFFICULTY_POINTS,
+  STRATAGEMS_DIFFICULTY_POINTS,
+  SIEGE_DIFFICULTY_POINTS,
+  PVP_RESULT_POINTS
+} = require('../features/aar/scoring');
 
 function formatPoints(value) {
   const points = Number(value || 0);
@@ -116,28 +122,57 @@ function buildAarReviewCard({ report, participantIds, evidence, status = 'pendin
       : 'Provisional AAR Points Per Participant';
 
   const missionLines = [];
+  const participantCount = participantIds.length;
+  const brotherhoodBonus = participantCount > 1 ? 1 : 0;
+  const doubleAar = Boolean(details.doubleAarApplied ?? report.double_aar_applied);
+  const multiplier = doubleAar ? 2 : 1;
+  const addCommonTotal = () => {
+    missionLines.push(`**Double AAR:** ${doubleAar ? 'Active — base and resource points doubled' : 'Not active'}`);
+    missionLines.push(`**Brotherhood Bonus:** +${formatPoints(brotherhoodBonus)}`);
+    missionLines.push(`**${pointsLabel}:** ${formatPoints(report.points_per_participant)}`);
+  };
+
   if (mode.toLowerCase() === 'operations') {
+    const base = OPERATIONS_DIFFICULTY_POINTS[details.difficulty || report.difficulty] || 0;
+    const geneSeedBonus = details.geneSeed === 'Yes' ? 1 : 0;
+    const armouryBonus = Number(details.armouryData || 0) * 0.5;
     missionLines.push(`**Operation:** ${displayValue(details.operation || report.operation_name)}`);
     missionLines.push(`**Difficulty:** ${displayValue(details.difficulty || report.difficulty)}`);
-    missionLines.push(`**Gene Seed:** ${displayValue(details.geneSeed)}`);
-    missionLines.push(`**Armoury Data:** ${displayValue(details.armouryData)}`);
+    missionLines.push(`**Base Points:** ${formatPoints(base)}`);
+    missionLines.push(`**Gene Seed Bonus:** +${formatPoints(geneSeedBonus)}`);
+    missionLines.push(`**Armoury Data Bonus:** +${formatPoints(armouryBonus)}`);
+    missionLines.push(`**Points Before Brotherhood Bonus:** ${formatPoints((base + geneSeedBonus + armouryBonus) * multiplier)}`);
+    addCommonTotal();
   } else if (mode.toLowerCase() === 'stratagems') {
+    const base = STRATAGEMS_DIFFICULTY_POINTS[details.difficulty || report.difficulty] || 0;
+    const geneSeedBonus = details.geneSeed === 'Yes' ? 1 : 0;
+    const armouryBonus = Number(details.armouryData || 0) * 0.5;
     missionLines.push(`**Difficulty:** ${displayValue(details.difficulty || report.difficulty)}`);
-    missionLines.push(`**Gene Seed:** ${displayValue(details.geneSeed)}`);
-    missionLines.push(`**Armoury Data:** ${displayValue(details.armouryData)}`);
+    missionLines.push(`**Base Points:** ${formatPoints(base)}`);
+    missionLines.push(`**Gene Seed Bonus:** +${formatPoints(geneSeedBonus)}`);
+    missionLines.push(`**Armoury Data Bonus:** +${formatPoints(armouryBonus)}`);
+    missionLines.push(`**Points Before Brotherhood Bonus:** ${formatPoints((base + geneSeedBonus + armouryBonus) * multiplier)}`);
+    addCommonTotal();
   } else if (mode.toLowerCase() === 'siege') {
-    const waves = details.wavesCompleted ?? details.waves;
+    const waves = Number(details.wavesCompleted ?? details.waves);
+    const countedWaves = Number.isFinite(waves) ? Math.floor(waves / 5) * 5 : 0;
+    const base = (Math.floor(countedWaves / 5) * (SIEGE_DIFFICULTY_POINTS[details.difficulty || report.difficulty] || 0));
     missionLines.push(`**Difficulty:** ${displayValue(details.difficulty || report.difficulty)}`);
-    missionLines.push(`**Waves Completed:** ${displayValue(waves)}`);
-    if (Number.isFinite(Number(waves))) {
-      missionLines.push(`**Waves Counted for Scoring:** ${Math.floor(Number(waves) / 5) * 5}`);
-    }
+    missionLines.push(`**Waves Completed:** ${displayValue(details.wavesCompleted ?? details.waves)}`);
+    missionLines.push(`**Waves Counted for Scoring:** ${countedWaves}`);
+    missionLines.push(`**Base Points:** ${formatPoints(base)}`);
+    missionLines.push(`**Points After Double AAR:** ${formatPoints(base * multiplier)}`);
+    addCommonTotal();
   } else if (mode.toLowerCase() === 'pvp') {
+    const base = PVP_RESULT_POINTS[details.result] || 0;
     missionLines.push(`**PVP Game Mode:** ${displayValue(details.pvpGameMode)}`);
     missionLines.push(`**Result:** ${displayValue(details.result)}`);
+    missionLines.push(`**Base Points:** ${formatPoints(base)}`);
+    missionLines.push(`**Points After Double AAR:** ${formatPoints(base * multiplier)}`);
+    addCommonTotal();
+  } else {
+    missionLines.push(`**${pointsLabel}:** ${formatPoints(report.points_per_participant)}`);
   }
-  missionLines.push(`**${pointsLabel}:** ${formatPoints(report.points_per_participant)}`);
-  if (details.doubleAarApplied) missionLines.push('**Double AAR:** Active at submission');
 
   return createCard(
     'AFTER ACTION REPORT',
