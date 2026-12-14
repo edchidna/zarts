@@ -3,6 +3,7 @@
 const { Events, MessageFlags } = require('discord.js');
 const {
   getTrialSubmissionByMessageId,
+  getTrialReviewDataByMessageId,
   reviewTrialSubmission
 } = require('../../database/repositories/trials');
 const { recordAuditEvent } = require('../../database/repositories/audit');
@@ -198,11 +199,15 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         resultSections.push('No Trial progression or points were awarded.');
       }
 
-      const evidence = [...message.attachments.values()].map(file => ({
+      const reviewData = await getTrialReviewDataByMessageId(message.id);
+      const attachedEvidence = [...message.attachments.values()].map(file => ({
         id: file.id,
         name: file.name,
         url: file.url
       }));
+      const evidence = attachedEvidence.length === reviewData?.evidence?.length
+        ? attachedEvidence
+        : (reviewData?.evidence || attachedEvidence);
       const card = buildTrialReviewCard({
         submission,
         completerIds,
@@ -219,7 +224,7 @@ function registerTrialReview(client, { config, permissionPolicy }) {
       await message.edit({
         flags: MessageFlags.IsComponentsV2,
         components: [card],
-        attachments: evidence.map(file => ({ id: file.id })),
+        attachments: attachedEvidence.map(file => ({ id: file.id })),
         allowedMentions: { parse: [] }
       });
       await message.reactions.removeAll().catch(error => {
