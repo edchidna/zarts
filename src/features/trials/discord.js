@@ -248,7 +248,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
         label,
         value: `trial_${index + 1}`
       }))),
-      userField('trial_brotherhood_members', 'Brotherhood Members', 1, 2, 'Select one or two Brotherhood Members supporting the Trial. At least one must hold NCO or High Officer.'),
+      userField('trial_brotherhood_members', 'Brotherhood Members', 1, 2, 'Select 1–2 Brotherhood Members; at least one must hold NCO or High Officer.'),
       evidenceField()
     );
   } else if (trialKey === 'veteran') {
