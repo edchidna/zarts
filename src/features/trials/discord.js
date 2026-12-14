@@ -121,8 +121,15 @@ function createNeophytePanel() {
   const embed = new EmbedBuilder()
     .setTitle('WHITE SCARS — NEOPHYTE TRIALS')
     .setDescription([
-      'Neophytes must complete all three distinct Trials.',
-      'Select the Trial you are submitting evidence for.',
+      'Complete all three distinct Neophyte Trials to graduate.',
+      '',
+      '**Submission requirements:**',
+      '• Select 1–2 Trial Completers.',
+      '• Select Trial 1, Trial 2 or Trial 3.',
+      '• Select 1–2 Brotherhood Members.',
+      '• At least one Brotherhood Member must hold NCO or High Officer.',
+      '• Trial Completers and Brotherhood Members must be different people.',
+      '• Upload 1–6 evidence files (10 MB maximum each).',
       '',
       'Approval records Trial progress. Completing all three triggers Scout graduation and the promotion decree workflow.'
     ].join('\n'));
@@ -663,7 +670,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
       }
 
       if (interaction.isButton() && interaction.customId === 'zarts_neophyte_trial') {
-        await interaction.showModal(createTrialModal('neophyte'));
+        await interaction.showModal(createTrialModal('neophyte', 'select'));
         return;
       }
 
