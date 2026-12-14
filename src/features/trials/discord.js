@@ -1,6 +1,9 @@
 'use strict';
 
+const { registerInteractionHandler } = require('../../discord/interaction-router');
+
 const {
+  MessageFlags,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -458,7 +461,7 @@ async function publishTrialSubmission(interaction, config, system, trialKey, com
 }
 
 async function handleTrialModal(interaction, config, permissionPolicy) {
-  await interaction.deferReply({ ephemeral: true });
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
     const [, system, trialKey] = interaction.customId.split(':');
@@ -587,7 +590,7 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
 }
 
 function registerTrialInteractions(client, config, permissionPolicy) {
-  client.on('interactionCreate', async interaction => {
+  registerInteractionHandler(client, async interaction => {
     try {
       if (interaction.isChatInputCommand()) {
         if (!['neophyte-trials-panel', 'advanced-trials-panel'].includes(interaction.commandName)) return;
@@ -601,18 +604,18 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           ? config.channels.neophyteTrialPanel
           : config.channels.advancedTrialPanel;
         if (!channelId) {
-          await interaction.reply({ content: 'The configured Trial panel channel is missing.', ephemeral: true });
+          await interaction.reply({ content: 'The configured Trial panel channel is missing.', flags: MessageFlags.Ephemeral });
           return;
         }
         const channel = await interaction.guild.channels.fetch(channelId);
         if (!channel?.isTextBased() || !channel.isSendable()) {
-          await interaction.reply({ content: 'The configured Trial panel channel is unavailable.', ephemeral: true });
+          await interaction.reply({ content: 'The configured Trial panel channel is unavailable.', flags: MessageFlags.Ephemeral });
           return;
         }
         await channel.send(isNeophyte ? createNeophytePanel() : createAdvancedPanel());
         await interaction.reply({
           content: `The ${isNeophyte ? 'Neophyte' : 'Advanced'} Trial panel was published in <#${channelId}>.`,
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -632,7 +635,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             await interaction.reply({
               content: '**Officer Trials** — select the rank trial you wish to attempt.',
               components: [createOfficerTrialMenu()],
-              ephemeral: true
+              flags: MessageFlags.Ephemeral
             });
             return;
           }
@@ -648,7 +651,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           if (!eligibility.eligible && !eligibilityBypass) {
             await interaction.reply({
               content: `**Not eligible for ${eligibility.trialName}.**\nRequired rank: ${eligibility.requiredRank}\nCurrent rank: ${eligibility.currentRank}\nRequired AAR Points: ${eligibility.requiredPoints}\nCurrent AAR Points: ${eligibility.currentPoints}`,
-              ephemeral: true
+              flags: MessageFlags.Ephemeral
             });
             return;
           }
@@ -660,7 +663,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             await interaction.reply({
               content: `**${eligibility.trialName}** — choose which of the two separate Absolute Operations you are submitting.${eligibilityNote}`,
               components: [createOperationTypeMenu(selection)],
-              ephemeral: true
+              flags: MessageFlags.Ephemeral
             });
             return;
           }
@@ -677,7 +680,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           if (existingKeys.has(trialKey)) {
             await interaction.reply({
               content: 'That Operation has already been approved in your Trial record. Submit the other Operation if it remains outstanding.',
-              ephemeral: true
+              flags: MessageFlags.Ephemeral
             });
             return;
           }
@@ -695,7 +698,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           if (!eligibility.eligible && !eligibilityBypass) {
             await interaction.reply({
               content: `**Not eligible for ${eligibility.trialName}.**\nRequired rank: ${eligibility.requiredRank}\nCurrent rank: ${eligibility.currentRank}\nRequired AAR Points: ${eligibility.requiredPoints}\nCurrent AAR Points: ${eligibility.currentPoints}`,
-              ephemeral: true
+              flags: MessageFlags.Ephemeral
             });
             return;
           }
@@ -710,7 +713,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             if (!outstanding) {
               await interaction.reply({
                 content: 'All four Khan Stratagem Trials have already been approved.' + eligibilityNote,
-                ephemeral: true
+                flags: MessageFlags.Ephemeral
               });
               return;
             }
@@ -731,7 +734,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
       if (!interaction.replied && !interaction.deferred) {
         await interaction.reply({
           content: 'The Trial interaction could not be completed. Please try again.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         }).catch(() => {});
       }
     }
