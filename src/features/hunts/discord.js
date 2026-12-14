@@ -16,7 +16,6 @@ const { HUNT_CHALLENGES } = require('./catalogue');
 const {
   createHuntSubmission,
   attachHuntReviewReferences,
-  attachHuntOverviewReference,
   updateHuntEvidenceArchive
 } = require('../../database/repositories/hunts');
 const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
@@ -346,22 +345,6 @@ async function submitHunt(interaction, config, challenge) {
       allowedMentions: { users: participantIds }
     });
 
-    let overviewMessage = null;
-    if (config.channels.huntOverview) {
-      try {
-        const overviewChannel = await interaction.guild.channels.fetch(config.channels.huntOverview);
-        if (overviewChannel?.isTextBased() && overviewChannel.isSendable()) {
-          overviewMessage = await overviewChannel.send({
-            embeds: [embed],
-            allowedMentions: { users: participantIds }
-          });
-          await attachHuntOverviewReference(result.submissionId, overviewMessage.id);
-        }
-      } catch (overviewError) {
-        console.error(`Could not post Hunt #${result.submissionId} to the Hunt overview channel:`, overviewError);
-      }
-    }
-
     const thread = await message.startThread({
       name: `Hunt #${result.submissionId} Evidence`,
       autoArchiveDuration: 1440
@@ -380,7 +363,7 @@ async function submitHunt(interaction, config, challenge) {
       await alertNco(
         interaction.client,
         config,
-        `HUNT SAFETY FLAG — Submission #${result.submissionId}\nChallenge: ${challenge.name}\nCompleter overlap: ${result.duplicateIds.join(', ')}\nThis is an automatic flag for manual review, not a finding of fraud.\nReview: https://discord.com/channels/${interaction.guild.id}/${reviewChannelId}/${message.id}${overviewMessage ? `\nOverview: https://discord.com/channels/${interaction.guild.id}/${overviewMessage.channelId}/${overviewMessage.id}` : ''}`
+        `HUNT SAFETY FLAG — Submission #${result.submissionId}\nChallenge: ${challenge.name}\nCompleter overlap: ${result.duplicateIds.join(', ')}\nThis is an automatic flag for manual review, not a finding of fraud.\nReview: https://discord.com/channels/${interaction.guild.id}/${reviewChannelId}/${message.id}`
       );
     }
 
