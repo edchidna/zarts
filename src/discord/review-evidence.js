@@ -38,4 +38,21 @@ async function fetchReviewEvidenceAttachments(channel, message, preparedFiles, l
   return evidence;
 }
 
-module.exports = { fetchReviewEvidenceAttachments };
+
+function restoreReviewEvidenceAttachmentIds(message, evidence) {
+  const galleryItems = (message?.components || [])
+    .flatMap(container => container.components || [])
+    .filter(component => component.type === 12)
+    .flatMap(gallery => gallery.items || []);
+
+  return (Array.isArray(evidence) ? evidence : []).map((file, index) => {
+    const media = galleryItems[index]?.media?.data;
+    return {
+      ...file,
+      id: file.id || media?.attachment_id || media?.id || null,
+      url: media?.url || file.url
+    };
+  });
+}
+
+module.exports = { fetchReviewEvidenceAttachments, restoreReviewEvidenceAttachmentIds };
