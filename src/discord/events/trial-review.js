@@ -158,7 +158,12 @@ function registerTrialReview(client, { config, permissionPolicy }) {
       });
     } catch (error) {
       console.error('Trial review action failed:', error);
-      if (!interaction.deferred && !interaction.replied) {
+      if (interaction.deferred || interaction.replied) {
+        await interaction.followUp({
+          content: 'The Trial review could not be completed. Please try again.',
+          ephemeral: true
+        }).catch(() => {});
+      } else {
         await interaction.reply({
           content: 'The Trial review could not be completed. Please try again.',
           ephemeral: true
