@@ -9,6 +9,7 @@ const HELP_ENTRIES = Object.freeze([
   { command: '/aar-panel', description: 'Publish the AAR and Hunt submission panel.', permission: 'panels' },
   { command: '/neophyte-trials-panel', description: 'Publish the Neophyte Trials panel.', permission: 'panels' },
   { command: '/advanced-trials-panel', description: 'Publish the Advanced Trials panel.', permission: 'panels' },
+  { command: '/officer-trials-panel', description: 'Publish the separate Officer Trials panel.', permission: 'panels' },
   { command: '/aarpoint add|deduct', description: 'Adjust a member’s AAR Points with a recorded reason.', permission: 'points' },
   { command: '/promotion main|officer|auxiliary', description: 'Promote a member after checking the relevant progression requirements.', permission: 'promotion' },
   { command: '/double-aarpoints start|stop', description: 'Start or stop a timed Double AAR Points event.', permission: 'doubleAar' },
