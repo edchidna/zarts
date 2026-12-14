@@ -76,7 +76,7 @@ function loadConfig() {
     channels: Object.freeze({
       report: testMode ? readOptionalId('TEST_REPORT_CHANNEL_ID') : (readOptionalId('REPORT_CHANNEL_ID') || '1579904113100202105'),
       reportOverview: testMode ? readOptionalId('TEST_REPORT_OVERVIEW_CHANNEL_ID') : (readOptionalId('REPORT_OVERVIEW_CHANNEL_ID') || '1579904228086915182'),
-      aarReview: testMode ? readOptionalId('TEST_REVIEW_CHANNEL_ID') : readOptionalId('REVIEW_CHANNEL_ID'),
+      aarReview: testMode ? readOptionalId('TEST_REPORT_OVERVIEW_CHANNEL_ID') : (readOptionalId('REPORT_OVERVIEW_CHANNEL_ID') || '1579904228086915182'),
       leaderboard: testMode ? readOptionalId('TEST_LEADERBOARD_CHANNEL_ID') : (readOptionalId('LEADERBOARD_CHANNEL_ID') || '1579913126353309837'),
       huntReview: testMode ? readOptionalId('TEST_HUNT_REVIEW_CHANNEL_ID') : readOptionalId('HUNT_REVIEW_CHANNEL_ID'),
       huntOverview: testMode ? readOptionalId('TEST_HUNT_OVERVIEW_CHANNEL_ID') : (readOptionalId('HUNT_OVERVIEW_CHANNEL_ID') || '1579904468990955580'),
