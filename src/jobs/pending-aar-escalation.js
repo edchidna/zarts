@@ -7,12 +7,12 @@ const {
 } = require('../database/repositories/scheduler');
 
 async function runPendingAarEscalation(client, config) {
-  const channelId = config.channels.aarReview;
-  if (!channelId) throw new Error('AAR Review channel is not configured.');
+  const channelId = config.channels.ncoReview;
+  if (!channelId) throw new Error('NCO Review channel is not configured.');
 
   const channel = await client.channels.fetch(channelId);
   if (!channel?.isTextBased() || !channel.isSendable()) {
-    throw new Error('AAR Review channel is unavailable.');
+    throw new Error('NCO Review channel is unavailable.');
   }
 
   const reports = await getDueAarEscalations();
@@ -40,8 +40,8 @@ async function runPendingAarEscalation(client, config) {
       : 'Original report link unavailable; locate the report by its ID.';
 
     const roleMentions = [
-      config.roles.administrator,
-      config.roles.greatKhan
+      config.roles.nco,
+      config.roles.highOfficer
     ].filter(Boolean);
 
     const mentionText = roleMentions.map(roleId => `<@&${roleId}>`).join(' ');
