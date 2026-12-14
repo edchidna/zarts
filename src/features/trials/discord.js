@@ -295,7 +295,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
         ? `zarts_trial_submit:${system}:${trialKey}:${operationType}`
         : `zarts_trial_submit:${system}:${trialKey}`
     )
-    .setTitle(`${system === 'neophyte' ? 'Neophyte' : system === 'officer' ? 'Officer' : 'Advanced'} Trial Submission${eligibilityBypass ? ' (Great Khan Override)' : ''}`);
+    .setTitle(`${system === 'neophyte' ? 'Neophyte' : system === 'officer' ? 'Officer' : 'Advanced'} Trial Submission${eligibilityBypass ? ' (Eligibility Override)' : ''}`);
   modal.addLabelComponents(...components);
   return modal;
 }
@@ -628,7 +628,7 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
         [...members[0].roles.cache.keys()]
       );
       const submitterMember = await interaction.guild.members.fetch(interaction.user.id);
-      const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(submitterMember);
+      const eligibilityBypass = permissionPolicy.canBypassAdvancedTrialEligibility(submitterMember);
       if (!eligibility.eligible && !eligibilityBypass) {
         throw new Error(`Not eligible. Current rank: ${eligibility.currentRank || 'none'}; required rank: ${eligibility.requiredRank}; current AAR Points: ${eligibility.currentPoints}; required AAR Points: ${eligibility.requiredPoints}.`);
       }
@@ -813,7 +813,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           config.rankRoles,
           [...member.roles.cache.keys()]
         );
-        const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(member);
+        const eligibilityBypass = permissionPolicy.canBypassAdvancedTrialEligibility(member);
         if (!eligibility.eligible && !eligibilityBypass) {
           await interaction.reply({
             content: `**Not eligible for ${eligibility.trialName}.**\nRequired rank: ${eligibility.requiredRank}\nCurrent rank: ${eligibility.currentRank}\nRequired AAR Points: ${eligibility.requiredPoints}\nCurrent AAR Points: ${eligibility.currentPoints}`,
@@ -823,7 +823,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
         }
 
         const eligibilityNote = !eligibility.eligible && eligibilityBypass
-          ? '\n\nGreat Khan override: rank and AAR Point eligibility bypassed. Evidence requirements and review still apply.'
+          ? '\n\nEligibility override: rank and AAR Point requirements bypassed. Evidence requirements and review still apply.'
           : '';
 
         if (selection === 'bladeguard_veteran' || selection === 'sternguard_veteran') {
@@ -860,7 +860,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             config.rankRoles,
             [...submitterMember.roles.cache.keys()]
           );
-          const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(submitterMember);
+          const eligibilityBypass = permissionPolicy.canBypassAdvancedTrialEligibility(submitterMember);
           if (!eligibility.eligible && !eligibilityBypass) {
             await interaction.reply({
               content: `Not eligible for ${eligibility.trialName}. Current rank: ${eligibility.currentRank}; required rank: ${eligibility.requiredRank}; current AAR Points: ${eligibility.currentPoints}; required AAR Points: ${eligibility.requiredPoints}.`,
