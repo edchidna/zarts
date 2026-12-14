@@ -138,7 +138,7 @@ async function runAuditCleanupReminder(client, config) {
         '',
         'Please review the Chapter audit log and use the /auditlog cleanup command to preview and remove records older than 30 days.',
         'Cleanup is manual and requires confirmation.'
-      ].join('\\n'),
+      ].join('\n'),
       allowedMentions: { parse: [] }
     });
   }
