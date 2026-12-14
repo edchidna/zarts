@@ -355,8 +355,8 @@ function calculateTrialPoints(system, trialKey, details, participantCount) {
   ) {
     return calculateOperationsPoints({
       difficulty: 'Absolute',
-      geneSeed: 'No',
-      armouryData: 0,
+      geneSeed: details.geneSeed || 'No',
+      armouryData: Number.isInteger(details.armouryData) ? details.armouryData : 0,
       participantCount
     });
   }
@@ -377,7 +377,7 @@ function getSelectValue(fields, customId) {
   return fields.getStringSelectValues(customId)?.[0] || null;
 }
 
-function buildTrialDetails(system, trialKey, fields, participantCount) {
+function buildTrialDetails(system, trialKey, fields, participantCount, operationSelection = null) {
   if (system === 'neophyte') return {};
 
   if (trialKey === 'veteran' || trialKey === 'lieutenant') {
@@ -398,11 +398,18 @@ function buildTrialDetails(system, trialKey, fields, participantCount) {
     if (damage !== 0) {
       throw new TypeError('This Trial requires zero damage of the specified type.');
     }
+    const geneSeed = getSelectValue(fields, 'trial_gene_seed');
+    const armouryData = Number(getSelectValue(fields, 'trial_armoury_data'));
+    if (!['Yes', 'No'].includes(geneSeed) || !Number.isInteger(armouryData) || armouryData < 0 || armouryData > 3) {
+      throw new TypeError('Complete the Gene Seed and Armoury Data fields.');
+    }
     return {
       operationType: trialKey.endsWith('_chaos') ? 'Chaos' : 'Tyranids',
       difficulty: 'Absolute',
       damageType: trialKey.startsWith('bladeguard_') ? 'ranged' : 'melee',
-      damageTaken: damage
+      damageTaken: damage,
+      geneSeed,
+      armouryData
     };
   }
 
@@ -413,13 +420,27 @@ function buildTrialDetails(system, trialKey, fields, participantCount) {
       participantCount,
       maximum
     );
-    const operation = getSelectValue(fields, 'trial_operation');
-    if (!operation) throw new TypeError('Select the required Absolute Operation.');
-    return {
+    const operation = trialKey === 'sergeant'
+      ? operationSelection
+      : getSelectValue(fields, 'trial_operation');
+    if (!operation || (trialKey === 'sergeant' && !OPERATION_NAMES.includes(operation))) {
+      throw new TypeError('Select the required Absolute Operation.');
+    }
+    const details = {
       operation,
       difficulty: 'Absolute',
       incapacitationsPerBrother: incapacitations
     };
+    if (trialKey === 'sergeant') {
+      const geneSeed = getSelectValue(fields, 'trial_gene_seed');
+      const armouryData = Number(getSelectValue(fields, 'trial_armoury_data'));
+      if (!['Yes', 'No'].includes(geneSeed) || !Number.isInteger(armouryData) || armouryData < 0 || armouryData > 3) {
+        throw new TypeError('Complete the Gene Seed and Armoury Data fields.');
+      }
+      details.geneSeed = geneSeed;
+      details.armouryData = armouryData;
+    }
+    return details;
   }
 
   if (trialKey.startsWith('khan_')) {
