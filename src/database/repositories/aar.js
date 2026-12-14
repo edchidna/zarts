@@ -89,6 +89,32 @@ async function getAarReportByReviewMessageId(messageId) {
   return result.rows[0] || null;
 }
 
+async function getAarReviewDataByMessageId(messageId) {
+  const report = await getAarReportByReviewMessageId(messageId);
+  if (!report) return null;
+  const [participantsResult, evidenceResult] = await Promise.all([
+    execute({
+      sql: 'SELECT user_id FROM aar_participants WHERE report_id = ? ORDER BY rowid',
+      args: [Number(report.id)]
+    }),
+    execute({
+      sql: 'SELECT attachment_id, file_name, file_url, content_type, file_size FROM aar_evidence WHERE report_id = ? ORDER BY id',
+      args: [Number(report.id)]
+    })
+  ]);
+  return {
+    ...report,
+    participantIds: participantsResult.rows.map(row => String(row.user_id)),
+    evidence: evidenceResult.rows.map(row => ({
+      id: row.attachment_id,
+      name: row.file_name,
+      url: row.file_url,
+      contentType: row.content_type,
+      size: row.file_size
+    }))
+  };
+}
+
 async function updateAarEvidenceArchive(reportId, archivedFiles) {
   if (!Array.isArray(archivedFiles)) throw new TypeError('Archived evidence must be an array.');
 
@@ -258,6 +284,7 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
 module.exports = {
   createAarReport,
   getAarReportByReviewMessageId,
+  getAarReviewDataByMessageId,
   updateAarEvidenceArchive,
   attachAarOverviewReference,
   attachAarReviewReferences,
