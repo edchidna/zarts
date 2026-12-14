@@ -24,7 +24,8 @@ const config = {
   },
   authorizedUsers: {
     doubleAar: 'special-user',
-    spearpointOfficer: 'spear-user'
+    spearpointOfficer: 'spear-user',
+    advancedTrialTester: '560078464368115714'
   }
 };
 
@@ -36,6 +37,15 @@ test('Only Great Khan can bypass Trial eligibility checks', () => {
   assert.equal(policy.canBypassTrialEligibility(greatKhan), true);
   assert.equal(policy.canBypassTrialEligibility(administrator), false);
   assert.equal(policy.canBypassTrialEligibility(highOfficer), false);
+});
+
+
+test('only the designated tester and Great Khan can bypass Advanced Trial eligibility', () => {
+  const policy = createPermissionPolicy(config);
+  assert.equal(policy.canBypassAdvancedTrialEligibility(member('560078464368115714')), true);
+  assert.equal(policy.canBypassAdvancedTrialEligibility(member('great-khan', ['great'])), true);
+  assert.equal(policy.canBypassAdvancedTrialEligibility(member('ordinary-user')), false);
+  assert.equal(policy.canBypassTrialEligibility(member('560078464368115714')), false);
 });
 
 test('main hierarchy permissions include roles above the minimum', () => {
