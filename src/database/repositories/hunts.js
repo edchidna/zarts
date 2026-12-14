@@ -98,7 +98,6 @@ async function createHuntSubmission(input) {
         args: [
           submissionId,
           file.fileName,
-          file.attachmentId || null,
           file.fileUrl,
           file.contentType || null,
           Number.isInteger(file.fileSize) ? file.fileSize : null
@@ -161,6 +160,7 @@ async function updateHuntEvidenceArchive(submissionId, archivedFiles) {
           WHERE submission_id = ? AND file_name = ?
         `,
         args: [
+          file.attachmentId || null,
           file.fileUrl,
           file.contentType || null,
           Number.isInteger(file.fileSize) ? file.fileSize : null,
