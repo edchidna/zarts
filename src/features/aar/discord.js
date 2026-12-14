@@ -78,8 +78,8 @@ function squadField(customId) {
     .setRequired(false);
 
   return new LabelBuilder()
-    .setLabel('Pack Members')
-    .setDescription('You are automatically included. Select up to 2 Pack Members.')
+    .setLabel('Brotherhood Members')
+    .setDescription('You are automatically included. Select up to 2 Brotherhood Members.')
     .setUserSelectMenuComponent(selector);
 }
 
