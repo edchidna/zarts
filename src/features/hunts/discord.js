@@ -32,6 +32,7 @@ const {
 } = require('../aar/scoring');
 const { prepareEvidenceFiles } = require('../aar/evidence');
 const { buildHuntReviewCard } = require('../../discord/review-cards');
+const { fetchReviewEvidenceAttachments } = require('../../discord/review-evidence');
 const { alertNco } = require('./rewards');
 
 function getConfiguredChallenges() {
@@ -345,19 +346,18 @@ async function submitHunt(interaction, config, challenge) {
       allowedMentions: { parse: [] }
     });
 
-    const attachedEvidence = [...message.attachments.values()];
-    const attachmentsMatch = attachedEvidence.length === preparedFiles.length &&
-      attachedEvidence.every((file, index) => file.name === preparedFiles[index].name);
-    if (!attachmentsMatch) {
-      await message.delete().catch(() => {});
-      throw new Error('The original evidence attachments could not be verified on the Hunt review card.');
-    }
+    const attachedEvidence = await fetchReviewEvidenceAttachments(
+      reviewChannel,
+      message,
+      preparedFiles,
+      'Hunt'
+    );
 
-    await updateHuntEvidenceArchive(result.submissionId, attachedEvidence.map((file, index) => ({
-      fileName: preparedFiles[index].name,
+    await updateHuntEvidenceArchive(result.submissionId, attachedEvidence.map(file => ({
+      fileName: file.name,
       fileUrl: file.url,
-      contentType: file.contentType || preparedFiles[index].contentType,
-      fileSize: file.size || preparedFiles[index].size
+      contentType: file.contentType,
+      fileSize: file.size
     })));
     await attachHuntReviewReferences(result.submissionId, {
       messageId: message.id,
