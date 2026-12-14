@@ -89,7 +89,10 @@ function userField(customId, label, min, max, description) {
     .setPlaceholder(label)
     .setRequired(min > 0);
 
-  const field = new LabelBuilder().setLabel(label).setUserSelectMenuComponent(selector);
+  const field = new LabelBuilder()
+    .setLabel(label)
+    .setRequired(min > 0)
+    .setUserSelectMenuComponent(selector);
   if (description) field.setDescription(description);
   return field;
 }
