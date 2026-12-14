@@ -58,7 +58,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       roles: { administrator: 'admin-role', greatKhan: 'khan-role', nco: 'nco-role', auxiliaryOfficer: 'aux-role', highOfficer: 'high-role' },
       discord: { guildId: 'guild-1' }
     });
-    assert.deepEqual(escalationChannels, ['aar-review-channel']);
+    assert.deepEqual(escalationChannels, ['nco-review-channel']);
     assert.deepEqual(escalationResult, { checked: 0, notified: 0 });
 
     const existingProgression = {
