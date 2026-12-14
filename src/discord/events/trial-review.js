@@ -82,12 +82,27 @@ function registerTrialReview(client, { config, permissionPolicy }) {
 
       await interaction.deferUpdate();
       const decision = match[1] === 'approve' ? 'approved' : 'rejected';
+      const brotherhoodMemberRoleStatuses = {};
+      if (decision === 'approved' && submission.trial_system === 'neophyte') {
+        const completerIds = JSON.parse(submission.completers_json || '[]').map(String);
+        const participantIds = JSON.parse(submission.participants_json || '[]').map(String);
+        const brotherhoodMemberIds = participantIds.filter(userId => !completerIds.includes(userId));
+        for (const userId of brotherhoodMemberIds) {
+          const brotherhoodMember = await interaction.guild.members.fetch(userId);
+          brotherhoodMemberRoleStatuses[userId] = Boolean(
+            config.rankRoles.neophyte &&
+            brotherhoodMember.roles.cache.has(config.rankRoles.neophyte)
+          );
+        }
+      }
+
       const result = await reviewTrialSubmission({
         submissionId: Number(submission.id),
         reviewerId: interaction.user.id,
         decision,
         roleIds: config.rankRoles,
-        approverRankName: getSignerRank(member, config)
+        approverRankName: getSignerRank(member, config),
+        brotherhoodMemberRoleStatuses
       });
 
       if (result.status === 'self_review') {
@@ -106,7 +121,10 @@ function registerTrialReview(client, { config, permissionPolicy }) {
       }
 
       await interaction.message.edit({ components: [] });
-      if (decision === 'approved' && Number(submission.points_per_applicant) > 0) {
+      if (
+        decision === 'approved' &&
+        (Number(submission.points_per_applicant) > 0 || (result.pointChanges || []).some(change => change.awardedPoints > 0))
+      ) {
         try {
           await refreshLeaderboard(interaction.client, config);
         } catch (error) {
@@ -120,8 +138,16 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         await publishPendingGraduationDecrees(client, config);
       }
 
-      const pointText = result.pointChange
-        ? `\nApplicant AAR Points: ${formatPoints(result.pointChange.previousTotal)} → ${formatPoints(result.pointChange.newTotal)}.`
+      const pointLines = [
+        ...(result.pointChange
+          ? [`<@${result.pointChange.userId}>: ${formatPoints(result.pointChange.previousTotal)} → ${formatPoints(result.pointChange.newTotal)} AAR Points`]
+          : []),
+        ...(result.pointChanges || []).map(change =>
+          `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} Saga Points`
+        )
+      ];
+      const pointText = pointLines.length
+        ? `\nPoints awarded (old → new):\n${pointLines.join('\n')}`
         : '';
 
       await interaction.followUp({
