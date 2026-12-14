@@ -66,6 +66,10 @@ test('Neophyte panel uses one button and its modal matches the Servitor form', (
     modal.components.map(item => item.component.custom_id),
     ['trial_completers', 'trial_selection', 'trial_brotherhood_members', 'trial_evidence']
   );
+  assert.deepEqual(
+    modal.components.map(item => item.label),
+    ['Trial Completers', 'Trial Selection', 'Brotherhood Members', 'Upload Evidence']
+  );
 });
 
 test('Advanced panel has exactly three buttons and Officer Trials has a separate panel', () => {
