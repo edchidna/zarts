@@ -82,9 +82,17 @@ function createPermissionPolicy(config) {
     canActivateDoubleAar: member =>
       hasRole(member, role.greatKhan) ||
       member?.id === config.authorizedUsers.doubleAar,
-    canReviewBattleLineTrial: canReviewTrial,
-    canReviewVeteranEliteTrial: canReviewTrial,
-    canReviewNeophyteTrial: canReviewTrial,
+    canReviewBattleLineTrial: member =>
+      hasAnyRole(member, [role.nco, role.highOfficer].filter(Boolean)),
+    canReviewVeteranEliteTrial: member =>
+      hasAnyRole(member, [role.greatKhan, role.administrator].filter(Boolean)) ||
+      member?.id === config.authorizedUsers.spearpointOfficer,
+    canReviewNeophyteTrial: member =>
+      hasAnyRole(member, [
+        role.highOfficer,
+        role.administrator,
+        role.greatKhan
+      ].filter(Boolean)),
     isMainChapterOfficer: member =>
       hasAnyRole(member, mainHierarchy)
   });
