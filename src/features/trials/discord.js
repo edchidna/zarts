@@ -86,7 +86,8 @@ function userField(customId, label, min, max, description) {
     .setCustomId(customId)
     .setMinValues(min)
     .setMaxValues(max)
-    .setPlaceholder(label);
+    .setPlaceholder(label)
+    .setRequired(min > 0);
 
   const field = new LabelBuilder().setLabel(label).setUserSelectMenuComponent(selector);
   if (description) field.setDescription(description);
@@ -127,9 +128,10 @@ function createNeophytePanel() {
     ].join('\n'));
 
   const row = new ActionRowBuilder().addComponents(
-    new ButtonBuilder().setCustomId('zarts_neophyte_trial:trial_1').setLabel('Trial 1').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('zarts_neophyte_trial:trial_2').setLabel('Trial 2').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('zarts_neophyte_trial:trial_3').setLabel('Trial 3').setStyle(ButtonStyle.Primary)
+    new ButtonBuilder()
+      .setCustomId('zarts_neophyte_trial')
+      .setLabel('Neophyte Trial')
+      .setStyle(ButtonStyle.Primary)
   );
   return { embeds: [embed], components: [row] };
 }
@@ -198,7 +200,11 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
   if (system === 'neophyte') {
     components.push(
       userField('trial_completers', 'Trial Completers', 1, 2, 'Select one or two Neophytes receiving Trial credit.'),
-      userField('trial_supporters', 'Additional Participants', 0, 2, 'You are included automatically. Total squad size cannot exceed three.'),
+      selectField('trial_selection', 'Trial Selection', ['Trial 1', 'Trial 2', 'Trial 3'].map((label, index) => ({
+        label,
+        value: `trial_${index + 1}`
+      }))),
+      userField('trial_brotherhood_members', 'Brotherhood Members', 1, 2, 'Select one or two Brotherhood Members supporting the Trial. At least one must hold NCO or High Officer.'),
       evidenceField()
     );
   } else if (trialKey === 'veteran') {
@@ -417,8 +423,11 @@ async function publishTrialSubmission(interaction, config, system, trialKey, com
       '**Status:** Pending review',
       `**Applicant / Submitter:** <@${interaction.user.id}>`,
       `**Trial Completers:** ${completerIds.map(id => `<@${id}>`).join(', ') || 'Applicant only'}`,
-      `**Participants:** ${participantIds.map(id => `<@${id}>`).join(', ')}`,
-      `**AAR Points on approval (applicant only):** ${pointsPerApplicant}`,
+      ...(system === 'neophyte'
+        ? [`**Brotherhood Members:** ${participantIds.filter(id => !completerIds.includes(id)).map(id => `<@${id}>`).join(', ')}`,
+           '**Saga Points:** 2 per eligible Brotherhood Member (checked at approval).']
+        : [`**Participants:** ${participantIds.map(id => `<@${id}>`).join(', ')}`,
+           `**AAR Points on approval (applicant only):** ${pointsPerApplicant}`]),
       `**Evidence files:** ${preparedFiles.length}`
     ].join('\n'))
     .addFields(...Object.entries(details).map(([key, value]) => ({
@@ -464,7 +473,8 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
-    const [, system, trialKey] = interaction.customId.split(':');
+    const [, system] = interaction.customId.split(':');
+    let trialKey = null;
     const guild = interaction.guild;
     if (!guild) throw new Error('Trial submissions must be made in the Chapter server.');
 
@@ -473,22 +483,45 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
 
     if (system === 'neophyte') {
       const selectedCompleters = [...interaction.fields.getSelectedUsers('trial_completers').values()];
-      const supporters = [...interaction.fields.getSelectedUsers('trial_supporters').values()];
-      if (selectedCompleters.some(user => user.bot) || supporters.some(user => user.bot)) {
+      const selectedBrotherhoodMembers = [...interaction.fields.getSelectedUsers('trial_brotherhood_members').values()];
+      if (selectedCompleters.some(user => user.bot) || selectedBrotherhoodMembers.some(user => user.bot)) {
         throw new Error('Bot accounts cannot be Trial participants.');
       }
+
       completerIds = [...new Set(selectedCompleters.map(user => user.id))];
-      participantIds = [...new Set([interaction.user.id, ...completerIds, ...supporters.map(user => user.id)])];
-    } else if (!trialKey.startsWith('khan_')) {
+      const brotherhoodMemberIds = [...new Set(selectedBrotherhoodMembers.map(user => user.id))];
+      trialKey = getSelectValue(interaction.fields, 'trial_selection');
+
+      if (!['trial_1', 'trial_2', 'trial_3'].includes(trialKey)) {
+        throw new Error('Select a valid Neophyte Trial.');
+      }
+      if (completerIds.length < 1 || completerIds.length > 2) {
+        throw new Error('Select one or two Trial Completers.');
+      }
+      if (brotherhoodMemberIds.length < 1 || brotherhoodMemberIds.length > 2) {
+        throw new Error('Select one or two Brotherhood Members.');
+      }
+      if (completerIds.some(id => brotherhoodMemberIds.includes(id))) {
+        throw new Error('Trial Completers and Brotherhood Members must be different people.');
+      }
+
+      participantIds = [...completerIds, ...brotherhoodMemberIds];
+      if (participantIds.length > 3) {
+        throw new Error('The combined Trial squad cannot exceed three participants.');
+      }
+    } else if (!trialKey?.startsWith('khan_')) {
       const squad = [...interaction.fields.getSelectedUsers('trial_squad').values()];
       if (squad.some(user => user.bot)) throw new Error('Bot accounts cannot be Trial participants.');
       participantIds = [...new Set([interaction.user.id, ...squad.map(user => user.id)])];
     }
 
     if (participantIds.length > 3) throw new Error('A Trial squad cannot exceed three participants.');
-    if (system === 'neophyte' && (completerIds.length < 1 || completerIds.length > 2)) {
-      throw new Error('Select one or two Neophyte Trial completers.');
+
+    const submitterMember = await guild.members.fetch(interaction.user.id);
+    if (!submitterMember || submitterMember.user.bot) {
+      throw new Error('The submitter must be an active human server member.');
     }
+    await ensureMemberFromDiscord(submitterMember, config);
 
     const members = [];
     for (const userId of participantIds) {
@@ -511,6 +544,15 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
         }
         const keys = await getTrialKeys(completerId, 'neophyte');
         if (keys.has(trialKey)) throw new Error(`<@${completerId}> has already completed this Neophyte Trial.`);
+      }
+
+      const brotherhoodMemberIds = participantIds.filter(id => !completerIds.includes(id));
+      const requiredOfficerRoles = [config.roles.nco, config.roles.highOfficer].filter(Boolean);
+      const hasEligibleBrotherhoodMember = members
+        .filter(member => brotherhoodMemberIds.includes(member.id))
+        .some(member => requiredOfficerRoles.some(roleId => member.roles.cache.has(roleId)));
+      if (!requiredOfficerRoles.length || !hasEligibleBrotherhoodMember) {
+        throw new Error('At least one Brotherhood Member must hold the NCO or High Officer role.');
       }
     }
 
@@ -620,12 +662,9 @@ function registerTrialInteractions(client, config, permissionPolicy) {
         return;
       }
 
-      if (interaction.isButton()) {
-        const match = interaction.customId.match(/^zarts_neophyte_trial:(trial_[123])$/);
-        if (match) {
-          await interaction.showModal(createTrialModal('neophyte', match[1]));
-          return;
-        }
+      if (interaction.isButton() && interaction.customId === 'zarts_neophyte_trial') {
+        await interaction.showModal(createTrialModal('neophyte'));
+        return;
       }
 
       if (interaction.isStringSelectMenu()) {
