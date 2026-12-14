@@ -168,7 +168,9 @@ function buildTrialReviewCard({
   const trialSystem = submission.trial_system;
   const systemTitle = trialSystem === 'neophyte'
     ? 'NEOPHYTE TRIAL'
-    : 'ADVANCED TRIAL';
+    : trialSystem === 'officer'
+      ? 'OFFICER TRIAL'
+      : 'ADVANCED TRIAL';
   const trialName = String(submission.trial_key || 'trial')
     .replaceAll('_', ' ')
     .replace(/\b\w/g, letter => letter.toUpperCase());
