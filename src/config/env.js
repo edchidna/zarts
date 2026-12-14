@@ -156,7 +156,8 @@ function loadConfig() {
     promotionDecreeTemplate: process.env.PROMOTION_DECREE_TEMPLATE?.trim() || APPROVED_PROMOTION_DECREE_TEMPLATE,
     authorizedUsers: Object.freeze({
       spearpointOfficer: readOptionalId('SPEARPOINT_OFFICER_USER_ID') || (testMode ? null : '1581332000965656616'),
-      doubleAar: readOptionalId('DOUBLE_AAR_AUTHORIZED_USER_ID') || (testMode ? null : '560078464368115714')
+      doubleAar: readOptionalId('DOUBLE_AAR_AUTHORIZED_USER_ID') || (testMode ? null : '560078464368115714'),
+      advancedTrialTester: readOptionalId('ADVANCED_TRIAL_TESTER_USER_ID') || '560078464368115714'
     })
   });
 }
