@@ -3,6 +3,7 @@ name: Zarts CI
 on:
   push:
     branches:
+      - testing
       - development
       - main
   pull_request:
