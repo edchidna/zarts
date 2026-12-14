@@ -22,7 +22,9 @@ async function createTrialSubmission(input) {
 
   const completerIds = uniqueIds(input.completerIds || [], 'Completers');
   const participantIds = uniqueIds(
-    [input.submitterId, ...(input.participantIds || [])],
+    input.trialSystem === 'neophyte'
+      ? (input.participantIds || [])
+      : [input.submitterId, ...(input.participantIds || [])],
     'Participants'
   );
   const evidence = input.evidence || [];
@@ -33,6 +35,13 @@ async function createTrialSubmission(input) {
     }
     if (completerIds.length < 1 || completerIds.length > 2) {
       throw new RangeError('A Neophyte Trial submission requires one or two completers.');
+    }
+    const brotherhoodMemberIds = participantIds.filter(id => !completerIds.includes(id));
+    if (brotherhoodMemberIds.length < 1 || brotherhoodMemberIds.length > 2) {
+      throw new RangeError('A Neophyte Trial submission requires one or two Brotherhood Members.');
+    }
+    if (completerIds.some(id => brotherhoodMemberIds.includes(id))) {
+      throw new RangeError('Trial Completers and Brotherhood Members must be different people.');
     }
   } else if (completerIds.length !== 1 || completerIds[0] !== input.submitterId) {
     throw new TypeError('Only the applicant receives Advanced/Officer Trial credit.');
@@ -187,7 +196,8 @@ async function reviewTrialSubmission({
   reviewerId,
   decision,
   roleIds = {},
-  approverRankName = null
+  approverRankName = null,
+  brotherhoodMemberRoleStatuses = {}
 }) {
   if (!Number.isInteger(Number(submissionId)) || !reviewerId) {
     throw new TypeError('A valid Trial submission ID and reviewer are required.');
@@ -219,14 +229,26 @@ async function reviewTrialSubmission({
     }));
 
     const reviewerIsParticipant = members.some(member => member.userId === reviewerId);
-    const allowedNeophyteSelfApproval =
-      submission.trial_system === 'neophyte' &&
-      submission.submitter_id === reviewerId;
-    if (reviewerIsParticipant && !allowedNeophyteSelfApproval) {
+    if (reviewerIsParticipant || String(submission.submitter_id) === String(reviewerId)) {
       return { status: 'self_review' };
     }
 
     const completers = members.filter(member => member.isCompleter);
+    const brotherhoodMembers = submission.trial_system === 'neophyte'
+      ? members.filter(member => !member.isCompleter)
+      : [];
+    if (decision === 'approved' && submission.trial_system === 'neophyte') {
+      const suppliedRoleIds = Object.keys(brotherhoodMemberRoleStatuses || {});
+      for (const brother of brotherhoodMembers) {
+        if (typeof brotherhoodMemberRoleStatuses[brother.userId] !== 'boolean') {
+          throw new TypeError(`Current Neophyte role status is missing for Brotherhood Member ${brother.userId}.`);
+        }
+      }
+      if (suppliedRoleIds.some(userId => !brotherhoodMembers.some(brother => brother.userId === userId))) {
+        throw new TypeError('Neophyte role status was supplied for a non-Brotherhood Member.');
+      }
+    }
+
     const claimsResult = await tx.execute({
       sql: `
         SELECT user_id FROM trial_pending_completers
@@ -355,8 +377,39 @@ async function reviewTrialSubmission({
     }
 
     let pointChange = null;
-    if (decision === 'approved' && submitterProgressAdded &&
-        Number(submission.points_per_applicant) > 0) {
+    const pointChanges = [];
+    if (decision === 'approved' && submission.trial_system === 'neophyte') {
+      for (const brother of brotherhoodMembers) {
+        const hasNeophyteRole = brotherhoodMemberRoleStatuses[brother.userId];
+        const points = hasNeophyteRole ? 0 : 2;
+        const previousResult = await tx.execute({
+          sql: 'SELECT COALESCE(SUM(points), 0) AS total FROM aar_point_ledger WHERE user_id = ?',
+          args: [brother.userId]
+        });
+        const previousTotal = Number(previousResult.rows[0]?.total || 0);
+        const inserted = points > 0
+          ? await addPointLedgerEntry(tx, {
+              userId: brother.userId,
+              sourceType: 'trial_submission',
+              sourceId: submissionId,
+              points,
+              reason: `Approved Neophyte Trial #${submissionId} — Brotherhood Member reward`,
+              actorUserId: reviewerId
+            })
+          : false;
+        const awardedPoints = inserted ? points : 0;
+        pointChanges.push({
+          userId: brother.userId,
+          previousTotal,
+          awardedPoints,
+          newTotal: previousTotal + awardedPoints,
+          hasNeophyteRoleAtReview: hasNeophyteRole
+        });
+      }
+    }
+
+    if (decision === 'approved' && submission.trial_system !== 'neophyte' &&
+        submitterProgressAdded && Number(submission.points_per_applicant) > 0) {
       const previousResult = await tx.execute({
         sql: 'SELECT COALESCE(SUM(points), 0) AS total FROM aar_point_ledger WHERE user_id = ?',
         args: [String(submission.submitter_id)]
@@ -398,6 +451,7 @@ async function reviewTrialSubmission({
           trialKey: submission.trial_key,
           progressAdded,
           pointChange,
+          pointChanges,
           graduatedUserIds
         })
       ]
@@ -409,6 +463,7 @@ async function reviewTrialSubmission({
       trialKey: submission.trial_key,
       progressAdded,
       pointChange,
+      pointChanges,
       graduatedUserIds
     };
   });
