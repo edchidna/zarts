@@ -33,8 +33,10 @@ async function reconcileApprovedHuntReward({
   config,
   submissionId,
   userId,
-  roleId
+  roleId,
+  testMode = false
 }) {
+  if (testMode) return { status: 'blocked_test_mode' };
   let member;
   let role;
 
@@ -122,8 +124,10 @@ async function resolveHuntRewardConflict({
   roleId,
   actorUserId,
   action,
-  reason
+  reason,
+  testMode = false
 }) {
+  if (testMode) return { status: 'blocked_test_mode' };
   if (!['grant', 'remove'].includes(action)) {
     throw new TypeError('Hunt reward resolution action must be grant or remove.');
   }
