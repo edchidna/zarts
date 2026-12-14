@@ -4,6 +4,7 @@ const { registerInteractionHandler } = require('../../discord/interaction-router
 
 const {
   MessageFlags,
+  AttachmentBuilder,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -34,11 +35,8 @@ const {
   SIEGE_DIFFICULTY_POINTS,
   PVP_GAME_MODES
 } = require('./scoring');
-const {
-  prepareEvidenceFiles,
-  createEvidenceCollage,
-  archiveEvidenceFiles
-} = require('./evidence');
+const { prepareEvidenceFiles } = require('./evidence');
+s=s.replace("const { prepareEvidenceFiles } = require('./evidence');","const { prepareEvidenceFiles } = require('./evidence');\nconst { buildAarReviewCard } = require('../../discord/review-cards');");
 
 const OPERATIONS = [
   'Inferno',
@@ -335,41 +333,46 @@ async function submitAar(interaction, mode, difficulty, config) {
       }))
     });
 
-    const collage = await createEvidenceCollage(preparedFiles);
-    const embed = new EmbedBuilder()
-      .setTitle(`AAR #${reportId} — ${mode.toUpperCase()}`)
-      .setDescription([
-        '**Status:** Pending review',
-        `**Submitter:** <@${interaction.user.id}>`,
-        `**Squad:** ${participantIds.map(id => `<@${id}>`).join(', ')}`,
-        `**Difficulty:** ${difficulty || 'Not applicable'}`,
-        `**Per-member AAR Points:** ${formatPoints(points)}`,
-        `**Double AAR:** ${doubleAarApplied ? 'Active at submission' : 'Not active'}`,
-        `**Evidence files:** ${preparedFiles.length}`
-      ].join('\n'))
-      .addFields(
-        ...Object.entries(details).map(([key, value]) => ({
-          name: key.replace(/[A-Z]/g, letter => ` ${letter}`).replace(/^./, letter => letter.toUpperCase()),
-          value: String(value),
-          inline: true
-        }))
-      );
+    const reviewCard = buildAarReviewCard({
+      report: {
+        id: reportId,
+        game_mode: mode,
+        created_at: new Date().toISOString(),
+        submitter_id: interaction.user.id,
+        details_json: JSON.stringify(reportDetails),
+        points_per_participant: points
+      },
+      participantIds,
+      evidence: preparedFiles.map(file => file.name),
+      status: 'pending'
+    });
 
     reviewMessage = await reviewChannel.send({
-      embeds: [embed],
-      files: collage ? [{ attachment: collage, name: `aar-${reportId}-evidence-collage.png` }] : [],
-      allowedMentions: { users: [interaction.user.id, ...participantIds.slice(1)] }
+      flags: MessageFlags.IsComponentsV2,
+      components: [reviewCard],
+      files: preparedFiles.map(file =>
+        new AttachmentBuilder(file.buffer, { name: file.name })
+      ),
+      allowedMentions: { parse: [] }
     });
 
-    const thread = await reviewMessage.startThread({
-      name: `AAR #${reportId} Evidence`,
-      autoArchiveDuration: 1440
-    });
-    const archivedFiles = await archiveEvidenceFiles(thread, preparedFiles);
-    await updateAarEvidenceArchive(reportId, archivedFiles);
+    const attachedEvidence = [...reviewMessage.attachments.values()];
+    const attachmentsMatch = attachedEvidence.length === preparedFiles.length &&
+      attachedEvidence.every((file, index) => file.name === preparedFiles[index].name);
+    if (!attachmentsMatch) {
+      await reviewMessage.delete().catch(() => {});
+      throw new Error('The original evidence attachments could not be verified on the AAR review card.');
+    }
+
+    await updateAarEvidenceArchive(reportId, attachedEvidence.map((file, index) => ({
+      fileName: preparedFiles[index].name,
+      fileUrl: file.url,
+      contentType: file.contentType || preparedFiles[index].contentType,
+      fileSize: file.size || preparedFiles[index].size
+    })));
     await attachAarReviewReferences(reportId, {
       messageId: reviewMessage.id,
-      evidenceThreadId: thread.id
+      evidenceThreadId: null
     });
 
     await reviewMessage.react('✅');
