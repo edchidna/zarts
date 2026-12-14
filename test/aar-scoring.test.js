@@ -54,14 +54,14 @@ test('PVP victory and defeat use distinct base points', () => {
   }), 2);
 });
 
-test('Average is not an available Operations difficulty', () => {
-  assert.equal(Object.hasOwn(scoring.OPERATIONS_DIFFICULTY_POINTS, 'Average'), false);
-  assert.throws(() => scoring.calculateOperationsPoints({
+test('Average Operations difficulty awards one base AAR Point', () => {
+  assert.equal(scoring.OPERATIONS_DIFFICULTY_POINTS.Average, 1);
+  assert.equal(scoring.calculateOperationsPoints({
     difficulty: 'Average',
     geneSeed: 'No',
     armouryData: 0,
     participantCount: 1
-  }), /Invalid Operations difficulty/);
+  }), 1);
 });
 
 test('invalid scoring input is rejected', () => {
