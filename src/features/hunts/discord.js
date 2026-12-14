@@ -16,7 +16,7 @@ const {
   UserSelectMenuBuilder
 } = require('discord.js');
 
-const { HUNT_CHALLENGES, getHuntChallenge } = require('./catalogue');
+const { HUNT_CHALLENGES } = require('./catalogue');
 const {
   createHuntSubmission,
   attachHuntReviewReferences,
