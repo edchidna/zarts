@@ -752,82 +752,109 @@ function registerTrialInteractions(client, config, permissionPolicy) {
   registerInteractionHandler(client, async interaction => {
     try {
       if (interaction.isChatInputCommand()) {
-        if (!['neophyte-trials-panel', 'advanced-trials-panel'].includes(interaction.commandName)) return;
+        const panelCommands = [
+          'neophyte-trials-panel',
+          'advanced-trials-panel',
+          'officer-trials-panel'
+        ];
+        if (!panelCommands.includes(interaction.commandName)) return;
         if (!isCommandAllowed(interaction, permissionPolicy)) {
           await denyInteraction(interaction);
           return;
         }
 
         const isNeophyte = interaction.commandName === 'neophyte-trials-panel';
+        const isOfficer = interaction.commandName === 'officer-trials-panel';
         const channelId = isNeophyte
           ? config.channels.neophyteTrialPanel
           : config.channels.advancedTrialPanel;
         if (!channelId) {
-          await interaction.reply({ content: 'The configured Trial panel channel is missing.', flags: MessageFlags.Ephemeral });
+          await interaction.reply({
+            content: 'The configured Trial panel channel is missing.',
+            flags: MessageFlags.Ephemeral
+          });
           return;
         }
+
         const channel = await interaction.guild.channels.fetch(channelId);
         if (!channel?.isTextBased() || !channel.isSendable()) {
-          await interaction.reply({ content: 'The configured Trial panel channel is unavailable.', flags: MessageFlags.Ephemeral });
+          await interaction.reply({
+            content: 'The configured Trial panel channel is unavailable.',
+            flags: MessageFlags.Ephemeral
+          });
           return;
         }
-        await channel.send(isNeophyte ? createNeophytePanel() : createAdvancedPanel());
+
+        const panel = isNeophyte
+          ? createNeophytePanel()
+          : isOfficer
+            ? createOfficerPanel()
+            : createAdvancedPanel();
+        await channel.send(panel);
         await interaction.reply({
-          content: `The ${isNeophyte ? 'Neophyte' : 'Advanced'} Trial panel was published in <#${channelId}>.`,
+          content: `The ${isNeophyte ? 'Neophyte' : isOfficer ? 'Officer' : 'Advanced'} Trial panel was published in <#${channelId}>.`,
           flags: MessageFlags.Ephemeral
         });
         return;
       }
 
-      if (interaction.isButton() && interaction.customId === 'zarts_neophyte_trial') {
-        await interaction.showModal(createTrialModal('neophyte', 'select'));
+      if (interaction.isButton()) {
+        if (interaction.customId === 'zarts_neophyte_trial') {
+          await interaction.showModal(createTrialModal('neophyte', 'select'));
+          return;
+        }
+
+        if (interaction.customId === 'zarts_officer_trials') {
+          await interaction.reply({
+            content: '**Choose an Officer Trial**',
+            components: [createOfficerTrialMenu()],
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+
+        const advancedButtons = {
+          zarts_advanced_veteran: 'veteran',
+          zarts_advanced_bladeguard: 'bladeguard_veteran',
+          zarts_advanced_sternguard: 'sternguard_veteran'
+        };
+        const selection = advancedButtons[interaction.customId];
+        if (!selection) return;
+
+        const member = await interaction.guild.members.fetch(interaction.user.id);
+        const eligibility = await checkAdvancedTrialEligibility(
+          interaction.user.id,
+          selection,
+          config.rankRoles,
+          [...member.roles.cache.keys()]
+        );
+        const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(member);
+        if (!eligibility.eligible && !eligibilityBypass) {
+          await interaction.reply({
+            content: `**Not eligible for ${eligibility.trialName}.**\nRequired rank: ${eligibility.requiredRank}\nCurrent rank: ${eligibility.currentRank}\nRequired AAR Points: ${eligibility.requiredPoints}\nCurrent AAR Points: ${eligibility.currentPoints}`,
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+
+        const eligibilityNote = !eligibility.eligible && eligibilityBypass
+          ? '\n\nGreat Khan override: rank and AAR Point eligibility bypassed. Evidence requirements and review still apply.'
+          : '';
+
+        if (selection === 'bladeguard_veteran' || selection === 'sternguard_veteran') {
+          await interaction.reply({
+            content: `**${eligibility.trialName}** — choose which of the two separate Absolute Operations you are submitting.${eligibilityNote}`,
+            components: [createOperationTypeMenu(selection)],
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+
+        await interaction.showModal(createTrialModal('advanced', selection, null, eligibilityBypass));
         return;
       }
 
       if (interaction.isStringSelectMenu()) {
-        if (interaction.customId === 'zarts_advanced_trial_select') {
-          const selection = interaction.values[0];
-          if (selection === 'officer_trials') {
-            await interaction.reply({
-              content: '**Officer Trials** — select the rank trial you wish to attempt.',
-              components: [createOfficerTrialMenu()],
-              flags: MessageFlags.Ephemeral
-            });
-            return;
-          }
-
-          const member = await interaction.guild.members.fetch(interaction.user.id);
-          const eligibility = await checkAdvancedTrialEligibility(
-            interaction.user.id,
-            selection,
-            config.rankRoles,
-            [...member.roles.cache.keys()]
-          );
-          const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(member);
-          if (!eligibility.eligible && !eligibilityBypass) {
-            await interaction.reply({
-              content: `**Not eligible for ${eligibility.trialName}.**\nRequired rank: ${eligibility.requiredRank}\nCurrent rank: ${eligibility.currentRank}\nRequired AAR Points: ${eligibility.requiredPoints}\nCurrent AAR Points: ${eligibility.currentPoints}`,
-              flags: MessageFlags.Ephemeral
-            });
-            return;
-          }
-          const eligibilityNote = !eligibility.eligible && eligibilityBypass
-            ? '\n\nTesting access: rank/points eligibility bypassed. Trial evidence requirements, review and promotion rules still apply.'
-            : '';
-
-          if (selection === 'bladeguard_veteran' || selection === 'sternguard_veteran') {
-            await interaction.reply({
-              content: `**${eligibility.trialName}** — choose which of the two separate Absolute Operations you are submitting.${eligibilityNote}`,
-              components: [createOperationTypeMenu(selection)],
-              flags: MessageFlags.Ephemeral
-            });
-            return;
-          }
-
-          await interaction.showModal(createTrialModal('advanced', selection, null, eligibilityBypass));
-          return;
-        }
-
         if (interaction.customId.startsWith('zarts_trial_operation:')) {
           const category = interaction.customId.split(':')[1];
           const operationType = interaction.values[0];
@@ -840,8 +867,23 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             });
             return;
           }
+
           const submitterMember = await interaction.guild.members.fetch(interaction.user.id);
+          const eligibility = await checkAdvancedTrialEligibility(
+            interaction.user.id,
+            category,
+            config.rankRoles,
+            [...submitterMember.roles.cache.keys()]
+          );
           const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(submitterMember);
+          if (!eligibility.eligible && !eligibilityBypass) {
+            await interaction.reply({
+              content: `Not eligible for ${eligibility.trialName}. Current rank: ${eligibility.currentRank}; required rank: ${eligibility.requiredRank}; current AAR Points: ${eligibility.currentPoints}; required AAR Points: ${eligibility.requiredPoints}.`,
+              flags: MessageFlags.Ephemeral
+            });
+            return;
+          }
+
           await interaction.showModal(createTrialModal('advanced', trialKey, operationType, eligibilityBypass));
           return;
         }
@@ -860,8 +902,17 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           }
 
           const eligibilityNote = !eligibility.eligible && eligibilityBypass
-            ? '\n\nTesting access: rank/points eligibility bypassed. Trial evidence requirements, review and promotion rules still apply.'
+            ? '\n\nGreat Khan override: rank and AAR Point eligibility bypassed. Evidence requirements and review still apply.'
             : '';
+
+          if (selection === 'sergeant') {
+            await interaction.reply({
+              content: '**Sergeant Trial** — choose the Absolute Operation.' + eligibilityNote,
+              components: [createOfficerOperationMenu()],
+              flags: MessageFlags.Ephemeral
+            });
+            return;
+          }
 
           if (selection === 'khan') {
             const keys = await getTrialKeys(interaction.user.id, 'officer');
@@ -878,6 +929,22 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           }
 
           await interaction.showModal(createTrialModal('officer', selection, null, eligibilityBypass));
+          return;
+        }
+
+        if (interaction.customId === 'zarts_trial_officer_operation_select') {
+          const operation = interaction.values[0];
+          const submitterMember = await interaction.guild.members.fetch(interaction.user.id);
+          const eligibility = await checkOfficerTrialEligibility(interaction.user.id, 'sergeant');
+          const eligibilityBypass = permissionPolicy.canBypassTrialEligibility(submitterMember);
+          if (!eligibility.eligible && !eligibilityBypass) {
+            await interaction.reply({
+              content: `Not eligible for Sergeant. Current rank: ${eligibility.currentRank}; required rank: ${eligibility.requiredRank}; current AAR Points: ${eligibility.currentPoints}; required AAR Points: ${eligibility.requiredPoints}.`,
+              flags: MessageFlags.Ephemeral
+            });
+            return;
+          }
+          await interaction.showModal(createTrialModal('officer', 'sergeant', operation, eligibilityBypass));
           return;
         }
       }
@@ -900,6 +967,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
 module.exports = {
   createNeophytePanel,
   createAdvancedPanel,
+  createOfficerPanel,
   createTrialModal,
   registerTrialInteractions
 };
