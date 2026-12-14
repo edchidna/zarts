@@ -70,7 +70,24 @@ async function runAuditCleanupReminder(client, config) {
     );
   });
   if (unauthorizedManagers.size > 0) {
-    throw new Error('A member outside Administrator/Great Khan can manage or bypass private threads in Gathering of Khans; refusing to publish the restricted audit reminder.');
+    const details = unauthorizedManagers.map(member => {
+      const effective = channel.permissionsFor(member);
+      const permissions = [];
+      if (effective?.has(canManagePrivateThreads)) permissions.push('Manage Threads');
+      if (effective?.has(canBypassPrivateThreads)) permissions.push('Administrator');
+      const roles = member.roles.cache
+        .filter(role => role.id !== guild.id)
+        .map(role => role.name);
+      return [
+        member.displayName || member.user.username,
+        `roles: ${roles.length ? roles.join(', ') : 'none'}`,
+        `permissions: ${permissions.join(', ')}`
+      ].join(' | ');
+    });
+    throw new Error(
+      'A member outside Administrator/Great Khan can manage or bypass private threads in Gathering of Khans; refusing to publish the restricted audit reminder. Check: ' +
+      details.join('; ')
+    );
   }
 
   const recipients = members.filter(member =>
