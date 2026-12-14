@@ -851,19 +851,9 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
           fileSize: 100
         }]
       });
-      if (trialKey === 'trial_1') {
-        const selfReview = await trials.reviewTrialSubmission({
-          submissionId: trialId,
-          reviewerId: 'submitter',
-          decision: 'approved',
-          roleIds,
-          brotherhoodMemberRoleStatuses: { 'neophyte-brother': false }
-        });
-        assert.equal(selfReview.status, 'approved');
-      }
       const trialReview = await trials.reviewTrialSubmission({
         submissionId: trialId,
-        reviewerId: 'reviewer',
+        reviewerId: trialKey === 'trial_1' ? 'submitter' : 'reviewer',
         decision: 'approved',
         roleIds,
         approverRankName: 'High Officer',
