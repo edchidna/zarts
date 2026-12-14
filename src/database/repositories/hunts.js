@@ -126,7 +126,7 @@ async function getHuntReviewDataByMessageId(messageId) {
       args: [Number(submission.id)]
     }),
     execute({
-      sql: 'SELECT attachment_id, file_name, file_url, content_type, file_size FROM hunt_evidence WHERE submission_id = ? ORDER BY id',
+      sql: 'SELECT attachment_id, file_name, file_url, content_type, file_size FROM hunt_evidence WHERE submission_id = ? ORDER BY rowid',
       args: [Number(submission.id)]
     })
   ]);
