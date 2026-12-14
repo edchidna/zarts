@@ -1,5 +1,9 @@
 'use strict';
 
+const { registerInteractionHandler } = require('../../discord/interaction-router');
+
+const { MessageFlags } = require('discord.js');
+
 const { getMemberAarPoints } = require('../../database/repositories/points');
 const { getMemberHonorDisplayLayout } = require('../../database/repositories/honors');
 const {
@@ -76,14 +80,14 @@ async function buildOrduHistoryCardForMember(member, config) {
 }
 
 function registerOrduHistoryCommand(client, config) {
-  client.on('interactionCreate', async interaction => {
+  registerInteractionHandler(client, async interaction => {
     if (!interaction.isChatInputCommand() || interaction.commandName !== 'orduhistory') return;
 
     try {
       if (!interaction.guild) {
         await interaction.reply({
           content: 'OrduHistory is only available inside the Chapter server.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -92,7 +96,7 @@ function registerOrduHistoryCommand(client, config) {
       if (target.bot) {
         await interaction.reply({
           content: 'OrduHistory is available for Chapter members, not bot accounts.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -114,7 +118,7 @@ function registerOrduHistoryCommand(client, config) {
       } else {
         await interaction.reply({
           content: 'OrduHistory could not be generated. Please try again later.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         }).catch(() => {});
       }
     }
