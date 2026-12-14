@@ -117,6 +117,37 @@ async function getHuntSubmissionByMessageId(messageId) {
   return result.rows[0] || null;
 }
 
+async function getHuntReviewDataByMessageId(messageId) {
+  const submission = await getHuntSubmissionByMessageId(messageId);
+  if (!submission) return null;
+  const [participantsResult, evidenceResult] = await Promise.all([
+    execute({
+      sql: 'SELECT user_id, is_completer FROM hunt_participants WHERE submission_id = ? ORDER BY rowid',
+      args: [Number(submission.id)]
+    }),
+    execute({
+      sql: 'SELECT attachment_id, file_name, file_url, content_type, file_size FROM hunt_evidence WHERE submission_id = ? ORDER BY id',
+      args: [Number(submission.id)]
+    })
+  ]);
+  const participants = participantsResult.rows.map(row => ({
+    userId: String(row.user_id),
+    isCompleter: Number(row.is_completer) === 1
+  }));
+  return {
+    ...submission,
+    participantIds: participants.map(item => item.userId),
+    completerIds: participants.filter(item => item.isCompleter).map(item => item.userId),
+    evidence: evidenceResult.rows.map(row => ({
+      id: row.attachment_id,
+      name: row.file_name,
+      url: row.file_url,
+      contentType: row.content_type,
+      size: row.file_size
+    }))
+  };
+}
+
 async function updateHuntEvidenceArchive(submissionId, archivedFiles) {
   if (!Array.isArray(archivedFiles)) throw new TypeError('Archived Hunt evidence must be an array.');
 
@@ -346,6 +377,7 @@ module.exports = {
   createHuntSubmission,
   getHuntRewardGrant,
   getHuntSubmissionByMessageId,
+  getHuntReviewDataByMessageId,
   updateHuntEvidenceArchive,
   attachHuntOverviewReference,
   attachHuntReviewReferences,
