@@ -152,7 +152,18 @@ async function createTrialSubmission(input) {
 
 async function getTrialSubmissionByMessageId(messageId) {
   const result = await execute({
-    sql: 'SELECT * FROM trial_submissions WHERE review_message_id = ? LIMIT 1',
+    sql: `
+      SELECT ts.*,
+        COALESCE((
+          SELECT json_group_array(tsm.user_id)
+          FROM trial_submission_members tsm
+          WHERE tsm.submission_id = ts.id
+            AND tsm.is_brotherhood_member = 1
+        ), '[]') AS brotherhood_member_ids_json
+      FROM trial_submissions ts
+      WHERE ts.review_message_id = ?
+      LIMIT 1
+    `,
     args: [messageId]
   });
   return result.rows[0] || null;
