@@ -139,6 +139,7 @@ async function createTrialSubmission(input) {
         args: [
           submissionId,
           file.fileName,
+          file.attachmentId || null,
           file.fileUrl,
           file.contentType || null,
           Number.isInteger(file.fileSize) ? file.fileSize : null
@@ -195,7 +196,7 @@ async function updateTrialEvidenceArchive(submissionId, archivedFiles) {
       await tx.execute({
         sql: `
           UPDATE trial_evidence
-          SET file_url = ?, content_type = ?, file_size = ?
+          SET attachment_id = ?, file_url = ?, content_type = ?, file_size = ?
           WHERE submission_id = ? AND file_name = ?
         `,
         args: [
