@@ -98,7 +98,7 @@ async function getAarReviewDataByMessageId(messageId) {
       args: [Number(report.id)]
     }),
     execute({
-      sql: 'SELECT attachment_id, file_name, file_url, content_type, file_size FROM aar_evidence WHERE report_id = ? ORDER BY id',
+      sql: 'SELECT attachment_id, file_name, file_url, content_type, file_size FROM aar_evidence WHERE report_id = ? ORDER BY rowid',
       args: [Number(report.id)]
     })
   ]);
