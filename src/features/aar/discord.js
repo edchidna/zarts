@@ -18,7 +18,6 @@ const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const {
   createAarReport,
   attachAarReviewReferences,
-  attachAarOverviewReference,
   updateAarEvidenceArchive
 } = require('../../database/repositories/aar');
 const { captureDoubleAarEligibility } = require('../../database/repositories/double-aar');
@@ -356,21 +355,6 @@ async function submitAar(interaction, mode, difficulty, config) {
       files: collage ? [{ attachment: collage, name: `aar-${reportId}-evidence-collage.png` }] : [],
       allowedMentions: { users: [interaction.user.id, ...participantIds.slice(1)] }
     });
-
-    if (config.channels.reportOverview) {
-      try {
-        const overviewChannel = await interaction.guild.channels.fetch(config.channels.reportOverview);
-        if (overviewChannel?.isTextBased() && overviewChannel.isSendable()) {
-          const overviewMessage = await overviewChannel.send({
-            embeds: [embed],
-            allowedMentions: { users: [interaction.user.id, ...participantIds.slice(1)] }
-          });
-          await attachAarOverviewReference(reportId, overviewMessage.id);
-        }
-      } catch (overviewError) {
-        console.error(`Could not post AAR #${reportId} to the report overview channel:`, overviewError);
-      }
-    }
 
     const thread = await reviewMessage.startThread({
       name: `AAR #${reportId} Evidence`,
