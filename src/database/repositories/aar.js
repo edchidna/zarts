@@ -70,6 +70,7 @@ async function createAarReport(input) {
           reportId,
           file.attachmentId || null,
           file.fileName,
+          file.attachmentId || null,
           file.fileUrl,
           file.contentType || null,
           Number.isInteger(file.fileSize) ? file.fileSize : null
@@ -123,7 +124,7 @@ async function updateAarEvidenceArchive(reportId, archivedFiles) {
       await tx.execute({
         sql: `
           UPDATE aar_evidence
-          SET file_url = ?, content_type = ?, file_size = ?
+          SET attachment_id = ?, file_url = ?, content_type = ?, file_size = ?
           WHERE report_id = ? AND file_name = ?
         `,
         args: [
