@@ -1,5 +1,9 @@
 'use strict';
 
+const { registerInteractionHandler } = require('../../discord/interaction-router');
+
+const { MessageFlags } = require('discord.js');
+
 const { startDoubleAarEvent, stopDoubleAarEvent, getActiveDoubleAarEvent } = require('../../database/repositories/double-aar');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
 const { denyInteraction } = require('../../permissions/denial');
@@ -12,7 +16,7 @@ function toUnixTimestamp(value) {
 }
 
 function registerDoubleAarCommands(client, permissionPolicy) {
-  client.on('interactionCreate', async interaction => {
+  registerInteractionHandler(client, async interaction => {
     if (!interaction.isChatInputCommand() || interaction.commandName !== 'double-aarpoints') return;
 
     try {
@@ -35,7 +39,7 @@ function registerDoubleAarCommands(client, permissionPolicy) {
             content: active
               ? `Double AAR Points is already active until <t:${toUnixTimestamp(active.expires_at)}:F>.`
               : 'A Double AAR Points event is already active.',
-            ephemeral: true
+            flags: MessageFlags.Ephemeral
           });
           return;
         }
@@ -62,7 +66,7 @@ function registerDoubleAarCommands(client, permissionPolicy) {
       if (!interaction.replied && !interaction.deferred) {
         await interaction.reply({
           content: 'The Double AAR Points command could not be completed.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         }).catch(() => {});
       }
     }
