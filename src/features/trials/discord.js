@@ -473,8 +473,8 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
-    const [, system] = interaction.customId.split(':');
-    let trialKey = null;
+    const [, system, customTrialKey] = interaction.customId.split(':');
+    let trialKey = customTrialKey || null;
     const guild = interaction.guild;
     if (!guild) throw new Error('Trial submissions must be made in the Chapter server.');
 
