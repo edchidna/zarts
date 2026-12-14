@@ -148,33 +148,54 @@ function createAdvancedPanel() {
   const embed = new EmbedBuilder()
     .setTitle('WHITE SCARS — ADVANCED TRIALS')
     .setDescription([
-      'Select an Advanced Trial to check eligibility.',
+      'Choose one of the three Advanced Trial categories.',
       '',
       '**Veteran** — Absolute Siege Trial.',
       '**Bladeguard Veteran** — two separate Absolute Operations.',
-      '**Sternguard Veteran** — two separate Absolute Operations.',
-      '**Officer Trials** — Sergeant, Veteran Sergeant, Lieutenant and Khan.'
+      '**Sternguard Veteran** — two separate Absolute Operations.'
     ].join('\n'));
 
-  const menu = new StringSelectMenuBuilder()
-    .setCustomId('zarts_advanced_trial_select')
-    .setPlaceholder('Choose an Advanced Trial')
-    .setMinValues(1)
-    .setMaxValues(1)
-    .addOptions(
-      { label: 'Veteran', value: 'veteran' },
-      { label: 'Bladeguard Veteran', value: 'bladeguard_veteran' },
-      { label: 'Sternguard Veteran', value: 'sternguard_veteran' },
-      { label: 'Officer Trials', value: 'officer_trials' }
-    );
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('zarts_advanced_veteran')
+      .setLabel('Veteran')
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId('zarts_advanced_bladeguard')
+      .setLabel('Bladeguard Veteran')
+      .setStyle(ButtonStyle.Primary),
+    new ButtonBuilder()
+      .setCustomId('zarts_advanced_sternguard')
+      .setLabel('Sternguard Veteran')
+      .setStyle(ButtonStyle.Primary)
+  );
 
-  return {
-    embeds: [embed],
-    components: [new ActionRowBuilder().addComponents(menu)]
-  };
+  return { embeds: [embed], components: [row] };
 }
 
-function createOfficerTrialMenu() {
+function createOfficerPanel() {
+  const embed = new EmbedBuilder()
+    .setTitle('WHITE SCARS — OFFICER TRIALS')
+    .setDescription([
+      'Choose an Officer Trial to check rank and AAR Point eligibility.',
+      '',
+      '**Sergeant**',
+      '**Veteran Sergeant**',
+      '**Lieutenant**',
+      '**Khan**'
+    ].join('\n'));
+
+  const row = new ActionRowBuilder().addComponents(
+    new ButtonBuilder()
+      .setCustomId('zarts_officer_trials')
+      .setLabel('Officer Trials')
+      .setStyle(ButtonStyle.Primary)
+  );
+
+  return { embeds: [embed], components: [row] };
+}
+
+function createOfficerTrialMenu() {function createOfficerTrialMenu() {
   const menu = new StringSelectMenuBuilder()
     .setCustomId('zarts_officer_trial_select')
     .setPlaceholder('Choose an Officer Trial')
@@ -186,6 +207,19 @@ function createOfficerTrialMenu() {
       { label: 'Lieutenant', value: 'lieutenant' },
       { label: 'Khan', value: 'khan' }
     );
+  return new ActionRowBuilder().addComponents(menu);
+}
+
+function createOfficerOperationMenu() {
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('zarts_trial_officer_operation_select')
+    .setPlaceholder('Choose the Absolute Operation')
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(OPERATION_NAMES.map(operation => ({
+      label: operation,
+      value: operation
+    })));
   return new ActionRowBuilder().addComponents(menu);
 }
 
@@ -218,13 +252,12 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
   } else if (trialKey === 'veteran') {
     components.push(
       textField('trial_waves', 'Waves Completed', 'Veteran Trial requires at least 20 waves on Absolute Siege.'),
-      userField('trial_squad', 'Squad Members', 0, 2, 'The applicant receives Trial credit; other participants do not.'),
+      userField('trial_squad', 'Brotherhood Members', 0, 2, 'The applicant receives Trial credit; other participants do not.'),
       evidenceField()
     );
   } else if (trialKey.startsWith('bladeguard_') || trialKey.startsWith('sternguard_')) {
     const bladeguard = trialKey.startsWith('bladeguard_');
     components.push(
-      selectField('trial_operation', 'Operation', [operationType === 'chaos' ? 'Chaos' : 'Tyranids']),
       textField(
         'trial_damage',
         bladeguard ? 'Ranged Damage Taken' : 'Melee Damage Taken',
@@ -232,17 +265,35 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
           ? 'Bladeguard Veteran requires zero ranged damage.'
           : 'Sternguard Veteran requires zero melee damage.'
       ),
-      userField('trial_squad', 'Squad Members', 0, 2, 'The applicant receives Trial credit; other participants do not.'),
+      selectField('trial_gene_seed', 'Gene Seed', ['Yes', 'No']),
+      selectField('trial_armoury_data', 'Armoury Data', ['0', '1', '2', '3']),
+      userField('trial_squad', 'Brotherhood Members', 0, 2, 'The applicant receives Trial credit; other participants do not.'),
       evidenceField()
     );
   } else if (trialKey === 'sergeant') {
+    if (!OPERATION_NAMES.includes(operationType)) {
+      throw new TypeError('Choose a valid Absolute Operation before opening the Sergeant Trial form.');
+    }
     components.push(
-      selectField('trial_operation', 'Absolute Operation', OPERATION_NAMES),
       textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter one number per squad member, separated by commas. Maximum 2 each.', 'Example: 1,0,2'),
-      userField('trial_squad', 'Squad Members', 1, 2, 'Sergeant Trial requires a duo or trio.'),
+      selectField('trial_gene_seed', 'Gene Seed', ['Yes', 'No']),
+      selectField('trial_armoury_data', 'Armoury Data', ['0', '1', '2', '3']),
+      userField('trial_squad', 'Brotherhood Members', 1, 2, 'Sergeant Trial requires a duo or trio.'),
       evidenceField()
     );
   } else if (trialKey === 'veteran_sergeant') {
+    components.push(
+      selectField('trial_operation', 'Absolute Chaos Operation', CHAOS_OPERATION_NAMES),
+      textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter three numbers, one per brother, separated by commas. Maximum 1 each.', 'Example: 1,0,0'),
+      userField('trial_squad', 'Brotherhood Members', 2, 2, 'Veteran Sergeant Trial requires a full three-member White Scars squad.'),
+      evidenceField()
+    );
+  } else if (trialKey === 'lieutenant') {
+    components.push(
+      textField('trial_waves', 'Waves Completed', 'Lieutenant Trial requires at least 25 waves on Absolute Siege.'),
+      userField('trial_squad', 'Brotherhood Members', 0, 2, 'The applicant must personally complete at least 25 waves.'),
+      evidenceField()
+    );  } else if (trialKey === 'veteran_sergeant') {
     components.push(
       selectField('trial_operation', 'Absolute Chaos Operation', CHAOS_OPERATION_NAMES),
       textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter three numbers, one per brother, separated by commas. Maximum 1 each.', 'Example: 1,0,0'),
@@ -267,7 +318,11 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
   }
 
   const modal = new ModalBuilder()
-    .setCustomId(`zarts_trial_submit:${system}:${trialKey}`)
+    .setCustomId(
+      system === 'officer' && trialKey === 'sergeant'
+        ? `zarts_trial_submit:${system}:${trialKey}:${operationType}`
+        : `zarts_trial_submit:${system}:${trialKey}`
+    )
     .setTitle(`${system === 'neophyte' ? 'Neophyte' : system === 'officer' ? 'Officer' : 'Advanced'} Trial Submission${eligibilityBypass ? ' (Testing)' : ''}`);
   modal.addLabelComponents(...components);
   return modal;
