@@ -84,9 +84,9 @@ function registerTrialReview(client, { config, permissionPolicy }) {
       const decision = match[1] === 'approve' ? 'approved' : 'rejected';
       const brotherhoodMemberRoleStatuses = {};
       if (decision === 'approved' && submission.trial_system === 'neophyte') {
-        const completerIds = JSON.parse(submission.completers_json || '[]').map(String);
-        const participantIds = JSON.parse(submission.participants_json || '[]').map(String);
-        const brotherhoodMemberIds = participantIds.filter(userId => !completerIds.includes(userId));
+        const brotherhoodMemberIds = JSON.parse(
+          submission.brotherhood_member_ids_json || '[]'
+        ).map(String);
         for (const userId of brotherhoodMemberIds) {
           const brotherhoodMember = await interaction.guild.members.fetch(userId);
           brotherhoodMemberRoleStatuses[userId] = Boolean(
