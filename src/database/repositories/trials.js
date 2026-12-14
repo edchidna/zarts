@@ -242,7 +242,13 @@ async function reviewTrialSubmission({
     }));
 
     const reviewerIsParticipant = members.some(member => member.userId === reviewerId);
-    if (reviewerIsParticipant || String(submission.submitter_id) === String(reviewerId)) {
+    const allowedNeophyteSelfApproval =
+      submission.trial_system === 'neophyte' &&
+      String(submission.submitter_id) === String(reviewerId);
+    if (
+      (reviewerIsParticipant && !allowedNeophyteSelfApproval) ||
+      (String(submission.submitter_id) === String(reviewerId) && !allowedNeophyteSelfApproval)
+    ) {
       return { status: 'self_review' };
     }
 
