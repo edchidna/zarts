@@ -275,7 +275,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
       throw new TypeError('Choose a valid Absolute Operation before opening the Sergeant Trial form.');
     }
     components.push(
-      textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter one number per squad member, separated by commas. Maximum 2 each.', 'Example: 1,0,2'),
+      textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter one number per Brotherhood Member, separated by commas. Maximum 2 per Brotherhood Member.', 'Example: 1,0,2'),
       selectField('trial_gene_seed', 'Gene Seed', ['Yes', 'No']),
       selectField('trial_armoury_data', 'Armoury Data', ['0', '1', '2', '3']),
       userField('trial_squad', 'Brotherhood Members', 1, 2, 'Sergeant Trial requires a duo or trio.'),
@@ -285,7 +285,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
     components.push(
       selectField('trial_operation', 'Absolute Chaos Operation', CHAOS_OPERATION_NAMES),
       textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter three numbers, one per brother, separated by commas. Maximum 1 each.', 'Example: 1,0,0'),
-      userField('trial_squad', 'Brotherhood Members', 2, 2, 'Veteran Sergeant Trial requires a full three-member White Scars squad.'),
+      userField('trial_squad', 'Brotherhood Members', 2, 2, 'Veteran Sergeant Trial requires a full three-member White Scars team.'),
       evidenceField()
     );
   } else if (trialKey === 'lieutenant') {
@@ -311,7 +311,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
         ? `zarts_trial_submit:${system}:${trialKey}:${operationType}`
         : `zarts_trial_submit:${system}:${trialKey}`
     )
-    .setTitle(`${system === 'neophyte' ? 'Neophyte' : system === 'officer' ? 'Officer' : 'Advanced'} Trial Submission${eligibilityBypass ? ' (Testing)' : ''}`);
+    .setTitle(`${system === 'neophyte' ? 'Neophyte' : system === 'officer' ? 'Officer' : 'Advanced'} Trial Submission${eligibilityBypass ? ' (Great Khan Override)' : ''}`);
   modal.addLabelComponents(...components);
   return modal;
 }
