@@ -1,5 +1,9 @@
 'use strict';
 
+const { registerInteractionHandler } = require('../../discord/interaction-router');
+
+const { MessageFlags } = require('discord.js');
+
 const { promoteMember } = require('../../database/repositories/promotions');
 const {
   checkPromotionEligibility,
@@ -167,7 +171,7 @@ function formatEligibilityFailure(eligibility) {
 }
 
 function registerPromotionCommands(client, config, permissionPolicy) {
-  client.on('interactionCreate', async interaction => {
+  registerInteractionHandler(client, async interaction => {
     if (interaction.isAutocomplete()) {
       if (interaction.commandName !== 'promotion') return;
       try {
@@ -190,7 +194,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       if (!interaction.guild) {
         await interaction.reply({
           content: 'Promotions can only be managed inside the Chapter server.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -200,7 +204,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       if (targetUser.bot) {
         await interaction.reply({
           content: 'Bot accounts cannot receive Chapter promotions.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -211,7 +215,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       if (!actorRankName) {
         await interaction.reply({
           content: 'Your Chapter rank could not be verified for the promotion signature.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -224,7 +228,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       if (!rankName) {
         await interaction.reply({
           content: 'The selected rank is not valid for this promotion category.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -239,7 +243,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         if (!affiliation || selectedAffiliation !== affiliation.key) {
           await interaction.reply({
             content: 'Select the Auxiliary affiliation assigned to the chosen department.',
-            ephemeral: true
+            flags: MessageFlags.Ephemeral
           });
           return;
         }
@@ -254,7 +258,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         if (!selected) {
           await interaction.reply({
             content: 'That Brotherhood is not available for the selected rank.',
-            ephemeral: true
+            flags: MessageFlags.Ephemeral
           });
           return;
         }
@@ -267,7 +271,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       if (!additionalRoleId) {
         await interaction.reply({
           content: 'The selected affiliation role is not configured yet. No promotion has been recorded.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -279,7 +283,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       if (!eligibility.eligible) {
         await interaction.reply({
           content: formatEligibilityFailure(eligibility),
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -288,7 +292,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       if (!roleId) {
         await interaction.reply({
           content: 'The selected rank role is not configured. No promotion has been recorded.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -325,7 +329,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         };
         await interaction.reply({
           content: messages[result.status] || 'The promotion could not be recorded.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -384,7 +388,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
 
       await interaction.reply({
         content: response.join('\n'),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         allowedMentions: { parse: [] }
       });
     } catch (error) {
@@ -392,7 +396,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       if (!interaction.replied && !interaction.deferred) {
         await interaction.reply({
           content: 'The promotion could not be completed. No success was reported.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         }).catch(() => {});
       }
     }
