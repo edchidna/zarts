@@ -1,14 +1,16 @@
 'use strict';
 
-const { Events } = require('discord.js');
+const { Events, MessageFlags } = require('discord.js');
 const {
   getAarReportByReviewMessageId,
+  getAarReviewDataByMessageId,
   reviewAarReport
 } = require('../../database/repositories/aar');
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { evaluateAutomaticPromotion } = require('../../database/repositories/rank-progression');
 const { syncPendingRankRoles } = require('../../features/ranks/role-sync');
 const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
+const { buildAarReviewCard, formatPoints } = require('../review-cards');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -104,17 +106,48 @@ function registerAarReview(client, { config, permissionPolicy }) {
         ? '\n**Rank progression:** An automatic Chapter rank progression was recorded.'
         : '';
       const pointLines = (result.pointChanges || []).map(change =>
-        `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)}`
-      ).join('\n');
+        `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} AAR Points)`
+      );
+      const reviewResult = decision === 'approved'
+        ? [
+            `**Decision:** APPROVED`,
+            `**Reviewer:** <@${user.id}>`,
+            `**Reviewed:** <t:${Math.floor(Date.now() / 1000)}:F>`,
+            `**AAR Points Awarded (old → new)**`,
+            pointLines.join('\n') || 'No AAR Points were awarded.',
+            promotionText.trim()
+          ].filter(Boolean).join('\n')
+        : [
+            `**Decision:** REJECTED`,
+            `**Reviewer:** <@${user.id}>`,
+            `**Reviewed:** <t:${Math.floor(Date.now() / 1000)}:F>`,
+            'No AAR Points were awarded.'
+          ].join('\n');
 
-      const receipt = decision === 'approved'
-        ? `AAR #${report.id} approved by <@${user.id}>.\n**AAR Points (old → new):**\n${pointLines}${promotionText}`
-        : `AAR #${report.id} rejected by <@${user.id}>. No AAR Points were awarded.`;
-
-      await message.reply({
-        content: receipt,
-        allowedMentions: { parse: [], users: [user.id] }
-      });
+      try {
+        const reviewData = await getAarReviewDataByMessageId(message.id);
+        const evidence = [...message.attachments.values()].map(file => ({
+          id: file.id,
+          name: file.name,
+          url: file.url
+        }));
+        const card = buildAarReviewCard({
+          report: reviewData || report,
+          participantIds: reviewData?.participantIds || result.participantIds,
+          evidence,
+          status: decision,
+          reviewResult
+        });
+        await message.edit({
+          flags: MessageFlags.IsComponentsV2,
+          components: [card],
+          attachments: evidence.map(file => ({ id: file.id })),
+          allowedMentions: { parse: [] }
+        });
+        await message.reactions.removeAll().catch(() => {});
+      } catch (editError) {
+        console.error(`Could not update AAR #${report.id} review card after decision:`, editError);
+      }
 
       if (decision === 'approved') {
         try {
