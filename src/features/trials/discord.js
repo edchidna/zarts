@@ -488,6 +488,7 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
 
     let completerIds = [interaction.user.id];
     let participantIds = [interaction.user.id];
+    let brotherhoodMemberIds = [];
 
     if (system === 'neophyte') {
       const selectedCompleters = [...interaction.fields.getSelectedUsers('trial_completers').values()];
@@ -497,7 +498,7 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
       }
 
       completerIds = [...new Set(selectedCompleters.map(user => user.id))];
-      const brotherhoodMemberIds = [...new Set(selectedBrotherhoodMembers.map(user => user.id))];
+      brotherhoodMemberIds = [...new Set(selectedBrotherhoodMembers.map(user => user.id))];
       trialKey = getSelectValue(interaction.fields, 'trial_selection');
 
       if (!['trial_1', 'trial_2', 'trial_3'].includes(trialKey)) {
@@ -544,17 +545,12 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
       throw new Error('This Trial has already been approved for your record.');
     }
     if (system === 'neophyte') {
-      const neophyteRoleId = config.rankRoles.neophyte;
       for (const completerId of completerIds) {
-        const completerMember = members.find(member => member.id === completerId);
-        if (!completerMember || !neophyteRoleId || !completerMember.roles.cache.has(neophyteRoleId)) {
-          throw new Error(`<@${completerId}> must hold the Neophyte role to receive Neophyte Trial credit.`);
-        }
         const keys = await getTrialKeys(completerId, 'neophyte');
         if (keys.has(trialKey)) throw new Error(`<@${completerId}> has already completed this Neophyte Trial.`);
       }
 
-      const brotherhoodMemberIds = participantIds.filter(id => !completerIds.includes(id));
+      brotherhoodMemberIds = participantIds.filter(id => !completerIds.includes(id));
       const requiredOfficerRoles = [config.roles.nco, config.roles.highOfficer].filter(Boolean);
       const hasEligibleBrotherhoodMember = members
         .filter(member => brotherhoodMemberIds.includes(member.id))
@@ -627,6 +623,49 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
       points,
       preparedFiles
     );
+
+    if (system === 'neophyte') {
+      const neophyteRoleId = config.rankRoles.neophyte;
+      const discrepancies = [];
+      for (const completerId of completerIds) {
+        const completer = members.find(member => member.id === completerId);
+        if (neophyteRoleId && completer && !completer.roles.cache.has(neophyteRoleId)) {
+          discrepancies.push({
+            userId: completerId,
+            reason: 'Trial Completer does not currently have the Neophyte role.'
+          });
+        }
+      }
+      for (const brotherhoodMemberId of brotherhoodMemberIds) {
+        const brotherhoodMember = members.find(member => member.id === brotherhoodMemberId);
+        if (neophyteRoleId && brotherhoodMember?.roles.cache.has(neophyteRoleId)) {
+          discrepancies.push({
+            userId: brotherhoodMemberId,
+            reason: 'Brotherhood Member currently has the Neophyte role and is ineligible for the 2 Saga Point reward if that remains true at approval.'
+          });
+        }
+      }
+
+      if (discrepancies.length && config.channels.ncoReview) {
+        try {
+          const ncoChannel = await guild.channels.fetch(config.channels.ncoReview);
+          if (ncoChannel?.isTextBased() && ncoChannel.isSendable()) {
+            for (const discrepancy of discrepancies) {
+              const alert = new EmbedBuilder()
+                .setTitle('Neophyte Trial — Eligibility Discrepancy')
+                .setDescription(`Submission ID: **${submissionId}**`)
+                .addFields(
+                  { name: 'Affected Member', value: `<@${discrepancy.userId}>`, inline: true },
+                  { name: 'Discrepancy', value: discrepancy.reason, inline: true }
+                );
+              await ncoChannel.send({ embeds: [alert] });
+            }
+          }
+        } catch (error) {
+          console.error('Could not send Neophyte Trial discrepancy alert:', error);
+        }
+      }
+    }
 
     await interaction.editReply({
       content: `Trial submission #${submissionId} has been sent for review. Trial progress and any AAR Points are recorded only after approval.`
