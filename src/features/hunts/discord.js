@@ -248,6 +248,7 @@ function calculateHuntPoints(challenge, details, participantCount, doubleAar) {
 
 async function submitHunt(interaction, config, challenge) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  let message = null;
 
   try {
     validateChallenge(challenge);
