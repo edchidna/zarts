@@ -28,13 +28,13 @@ const config = {
   }
 };
 
-test('Administrator and Great Khan can bypass trial eligibility checks for testing', () => {
+test('Only Great Khan can bypass Trial eligibility checks', () => {
   const policy = createPermissionPolicy(config);
   const greatKhan = member('great-khan', ['great']);
   const administrator = member('administrator', ['admin']);
   const highOfficer = member('high-officer', ['high']);
   assert.equal(policy.canBypassTrialEligibility(greatKhan), true);
-  assert.equal(policy.canBypassTrialEligibility(administrator), true);
+  assert.equal(policy.canBypassTrialEligibility(administrator), false);
   assert.equal(policy.canBypassTrialEligibility(highOfficer), false);
 });
 
