@@ -98,6 +98,7 @@ async function createHuntSubmission(input) {
         args: [
           submissionId,
           file.fileName,
+          file.attachmentId || null,
           file.fileUrl,
           file.contentType || null,
           Number.isInteger(file.fileSize) ? file.fileSize : null
@@ -156,7 +157,7 @@ async function updateHuntEvidenceArchive(submissionId, archivedFiles) {
       await tx.execute({
         sql: `
           UPDATE hunt_evidence
-          SET file_url = ?, content_type = ?, file_size = ?
+          SET attachment_id = ?, file_url = ?, content_type = ?, file_size = ?
           WHERE submission_id = ? AND file_name = ?
         `,
         args: [
