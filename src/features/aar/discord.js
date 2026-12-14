@@ -107,7 +107,7 @@ function createPanel() {
       '🏆 **PVP**',
       '🏹 **Hunts**',
       '',
-      'Reports are reviewed by Administrators. AAR Points are awarded only after approval.'
+      'Reports require approval from an Administrator, High Officer, NCO or Great Khan before AAR Points are awarded.'
     ].join('\n'));
 
   const row = new ActionRowBuilder().addComponents(
