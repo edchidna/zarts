@@ -51,13 +51,26 @@ test('all deployed slash commands serialize successfully', () => {
   }
 });
 
-test('Neophyte, Advanced and Officer Trial panels and modals serialize successfully', () => {
-  assert.doesNotThrow(() => createNeophytePanel().embeds[0].toJSON());
-  assert.doesNotThrow(() => createNeophytePanel().components[0].toJSON());
+test('Neophyte panel uses one button and its modal matches the Servitor form', () => {
+  const panel = createNeophytePanel();
+  assert.doesNotThrow(() => panel.embeds[0].toJSON());
+  const row = panel.components[0].toJSON();
+  assert.equal(row.components.length, 1);
+  assert.equal(row.components[0].custom_id, 'zarts_neophyte_trial');
+  assert.equal(row.components[0].label, 'Neophyte Trial');
+
+  const modal = createTrialModal('neophyte', 'select').toJSON();
+  assert.deepEqual(
+    modal.components.map(item => item.component.custom_id),
+    ['trial_completers', 'trial_selection', 'trial_brotherhood_members', 'trial_evidence']
+  );
+});
+
+test('Advanced and Officer Trial panels and modals serialize successfully', () => {
   assert.doesNotThrow(() => createAdvancedPanel().components[0].toJSON());
 
   const trialForms = [
-    ['neophyte', 'trial_1'],
+    ['neophyte', 'select'],
     ['advanced', 'veteran'],
     ['advanced', 'bladeguard_chaos', 'chaos'],
     ['advanced', 'sternguard_tyranids', 'tyranids'],
