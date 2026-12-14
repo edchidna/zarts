@@ -57,12 +57,18 @@ async function runAuditCleanupReminder(client, config) {
     config.roles.administrator,
     config.roles.greatKhan
   ].filter(Boolean);
+  // These members may manage threads in Gathering of Khans only.
+  // This exception is local to this channel's guard and grants no server-wide bypass.
+  const channelThreadManagerExceptions = new Set([
+    '1301807074702790707',
+    '1489946532835889274'
+  ]);
   const canManagePrivateThreads = PermissionsBitField.Flags.ManageThreads;
   const canBypassPrivateThreads = PermissionsBitField.Flags.Administrator;
   const unauthorizedManagers = members.filter(member => {
     if (member.user.bot || member.id === guild.ownerId) return false;
     const authorized = authorizedRoleIds.some(roleId => member.roles.cache.has(roleId));
-    if (authorized) return false;
+    if (authorized || channelThreadManagerExceptions.has(member.id)) return false;
     const effective = channel.permissionsFor(member);
     return Boolean(
       effective &&
@@ -132,7 +138,7 @@ async function runAuditCleanupReminder(client, config) {
         '',
         'Please review the Chapter audit log and use the /auditlog cleanup command to preview and remove records older than 30 days.',
         'Cleanup is manual and requires confirmation.'
-      ].join('\n'),
+      ].join('\\n'),
       allowedMentions: { parse: [] }
     });
   }
