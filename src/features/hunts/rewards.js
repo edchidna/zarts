@@ -36,7 +36,7 @@ async function reconcileApprovedHuntReward({
   roleId,
   testMode = false
 }) {
-  if (testMode) return { status: 'blocked_test_mode' };
+  if (testMode || process.env.ZARTS_TEST_MODE?.trim().toLowerCase() === 'true') return { status: 'blocked_test_mode' };
   let member;
   let role;
 
