@@ -61,18 +61,18 @@ async function start() {
     ]
   });
 
-  registerMemberLifecycle(client, config);
+  if (!config.testMode) registerMemberLifecycle(client, config);
   registerAarInteractions(client, config, permissionPolicy);
   registerAarReview(client, { config, permissionPolicy });
   registerHuntReview(client, { config, permissionPolicy });
   registerHuntInteractions(client, config);
   registerHuntRewardResolution(client, permissionPolicy);
-  registerRankRoleSync(client, config);
+  if (!config.testMode) registerRankRoleSync(client, config);
   registerTrialReview(client, { config, permissionPolicy });
   registerTrialInteractions(client, config, permissionPolicy);
-  registerGraduationDecreeRecovery(client, config);
+  if (!config.testMode) registerGraduationDecreeRecovery(client, config);
   registerPromotionCommands(client, config, permissionPolicy);
-  registerPromotionDecreeRecovery(client, config);
+  if (!config.testMode) registerPromotionDecreeRecovery(client, config);
   registerAarPointCommands(client, config, permissionPolicy);
   registerAuditCommands(client, permissionPolicy);
   registerDoubleAarCommands(client, permissionPolicy);
@@ -115,8 +115,12 @@ async function start() {
   });
 
   await client.login(config.discord.token);
-  scheduler = createScheduler(client, config);
-  scheduler.start();
+  if (!config.testMode) {
+    scheduler = createScheduler(client, config);
+    scheduler.start();
+  } else {
+    console.warn('[Zarts test mode] Member reconciliation, role recovery, decree recovery and scheduled jobs are disabled.');
+  }
 }
 
 async function shutdown(signal) {
