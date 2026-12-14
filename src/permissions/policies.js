@@ -87,6 +87,7 @@ function createPermissionPolicy(config) {
       member?.id === config.authorizedUsers.spearpointOfficer,
     canReviewNeophyteTrial: member =>
       hasAnyRole(member, [
+        role.nco,
         role.highOfficer,
         role.administrator,
         role.greatKhan
