@@ -4,7 +4,7 @@ White Scars Chapter Discord bot for After Action Reports, AAR Points, Hunts, Tri
 
 ## Repository workflow
 
-- Working branch: development
+- Working branch: testing
 - Release target: main (GitHub branch protection is not enabled yet; do not push directly to main).
 - Servitor is a read-only implementation reference; Zarts uses its own codebase and a separate Turso database.
 - Do not put production tokens, database credentials or private server configuration in Git.
@@ -18,7 +18,7 @@ White Scars Chapter Discord bot for After Action Reports, AAR Points, Hunts, Tri
 
 ## Local setup
 
-1. Clone the repository and switch to development.
+1. Clone the repository and switch to testing.
 2. Install dependencies:
 
    ```powershell
@@ -57,7 +57,7 @@ Do not run deployment or startup against the live Chapter server until the test 
 | /aar-panel | Administrator, Great Khan |
 | /aarpoint add, /aarpoint deduct | NCO and above |
 | /promotion main, /promotion officer, /promotion auxiliary | NCO and above |
-| /neophyte-trials-panel, /advanced-trials-panel | Administrator, Great Khan |
+| /neophyte-trials-panel, /advanced-trials-panel, /officer-trials-panel | Administrator, Great Khan |
 | /double-aarpoints start, /double-aarpoints stop | Great Khan or specifically authorized user |
 | All six `/honor` commands | High Officer and above |
 | /hunt-reward resolve | High Officer and above |
@@ -67,9 +67,9 @@ The /help output is filtered through the same permission policy used by command 
 
 ## Feature notes
 
-- AAR submissions use modal forms, evidence archiving, reaction-based review by Administrators only, and an append-only AAR Points ledger. Approval receipts show each participant's old and new AAR Points totals.
-- Neophyte Trials track three distinct approved completions. Graduation updates the member's rank and queues the required Discord role changes.
-- Advanced and Officer Trials use eligibility checks, separate approval progress, pending-completion claims to prevent duplicate credit, and applicant-only Trial AAR Points. Review receipts show the applicant's old and new AAR Points totals. Great Khan and Administrator can bypass only the rank/points eligibility gate for testing; the trial evidence, review and promotion rules remain in force.
+- AAR submissions use the Servitor-derived modal workflow, evidence archiving, reaction-based review by server Administrators, configured Administrators, NCOs, High Officers and Great Khans, and an append-only AAR Points ledger. Approval receipts show each participant's old and new AAR Points totals.
+- Neophyte Trials use one panel button and a four-field form: Trial Completers, Trial Selection, Brotherhood Members and Upload Evidence. One or two Trial Completers must be separate from one or two Brotherhood Members; at least one Brotherhood Member must hold NCO or High Officer. Completers receive progression, not points. Each Brotherhood Member receives 2 Saga Points if they no longer hold the Neophyte role when the submission is approved; otherwise they receive zero. The submitter may approve their own Neophyte submission only when they are not a selected participant. Three distinct approved completions trigger graduation and the required Discord role changes.
+- The Advanced Trials panel has exactly three buttons: Veteran, Bladeguard Veteran and Sternguard Veteran. Officer Trials are published separately with `/officer-trials-panel`. Advanced and Officer Trials use eligibility checks, separate approval progress, pending-completion claims to prevent duplicate credit, and applicant-only Trial AAR Points. Great Khan may bypass rank/points entry eligibility; Administrators can manage the panels but must still meet entry requirements. Evidence, damage, incapacitation, review and promotion requirements are never bypassed. Trial review authority is category-specific: Neophyte Trials use High Officer, Administrator and Great Khan; Battle Line Trials use NCO and High Officer; Bladeguard/Sternguard Trials use Great Khan, Administrator and the designated Spearpoint Officer. Review receipts show the applicant's old and new AAR Points totals.
 - Officer and auxiliary department ranks are stored separately from the main Chapter rank. Battle-Brother promotion is officer-issued after Scout rank, 50 AAR Points and an approved Lethal/Absolute Operations report; it is not automatic. Proven Warrior progression remains automatic at its approved threshold.
 - `/promotion main` and `/promotion officer` require the officer to select a permitted Brotherhood for the target rank. `/promotion auxiliary` requires the officer to manually select the department's one approved affiliation. The selected affiliation role is granted alongside the rank role.
 - Promotion decrees are sent to the configured promotion channel and signed with the issuing officer's highest Chapter hierarchy rank. The exact approved promotion text is loaded from `PROMOTION_DECREE_TEMPLATE`; the bot does not invent replacement wording.
@@ -78,7 +78,7 @@ The /help output is filtered through the same permission policy used by command 
 - Hunt reward discrepancies can be resolved only by High Officer and above. NCOs and Auxiliary Officers can investigate but cannot authorize role removal.
 - On first startup, existing members' main, Officer and Auxiliary progression is initialized from their configured Discord roles. Later restarts do not overwrite stored progression. New and returning members start as Neophytes; previous rank, Chapter authority, Officer, Brotherhood, Auxiliary and Hunt reward roles are cleared while the base White Scars role is retained. Member departure removes personal Chapter records in one database transaction. Reconnect reconciliation is scoped to the configured Chapter guild and serialized to prevent stale snapshots from restoring departed records.
 - The weekly Top 10 leaderboard includes points from approved AAR reports only, earned during the period from Wednesday 12:00 WIB through the following Wednesday 11:59 WIB. SQL performs the aggregation; lifetime AAR Point balances remain separate. The existing leaderboard message is updated every Wednesday at 12:00 WIB.
-- Scheduled work is persisted in Turso: hourly pending AAR escalation in the AAR Review channel, weekly Wednesday 12:00 WIB leaderboard refresh, and the monthly restricted audit cleanup reminder. The NCO Review channel is reserved for Hunt duplicate-safety and reward-role discrepancy alerts.
+- Scheduled work is persisted in Turso: hourly pending AAR escalation in the AAR Review channel, weekly Wednesday 12:00 WIB leaderboard refresh, and the monthly restricted audit cleanup reminder. The NCO Review channel receives Hunt duplicate-safety, reward-role discrepancy and Neophyte Trial role-discrepancy alerts.
 - Audit cleanup is manual, requires confirmation, removes records older than 30 days and retains a protected cleanup record.
 
 ## Configuration still required
@@ -103,7 +103,7 @@ The report, report overview, Hunt overview, leaderboard, promotion, NCO Review a
 
 ## Validation and release gates
 
-GitHub Actions runs syntax checks and automated tests on Node.js 22 for pushes to development and main.
+GitHub Actions runs syntax checks and automated tests on Node.js 22 for pushes to testing, development and main.
 
 The optional `npm run test:turso-remote` command checks migrations, foreign keys, transaction rollback, AAR Points persistence and member-departure cleanup against a fresh, empty disposable Turso database. It requires `ZARTS_TEST_TURSO_DATABASE_URL`, `ZARTS_TEST_TURSO_AUTH_TOKEN` and `ZARTS_TEST_DATABASE_CONFIRMATION=DISPOSABLE`. It refuses to run if the test URL matches the configured production URL or if the target already contains tables. The script leaves the migrated schema in place, so create/reset a fresh disposable database before running it again. Never point it at production data.
 
