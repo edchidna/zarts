@@ -173,16 +173,15 @@ async function createOrduHistoryCard({
 
   const cardSvg = Buffer.from(
     '<svg xmlns="http://www.w3.org/2000/svg" width="' + width + '" height="' + height + '" viewBox="0 0 ' + width + ' ' + height + '">' +
-    '<defs><linearGradient id="nameGradient" x1="35%" y1="35%" x2="75%" y2="75%">' +
-    '<stop offset="0%" stop-color="#8f1725"/><stop offset="100%" stop-color="#c52a38"/>' +
+    '<defs><linearGradient id="nameGradient" x1="0%" y1="0%" x2="100%" y2="100%">' +
+    '<stop offset="0%" stop-color="#1C0505"/><stop offset="100%" stop-color="#B91C1C"/>' +
     '</linearGradient></defs>' +
-    '<path d="M0 0H1600V18H0Z" fill="#9e1b2b"/>' +
     '<path d="M1150 0H1600V450L1400 650Z" fill="#ffffff" opacity=".025"/>' +
     '<rect x="70" y="70" width="1460" height="230" rx="28" fill="#8d2630" opacity=".045"/>' +
     '<circle cx="166" cy="166" r="104" fill="#b52b35" opacity=".7"/>' +
     '<text x="310" y="153" fill="url(#nameGradient)" font-family="Pirata One, sans-serif" font-size="' + nameFontSize + '" font-weight="700">' + escapeSvgText(nameText) + '</text>' +
     '<text x="314" y="215" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + rankFontSize + '" font-weight="400">Rank: ' + rankOne + '</text>' +
-    (rankTwo ? '<text x="314" y="270" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="39" font-weight="400">' + rankTwo + '</text>' : '') +
+    (rankTwo ? '<text x="314" y="250" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="30" font-weight="400">' + rankTwo + '</text>' : '') +
     '<text x="110" y="382" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">BROTHERHOOD</text>' +
     '<text x="110" y="442" fill="#352722" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + brotherhoodFontSize + '" font-weight="700">' + safeBrotherhood + '</text>' +
     '<text x="840" y="382" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">AAR POINTS</text>' +
