@@ -150,11 +150,12 @@ function createAdvancedPanel() {
   const embed = new EmbedBuilder()
     .setTitle('WHITE SCARS — ADVANCED TRIALS')
     .setDescription([
-      'Choose one of the three Advanced Trial categories.',
+      'Choose an Advanced Trial category.',
       '',
       '**Veteran** — Absolute Siege Trial.',
       '**Bladeguard Veteran** — two separate Absolute Operations.',
-      '**Sternguard Veteran** — two separate Absolute Operations.'
+      '**Sternguard Veteran** — two separate Absolute Operations.',
+      '**Officer Trials** — Sergeant, Veteran Sergeant, Lieutenant or Khan.'
     ].join('\n'));
 
   const row = new ActionRowBuilder().addComponents(
@@ -169,25 +170,7 @@ function createAdvancedPanel() {
     new ButtonBuilder()
       .setCustomId('zarts_advanced_sternguard')
       .setLabel('Sternguard Veteran')
-      .setStyle(ButtonStyle.Primary)
-  );
-
-  return { embeds: [embed], components: [row] };
-}
-
-function createOfficerPanel() {
-  const embed = new EmbedBuilder()
-    .setTitle('WHITE SCARS — OFFICER TRIALS')
-    .setDescription([
-      'Choose an Officer Trial to check rank and AAR Point eligibility.',
-      '',
-      '**Sergeant**',
-      '**Veteran Sergeant**',
-      '**Lieutenant**',
-      '**Khan**'
-    ].join('\n'));
-
-  const row = new ActionRowBuilder().addComponents(
+      .setStyle(ButtonStyle.Primary),
     new ButtonBuilder()
       .setCustomId('zarts_officer_trials')
       .setLabel('Officer Trials')
@@ -756,8 +739,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
       if (interaction.isChatInputCommand()) {
         const panelCommands = [
           'neophyte-trials-panel',
-          'advanced-trials-panel',
-          'officer-trials-panel'
+          'advanced-trials-panel'
         ];
         if (!panelCommands.includes(interaction.commandName)) return;
         if (!isCommandAllowed(interaction, permissionPolicy)) {
@@ -766,7 +748,6 @@ function registerTrialInteractions(client, config, permissionPolicy) {
         }
 
         const isNeophyte = interaction.commandName === 'neophyte-trials-panel';
-        const isOfficer = interaction.commandName === 'officer-trials-panel';
         const channelId = isNeophyte
           ? config.channels.neophyteTrialPanel
           : config.channels.advancedTrialPanel;
@@ -787,14 +768,10 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           return;
         }
 
-        const panel = isNeophyte
-          ? createNeophytePanel()
-          : isOfficer
-            ? createOfficerPanel()
-            : createAdvancedPanel();
+        const panel = isNeophyte ? createNeophytePanel() : createAdvancedPanel();
         await channel.send(panel);
         await interaction.reply({
-          content: `The ${isNeophyte ? 'Neophyte' : isOfficer ? 'Officer' : 'Advanced'} Trial panel was published in <#${channelId}>.`,
+          content: `The ${isNeophyte ? 'Neophyte' : 'Advanced'} Trial panel was published in <#${channelId}>.`,
           flags: MessageFlags.Ephemeral
         });
         return;
@@ -969,7 +946,6 @@ function registerTrialInteractions(client, config, permissionPolicy) {
 module.exports = {
   createNeophytePanel,
   createAdvancedPanel,
-  createOfficerPanel,
   createTrialModal,
   registerTrialInteractions
 };
