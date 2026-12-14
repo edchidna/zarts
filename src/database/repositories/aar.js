@@ -70,7 +70,6 @@ async function createAarReport(input) {
           reportId,
           file.attachmentId || null,
           file.fileName,
-          file.attachmentId || null,
           file.fileUrl,
           file.contentType || null,
           Number.isInteger(file.fileSize) ? file.fileSize : null
@@ -128,6 +127,7 @@ async function updateAarEvidenceArchive(reportId, archivedFiles) {
           WHERE report_id = ? AND file_name = ?
         `,
         args: [
+          file.attachmentId || null,
           file.fileUrl,
           file.contentType || null,
           Number.isInteger(file.fileSize) ? file.fileSize : null,
