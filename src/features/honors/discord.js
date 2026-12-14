@@ -1,5 +1,9 @@
 'use strict';
 
+const { registerInteractionHandler } = require('../../discord/interaction-router');
+
+const { MessageFlags } = require('discord.js');
+
 const {
   getHonorByKey,
   getActiveHonorAwards,
@@ -18,7 +22,7 @@ function honorLabel(honor) {
 }
 
 function registerHonorCommands(client, permissionPolicy) {
-  client.on('interactionCreate', async interaction => {
+  registerInteractionHandler(client, async interaction => {
     if (!interaction.isChatInputCommand() || interaction.commandName !== 'honor') return;
 
     try {
@@ -32,13 +36,13 @@ function registerHonorCommands(client, permissionPolicy) {
         const target = interaction.options.getUser('member', true);
         const honorKey = interaction.options.getString('honor', true);
         if (target.bot) {
-          await interaction.reply({ content: 'Bot accounts cannot receive Honors.', ephemeral: true });
+          await interaction.reply({ content: 'Bot accounts cannot receive Honors.', flags: MessageFlags.Ephemeral });
           return;
         }
 
         const honor = await getHonorByKey(honorKey);
         if (!honor) {
-          await interaction.reply({ content: 'That Honor slot does not exist.', ephemeral: true });
+          await interaction.reply({ content: 'That Honor slot does not exist.', flags: MessageFlags.Ephemeral });
           return;
         }
 
@@ -47,7 +51,7 @@ function registerHonorCommands(client, permissionPolicy) {
         } catch {
           await interaction.reply({
             content: 'Only current Chapter members can receive Honors.',
-            ephemeral: true
+            flags: MessageFlags.Ephemeral
           });
           return;
         }
@@ -71,7 +75,7 @@ function registerHonorCommands(client, permissionPolicy) {
         const honorKey = interaction.options.getString('honor', true);
         const honor = await getHonorByKey(honorKey);
         if (!honor) {
-          await interaction.reply({ content: 'That Honor slot does not exist.', ephemeral: true });
+          await interaction.reply({ content: 'That Honor slot does not exist.', flags: MessageFlags.Ephemeral });
           return;
         }
 
@@ -103,7 +107,7 @@ function registerHonorCommands(client, permissionPolicy) {
 
         await interaction.reply({
           content: content || 'No Honor slots are configured.',
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
           allowedMentions: { parse: [] }
         });
         return;
@@ -122,7 +126,7 @@ function registerHonorCommands(client, permissionPolicy) {
 
         await interaction.reply({
           content: `**Honor History — <@${target.id}>**\n${content}`,
-          ephemeral: true,
+          flags: MessageFlags.Ephemeral,
           allowedMentions: { parse: [] }
         });
         return;
@@ -134,7 +138,7 @@ function registerHonorCommands(client, permissionPolicy) {
         const renamed = await renameHonor(honorKey, displayName, interaction.user.id);
         await interaction.reply({
           content: renamed ? `Honor slot ${honorKey} is now named **${displayName}**.` : 'That Honor slot does not exist.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -144,7 +148,7 @@ function registerHonorCommands(client, permissionPolicy) {
         await setHonorLayout(mode, interaction.user.id);
         await interaction.reply({
           content: `Honor layout mode set to **${mode}**.`,
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
       }
     } catch (error) {
@@ -152,7 +156,7 @@ function registerHonorCommands(client, permissionPolicy) {
       if (!interaction.replied && !interaction.deferred) {
         await interaction.reply({
           content: 'The Honor command could not be completed.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         }).catch(() => {});
       }
     }
