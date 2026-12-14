@@ -38,7 +38,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: 'file::memory:' });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022', '023']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022', '023', '024']);
 
     const escalationChannels = [];
     const escalationResult = await runPendingAarEscalation({
@@ -236,6 +236,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     await ensureMember('points-adjustment-test', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('neophyte-test', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('neophyte-shared', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await ensureMember('neophyte-brother', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('submitter-leaves', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('veteran-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
     await ensureMember('officer-candidate', 'guild-1', '2026-01-01T00:00:00.000Z');
@@ -840,9 +841,9 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       const trialId = await trials.createTrialSubmission({
         trialSystem: 'neophyte',
         trialKey,
-        submitterId: 'neophyte-test',
+        submitterId: 'submitter',
         completerIds: ['neophyte-test'],
-        participantIds: [],
+        participantIds: ['neophyte-test', 'neophyte-brother'],
         details: {},
         evidence: [{
           fileName: `${trialKey}.png`,
@@ -850,18 +851,30 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
           fileSize: 100
         }]
       });
+      if (trialKey === 'trial_1') {
+        const selfReview = await trials.reviewTrialSubmission({
+          submissionId: trialId,
+          reviewerId: 'submitter',
+          decision: 'approved',
+          roleIds,
+          brotherhoodMemberRoleStatuses: { 'neophyte-brother': false }
+        });
+        assert.equal(selfReview.status, 'self_review');
+      }
       const trialReview = await trials.reviewTrialSubmission({
         submissionId: trialId,
-        reviewerId: trialKey === 'trial_1' ? 'neophyte-test' : 'reviewer',
+        reviewerId: 'reviewer',
         decision: 'approved',
         roleIds,
-        approverRankName: trialKey === 'trial_1' ? null : 'High Officer'
+        approverRankName: 'High Officer',
+        brotherhoodMemberRoleStatuses: { 'neophyte-brother': false }
       });
       assert.equal(trialReview.status, 'approved');
       if (trialKey === 'trial_3') {
         assert.deepEqual(trialReview.graduatedUserIds, ['neophyte-test']);
       }
     }
+    assert.equal(await getMemberAarPoints('neophyte-brother'), 6);
     const graduated = await database.execute({
       sql: "SELECT main_rank_key FROM members WHERE user_id = 'neophyte-test'"
     });
@@ -939,7 +952,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       trialKey: 'trial_1',
       submitterId: 'submitter-leaves',
       completerIds: ['submitter-leaves', 'neophyte-shared'],
-      participantIds: ['neophyte-shared'],
+      participantIds: ['submitter-leaves', 'neophyte-shared', 'neophyte-brother'],
       evidence: [{
         fileName: 'shared-trial.png',
         fileUrl: 'https://example.invalid/shared-trial.png',
@@ -951,7 +964,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       reviewerId: 'reviewer',
       decision: 'approved',
       roleIds,
-      approverRankName: 'High Officer'
+      approverRankName: 'High Officer',
+      brotherhoodMemberRoleStatuses: { 'neophyte-brother': false }
     });
 
     const activeEvent = await doubleAar.startDoubleAarEvent({
