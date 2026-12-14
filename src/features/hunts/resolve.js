@@ -1,11 +1,15 @@
 'use strict';
 
+const { registerInteractionHandler } = require('../../discord/interaction-router');
+
+const { MessageFlags } = require('discord.js');
+
 const { resolveHuntRewardConflict } = require('./rewards');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
 const { denyInteraction } = require('../../permissions/denial');
 
 function registerHuntRewardResolution(client, permissionPolicy) {
-  client.on('interactionCreate', async interaction => {
+  registerInteractionHandler(client, async interaction => {
     if (!interaction.isChatInputCommand() || interaction.commandName !== 'hunt-reward') return;
 
     try {
@@ -23,12 +27,12 @@ function registerHuntRewardResolution(client, permissionPolicy) {
       if (target.bot) {
         await interaction.reply({
           content: 'Bot accounts cannot receive Hunt reward roles.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
 
-      await interaction.deferReply({ ephemeral: true });
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
       const result = await resolveHuntRewardConflict({
         guild: interaction.guild,
         submissionId,
@@ -58,7 +62,7 @@ function registerHuntRewardResolution(client, permissionPolicy) {
       if (!interaction.replied && !interaction.deferred) {
         await interaction.reply({
           content: 'The Hunt reward resolution could not be completed.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         }).catch(() => {});
       } else if (interaction.deferred) {
         await interaction.editReply({
