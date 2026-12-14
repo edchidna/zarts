@@ -94,6 +94,9 @@ function buildCommands() {
       .setName('advanced-trials-panel')
       .setDescription('Publish the Advanced Trials panel.'),
     new SlashCommandBuilder()
+      .setName('officer-trials-panel')
+      .setDescription('Publish the separate Officer Trials panel.'),
+    new SlashCommandBuilder()
       .setName('orduhistory')
       .setDescription('View a Chapter member’s OrduHistory profile.')
       .addUserOption(option =>
