@@ -1,6 +1,7 @@
 'use strict';
 
 const OPERATIONS_DIFFICULTY_POINTS = Object.freeze({
+  Average: 1,
   Substantial: 2,
   Ruthless: 3,
   Lethal: 4,
