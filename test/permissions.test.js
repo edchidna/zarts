@@ -77,6 +77,7 @@ test('Honor and AAR review permissions follow the approved Chapter hierarchy', (
   assert.equal(policy.canManageHonorSettings(member('nco-user', ['nco'])), false);
   assert.equal(policy.canManageHonorSettings(member('admin-user', ['admin'])), true);
   assert.equal(policy.canReviewAar(member('nco-user', ['nco'])), true);
+  assert.equal(policy.canReviewNeophyteTrial(member('nco-user', ['nco'])), true);
   assert.equal(policy.canReviewAar(member('aux-user', ['aux'])), false);
   assert.equal(policy.canReviewAar(member('high-user', ['high'])), true);
   assert.equal(policy.canReviewAar(member('admin-user', ['admin'])), true);
