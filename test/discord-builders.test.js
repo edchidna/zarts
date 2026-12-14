@@ -13,6 +13,11 @@ const {
   createTrialModal
 } = require('../src/features/trials/discord');
 const { createHuntModal } = require('../src/features/hunts/discord');
+const {
+  buildAarReviewCard,
+  buildTrialReviewCard,
+  buildHuntReviewCard
+} = require('../src/discord/review-cards');
 
 test('all deployed slash commands serialize successfully', () => {
   const commands = buildCommands();
@@ -117,6 +122,106 @@ test('Advanced and Officer Trial modals serialize with the agreed fields', () =>
     'trial_squad',
     'trial_evidence'
   ]);
+});
+
+
+test('all review categories build Servitor-style Components V2 cards with inline evidence galleries', () => {
+  const evidence = ['proof-1.png', 'proof-2.png'];
+  const aar = buildAarReviewCard({
+    report: {
+      id: 12,
+      game_mode: 'operations',
+      created_at: '2026-12-15 10:00:00',
+      submitter_id: 'submitter',
+      details_json: JSON.stringify({
+        operation: 'Inferno',
+        difficulty: 'Absolute',
+        geneSeed: 'Yes',
+        armouryData: 2
+      }),
+      points_per_participant: 8
+    },
+    participantIds: ['submitter', 'brother'],
+    evidence
+  }).toJSON();
+
+  const neophyte = buildTrialReviewCard({
+    submission: {
+      id: 13,
+      trial_system: 'neophyte',
+      trial_key: 'trial_1',
+      submitter_id: 'submitter',
+      details_json: '{}',
+      points_per_applicant: 0
+    },
+    completerIds: ['applicant'],
+    participantIds: ['applicant', 'brother'],
+    brotherhoodMemberIds: ['brother'],
+    evidence
+  }).toJSON();
+
+  const advanced = buildTrialReviewCard({
+    submission: {
+      id: 14,
+      trial_system: 'advanced',
+      trial_key: 'bladeguard_chaos',
+      submitter_id: 'applicant',
+      details_json: JSON.stringify({ operation: 'Vox Liberatis', damage: 0 }),
+      points_per_applicant: 10
+    },
+    completerIds: ['applicant'],
+    participantIds: ['applicant', 'brother'],
+    brotherhoodMemberIds: ['brother'],
+    evidence
+  }).toJSON();
+
+  const officer = buildTrialReviewCard({
+    submission: {
+      id: 15,
+      trial_system: 'officer',
+      trial_key: 'sergeant',
+      submitter_id: 'applicant',
+      details_json: JSON.stringify({ operation: 'Inferno', incapacitations: 0 }),
+      points_per_applicant: 8
+    },
+    completerIds: ['applicant'],
+    participantIds: ['applicant', 'brother'],
+    brotherhoodMemberIds: ['brother'],
+    evidence
+  }).toJSON();
+
+  const hunt = buildHuntReviewCard({
+    submission: {
+      id: 16,
+      challenge_key: 'test_hunt',
+      submitter_id: 'submitter',
+      details_json: JSON.stringify({ result: 'Complete' }),
+      points_per_participant: 5,
+      double_aar_applied: 0,
+      safety_flag: null,
+      reward_role_id: null
+    },
+    challenge: {
+      name: 'Test Hunt',
+      requirements: ['Complete the challenge']
+    },
+    participantIds: ['submitter'],
+    completerIds: ['submitter'],
+    evidence
+  }).toJSON();
+
+  for (const card of [aar, neophyte, advanced, officer, hunt]) {
+    assert.equal(card.type, 17);
+    assert.ok(card.components.some(component => component.type === 12));
+    const text = card.components
+      .filter(component => component.type === 10)
+      .map(component => component.content)
+      .join('\n');
+    assert.match(text, /PENDING REVIEW/);
+    assert.match(text, /Evidence/);
+    assert.doesNotMatch(text, /SERVITOR/);
+  }
+  assert.match(officer.components.filter(component => component.type === 10).map(component => component.content).join('\n'), /OFFICER TRIAL/);
 });
 
 test('optional Hunt participants are not required in the modal', () => {
