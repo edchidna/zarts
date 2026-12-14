@@ -278,7 +278,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
       throw new TypeError('Choose a valid Absolute Operation before opening the Sergeant Trial form.');
     }
     components.push(
-      textField('trial_incapacitations', 'Incapacitations per Participant', 'Enter one number per Brotherhood Member, separated by commas. Maximum 2 per Brotherhood Member.', 'Example: 1,0,2'),
+      textField('trial_incapacitations', 'Incapacitations per Participant', 'Enter one number for each participant, including yourself. Maximum 2 each.', 'Example: 1,0,2'),
       selectField('trial_gene_seed', 'Gene Seed', ['Yes', 'No']),
       selectField('trial_armoury_data', 'Armoury Data', ['0', '1', '2', '3']),
       userField('trial_squad', 'Brotherhood Members', 1, 2, 'Sergeant Trial requires a duo or trio.'),
@@ -287,7 +287,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
   } else if (trialKey === 'veteran_sergeant') {
     components.push(
       selectField('trial_operation', 'Absolute Chaos Operation', CHAOS_OPERATION_NAMES),
-      textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter three numbers, one per brother, separated by commas. Maximum 1 each.', 'Example: 1,0,0'),
+      textField('trial_incapacitations', 'Incapacitations per Participant', 'Enter one number for each participant, including yourself. Maximum 1 each.', 'Example: 1,0,0'),
       userField('trial_squad', 'Brotherhood Members', 2, 2, 'Veteran Sergeant Trial requires a full three-member White Scars team.'),
       evidenceField()
     );
