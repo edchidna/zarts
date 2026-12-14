@@ -1,12 +1,15 @@
 'use strict';
 
-const { Events } = require('discord.js');
+const { Events, MessageFlags } = require('discord.js');
 const {
   getHuntSubmissionByMessageId,
+  getHuntReviewDataByMessageId,
   reviewHuntSubmission
 } = require('../../database/repositories/hunts');
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { reconcileApprovedHuntReward } = require('../../features/hunts/rewards');
+const { getHuntChallenge } = require('../../features/hunts/catalogue');
+const { buildHuntReviewCard, formatPoints } = require('../review-cards');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -100,27 +103,56 @@ function registerHuntReview(client, { config, permissionPolicy }) {
       const pointLines = result.participants
         .filter(item => item.pointsAwarded && item.pointChange)
         .map(item =>
-          `<@${item.userId}>: ${formatPoints(item.pointChange.previousTotal)} → ${formatPoints(item.pointChange.newTotal)}`
+          `<@${item.userId}>: ${formatPoints(item.pointChange.previousTotal)} → ${formatPoints(item.pointChange.newTotal)} (+${formatPoints(item.pointChange.awardedPoints)} AAR Points)`
         );
-      const pointText = pointLines.length
-        ? `\n**AAR Points (old → new):**\n${pointLines.join('\n')}`
-        : '';
-      const safetyText = result.safetyFlag
-        ? '\n**Safety flag:** This submission had a completer-overlap warning and was reviewed manually.'
-        : '';
-      const duplicateAwardText = duplicatePointsCount || duplicateRewardsCount
-        ? `\n**Duplicate protection:** ${duplicatePointsCount} participant(s) received no repeat AAR Points; ${duplicateRewardsCount} completer(s) received no repeat reward role.`
-        : '';
-      const rewardText = conflictCount
-        ? `\n**Reward follow-up:** ${conflictCount} role discrepancy/failure alert(s) were sent to NCO Review. No questionable role was removed automatically.`
-        : '';
+      const reviewResult = [
+        `**Decision:** ${decision.toUpperCase()}`,
+        `**Reviewer:** <@${user.id}>`,
+        `**Reviewed:** <t:${Math.floor(Date.now() / 1000)}:F>`,
+        ...(decision === 'approved'
+          ? [
+              `**AAR Points Awarded to ${pointsAwardedCount} eligible participant(s)**`,
+              pointLines.join('\n') || 'No AAR Points were awarded.',
+              result.safetyFlag ? '**Safety flag:** Completer overlap was reviewed manually.' : '',
+              duplicatePointsCount || duplicateRewardsCount
+                ? `**Duplicate protection:** ${duplicatePointsCount} participant(s) received no repeat AAR Points; ${duplicateRewardsCount} completer(s) received no repeat reward role.`
+                : '',
+              conflictCount
+                ? `**Reward follow-up:** ${conflictCount} role discrepancy/failure alert(s) were sent to NCO Review.`
+                : ''
+            ]
+          : [
+              'No AAR Points or reward roles were awarded.',
+              result.safetyFlag ? '**Safety flag:** Completer overlap was reviewed manually.' : ''
+            ])
+      ].filter(Boolean).join('\n');
 
-      await message.reply({
-        content: decision === 'approved'
-          ? `Hunt #${submission.id} approved by <@${user.id}>. AAR Points were awarded to ${pointsAwardedCount} eligible participant(s).${pointText}${safetyText}${duplicateAwardText}${rewardText}`
-          : `Hunt #${submission.id} rejected by <@${user.id}>. No AAR Points or reward roles were awarded.${safetyText}`,
-        allowedMentions: { parse: [], users: [user.id] }
-      });
+      try {
+        const reviewData = await getHuntReviewDataByMessageId(message.id);
+        const evidence = [...message.attachments.values()].map(file => ({
+          id: file.id,
+          name: file.name,
+          url: file.url
+        }));
+        const card = buildHuntReviewCard({
+          submission: reviewData || submission,
+          challenge: getHuntChallenge(submission.challenge_key),
+          participantIds: reviewData?.participantIds || [],
+          completerIds: reviewData?.completerIds || [],
+          evidence,
+          status: decision,
+          reviewResult
+        });
+        await message.edit({
+          flags: MessageFlags.IsComponentsV2,
+          components: [card],
+          attachments: evidence.map(file => ({ id: file.id })),
+          allowedMentions: { parse: [] }
+        });
+        await message.reactions.removeAll().catch(() => {});
+      } catch (editError) {
+        console.error(`Could not update Hunt #${submission.id} review card after decision:`, editError);
+      }
     } catch (error) {
       console.error('Hunt review reaction could not be processed:', error);
     }
