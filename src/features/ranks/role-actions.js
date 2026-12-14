@@ -7,7 +7,8 @@ const {
   updateRoleAction
 } = require('../../database/repositories/role-actions');
 
-async function applyRoleAction({ guild, action }) {
+async function applyRoleAction({ guild, action, testMode = false }) {
+  if (testMode) return { status: 'blocked_test_mode', userId: String(action.user_id), actionType: action.action_type };
   try {
     const member = await guild.members.fetch(String(action.user_id));
     const role = await guild.roles.fetch(String(action.role_id));
@@ -35,7 +36,8 @@ async function applyRoleAction({ guild, action }) {
   }
 }
 
-async function syncPendingRoleActions(client, guildId, userId = null) {
+async function syncPendingRoleActions(client, guildId, userId = null, testMode = false) {
+  if (testMode) return [];
   const guild = await client.guilds.fetch(guildId);
   const actions = await getPendingRoleActions(userId);
   const groups = new Map();
