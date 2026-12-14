@@ -1,6 +1,9 @@
 'use strict';
 
+const { registerInteractionHandler } = require('../../discord/interaction-router');
+
 const {
+  MessageFlags,
   ActionRowBuilder,
   EmbedBuilder,
   FileUploadBuilder,
@@ -245,7 +248,7 @@ function calculateHuntPoints(challenge, details, participantCount, doubleAar) {
 }
 
 async function submitHunt(interaction, config, challenge) {
-  await interaction.deferReply({ ephemeral: true });
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
     validateChallenge(challenge);
@@ -379,21 +382,21 @@ async function submitHunt(interaction, config, challenge) {
 }
 
 function registerHuntInteractions(client, config) {
-  client.on('interactionCreate', async interaction => {
+  registerInteractionHandler(client, async interaction => {
     try {
       if (interaction.isButton() && interaction.customId === 'zarts_aar_hunts') {
         const challenges = getConfiguredChallenges();
         if (challenges.length === 0) {
           await interaction.reply({
             content: 'The White Scars Hunt catalogue is currently empty. New Hunt challenges will be added with their own approved requirements and rewards.',
-            ephemeral: true
+            flags: MessageFlags.Ephemeral
           });
           return;
         }
         await interaction.reply({
           content: '**Choose a Hunt challenge**',
           components: [createHuntMenu()],
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -401,7 +404,7 @@ function registerHuntInteractions(client, config) {
       if (interaction.isStringSelectMenu() && interaction.customId === 'zarts_hunt_challenge') {
         const challenge = getConfiguredChallenges().find(item => item.key === interaction.values[0]);
         if (!challenge) {
-          await interaction.reply({ content: 'That Hunt challenge is no longer configured.', ephemeral: true });
+          await interaction.reply({ content: 'That Hunt challenge is no longer configured.', flags: MessageFlags.Ephemeral });
           return;
         }
         await interaction.showModal(createHuntModal(challenge));
@@ -412,7 +415,7 @@ function registerHuntInteractions(client, config) {
         const challengeKey = interaction.customId.split(':')[1];
         const challenge = getConfiguredChallenges().find(item => item.key === challengeKey);
         if (!challenge) {
-          await interaction.reply({ content: 'That Hunt challenge is no longer configured.', ephemeral: true });
+          await interaction.reply({ content: 'That Hunt challenge is no longer configured.', flags: MessageFlags.Ephemeral });
           return;
         }
         await submitHunt(interaction, config, challenge);
@@ -422,7 +425,7 @@ function registerHuntInteractions(client, config) {
       if (!interaction.replied && !interaction.deferred) {
         await interaction.reply({
           content: 'The Hunt interaction could not be completed. Please try again.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         }).catch(() => {});
       }
     }
