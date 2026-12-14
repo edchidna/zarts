@@ -1,6 +1,9 @@
 'use strict';
 
+const { registerInteractionHandler } = require('../../discord/interaction-router');
+
 const {
+  MessageFlags,
   ActionRowBuilder,
   ButtonBuilder,
   ButtonStyle,
@@ -261,7 +264,7 @@ function formatPoints(value) {
 }
 
 async function submitAar(interaction, mode, difficulty, config) {
-  await interaction.deferReply({ ephemeral: true });
+  await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   let reportId = null;
   let reviewMessage = null;
@@ -392,7 +395,7 @@ const { isCommandAllowed } = require('../../permissions/command-permissions');
 const { denyInteraction } = require('../../permissions/denial');
 
 function registerAarInteractions(client, config, permissionPolicy) {
-  client.on('interactionCreate', async interaction => {
+  registerInteractionHandler(client, async interaction => {
     try {
       if (interaction.isChatInputCommand() && interaction.commandName === 'aar-panel') {
         if (!isCommandAllowed(interaction, permissionPolicy)) {
@@ -401,28 +404,20 @@ function registerAarInteractions(client, config, permissionPolicy) {
         }
         const reportChannelId = config.channels.report;
         if (!reportChannelId) {
-          await interaction.reply({ content: 'The AAR report channel is not configured.', ephemeral: true });
+          await interaction.reply({ content: 'The AAR report channel is not configured.', flags: MessageFlags.Ephemeral });
           return;
         }
         const channel = await interaction.guild.channels.fetch(reportChannelId);
         if (!channel?.isTextBased() || !channel.isSendable()) {
-          await interaction.reply({ content: 'The configured AAR report channel is unavailable.', ephemeral: true });
+          await interaction.reply({ content: 'The configured AAR report channel is unavailable.', flags: MessageFlags.Ephemeral });
           return;
         }
         await channel.send(createPanel());
-        await interaction.reply({ content: `The AAR panel was published in <#${reportChannelId}>.`, ephemeral: true });
+        await interaction.reply({ content: `The AAR panel was published in <#${reportChannelId}>.`, flags: MessageFlags.Ephemeral });
         return;
       }
 
       if (interaction.isButton()) {
-        if (interaction.customId === 'zarts_aar_hunts') {
-          await interaction.reply({
-            content: 'The White Scars Hunt catalogue is currently empty. New Hunt challenges will be added with their own approved requirements and rewards.',
-            ephemeral: true
-          });
-          return;
-        }
-
         const buttonModes = {
           zarts_aar_operations: 'operations',
           zarts_aar_stratagems: 'stratagems',
@@ -443,7 +438,7 @@ function registerAarInteractions(client, config, permissionPolicy) {
           await interaction.reply({
             content: `**Select ${mode[0].toUpperCase() + mode.slice(1)} Difficulty**`,
             components: [createDifficultyMenu(mode, points)],
-            ephemeral: true
+            flags: MessageFlags.Ephemeral
           });
         }
         return;
@@ -458,7 +453,7 @@ function registerAarInteractions(client, config, permissionPolicy) {
         };
         const difficulty = interaction.values[0];
         if (!validPoints[mode] || !Object.hasOwn(validPoints[mode], difficulty)) {
-          await interaction.reply({ content: 'That difficulty selection is invalid. Start again from the AAR panel.', ephemeral: true });
+          await interaction.reply({ content: 'That difficulty selection is invalid. Start again from the AAR panel.', flags: MessageFlags.Ephemeral });
           return;
         }
         await interaction.showModal(createAarModal(mode, difficulty));
@@ -469,7 +464,7 @@ function registerAarInteractions(client, config, permissionPolicy) {
         const [, , , mode, difficultyValue] = interaction.customId.split('_');
         const difficulty = difficultyValue === 'none' ? null : difficultyValue;
         if (!['operations', 'stratagems', 'siege', 'pvp'].includes(mode)) {
-          await interaction.reply({ content: 'This AAR form is invalid. Please start again.', ephemeral: true });
+          await interaction.reply({ content: 'This AAR form is invalid. Please start again.', flags: MessageFlags.Ephemeral });
           return;
         }
         await submitAar(interaction, mode, difficulty, config);
@@ -477,7 +472,7 @@ function registerAarInteractions(client, config, permissionPolicy) {
     } catch (error) {
       console.error('AAR interaction failed:', error);
       if (!interaction.replied && !interaction.deferred) {
-        await interaction.reply({ content: 'The AAR interaction could not be completed. Please try again later.', ephemeral: true }).catch(() => {});
+        await interaction.reply({ content: 'The AAR interaction could not be completed. Please try again later.', flags: MessageFlags.Ephemeral }).catch(() => {});
       }
     }
   });
