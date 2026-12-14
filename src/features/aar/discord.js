@@ -36,7 +36,7 @@ const {
   PVP_GAME_MODES
 } = require('./scoring');
 const { prepareEvidenceFiles } = require('./evidence');
-s=s.replace("const { prepareEvidenceFiles } = require('./evidence');","const { prepareEvidenceFiles } = require('./evidence');\nconst { buildAarReviewCard } = require('../../discord/review-cards');");
+const { buildAarReviewCard } = require('../../discord/review-cards');
 
 const OPERATIONS = [
   'Inferno',
