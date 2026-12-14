@@ -295,7 +295,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
         ? `zarts_trial_submit:${system}:${trialKey}:${operationType}`
         : `zarts_trial_submit:${system}:${trialKey}`
     )
-    .setTitle(`${system === 'neophyte' ? 'Neophyte' : system === 'officer' ? 'Officer' : 'Advanced'} Trial Submission${eligibilityBypass ? ' (Eligibility Override)' : ''}`);
+    .setTitle(`${system === 'neophyte' ? 'Neophyte' : system === 'officer' ? 'Officer' : 'Advanced'} Trial Submission`);
   modal.addLabelComponents(...components);
   return modal;
 }
