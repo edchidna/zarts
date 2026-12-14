@@ -195,7 +195,7 @@ function createOfficerPanel() {
   return { embeds: [embed], components: [row] };
 }
 
-function createOfficerTrialMenu() {function createOfficerTrialMenu() {
+function createOfficerTrialMenu() {
   const menu = new StringSelectMenuBuilder()
     .setCustomId('zarts_officer_trial_select')
     .setPlaceholder('Choose an Officer Trial')
@@ -292,18 +292,6 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
     components.push(
       textField('trial_waves', 'Waves Completed', 'Lieutenant Trial requires at least 25 waves on Absolute Siege.'),
       userField('trial_squad', 'Brotherhood Members', 0, 2, 'The applicant must personally complete at least 25 waves.'),
-      evidenceField()
-    );  } else if (trialKey === 'veteran_sergeant') {
-    components.push(
-      selectField('trial_operation', 'Absolute Chaos Operation', CHAOS_OPERATION_NAMES),
-      textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter three numbers, one per brother, separated by commas. Maximum 1 each.', 'Example: 1,0,0'),
-      userField('trial_squad', 'Squad Members', 2, 2, 'Veteran Sergeant Trial requires a full three-member White Scars squad.'),
-      evidenceField()
-    );
-  } else if (trialKey === 'lieutenant') {
-    components.push(
-      textField('trial_waves', 'Waves Completed', 'Lieutenant Trial requires at least 25 waves on Absolute Siege.'),
-      userField('trial_squad', 'Squad Members', 0, 2, 'The applicant must personally complete at least 25 waves.'),
       evidenceField()
     );
   } else if (trialKey.startsWith('khan_')) {
