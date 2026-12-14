@@ -1,10 +1,13 @@
 'use strict';
 
+const { registerInteractionHandler } = require('./discord/interaction-router');
+
 const {
   Client,
   Events,
   GatewayIntentBits,
-  Partials
+  Partials,
+  MessageFlags
 } = require('discord.js');
 
 const { loadConfig } = require('./config/env');
@@ -83,7 +86,7 @@ async function start() {
     console.log(`Zarts is online as ${readyClient.user.tag}.`);
   });
 
-  client.on(Events.InteractionCreate, async interaction => {
+  registerInteractionHandler(client, async interaction => {
     if (!interaction.isChatInputCommand()) return;
     if (['aar-panel', 'aarpoint', 'promotion', 'auditlog', 'double-aarpoints', 'honor', 'neophyte-trials-panel', 'advanced-trials-panel', 'hunt-reward'].includes(interaction.commandName)) return;
 
@@ -95,7 +98,7 @@ async function start() {
     if (interaction.commandName === 'ping') {
       await interaction.reply({
         content: 'Zarts is online.',
-        ephemeral: true
+        flags: MessageFlags.Ephemeral
       });
       return;
     }
@@ -103,7 +106,7 @@ async function start() {
     if (interaction.commandName === 'help') {
       await interaction.reply({
         embeds: [buildHelpEmbed(interaction.member, permissionPolicy)],
-        ephemeral: true
+        flags: MessageFlags.Ephemeral
       });
       return;
     }
