@@ -150,7 +150,8 @@ function registerHuntReview(client, { config, permissionPolicy }) {
         await message.edit({
           flags: MessageFlags.IsComponentsV2,
           components: [card],
-          attachments: attachedEvidence.map(file => ({ id: file.id })),
+          // Preserve the original evidence attachments when the final card is edited.
+          attachments: evidence.filter(file => file.id).map(file => ({ id: file.id })),
           allowedMentions: { parse: [] }
         });
         await message.reactions.removeAll().catch(() => {});
