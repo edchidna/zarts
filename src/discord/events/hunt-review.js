@@ -9,7 +9,7 @@ const {
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { reconcileApprovedHuntReward } = require('../../features/hunts/rewards');
 const { getHuntChallenge } = require('../../features/hunts/catalogue');
-const { buildHuntReviewCard, formatPoints } = require('../review-cards');
+const { buildHuntReviewCard } = require('../review-cards');
 
 async function removeReaction(reaction, userId) {
   try {
