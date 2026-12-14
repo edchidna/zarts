@@ -10,6 +10,7 @@ const { recordAuditEvent } = require('../../database/repositories/audit');
 const { reconcileApprovedHuntReward } = require('../../features/hunts/rewards');
 const { getHuntChallenge } = require('../../features/hunts/catalogue');
 const { buildHuntReviewCard } = require('../review-cards');
+const { restoreReviewEvidenceAttachmentIds } = require('../review-evidence');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -134,7 +135,7 @@ function registerHuntReview(client, { config, permissionPolicy }) {
           name: file.name,
           url: file.url
         }));
-        const storedEvidence = reviewData?.evidence || [];
+        const storedEvidence = restoreReviewEvidenceAttachmentIds(message, reviewData?.evidence || []);
         const attachmentsMatch = attachedEvidence.length === storedEvidence.length &&
           attachedEvidence.every((file, index) => file.name === storedEvidence[index].name);
         const evidence = attachmentsMatch ? attachedEvidence : (storedEvidence.length ? storedEvidence : attachedEvidence);
