@@ -37,6 +37,7 @@ const {
 } = require('./scoring');
 const { prepareEvidenceFiles } = require('./evidence');
 const { buildAarReviewCard } = require('../../discord/review-cards');
+const { fetchReviewEvidenceAttachments } = require('../../discord/review-evidence');
 
 const OPERATIONS = [
   'Inferno',
@@ -356,19 +357,18 @@ async function submitAar(interaction, mode, difficulty, config) {
       allowedMentions: { parse: [] }
     });
 
-    const attachedEvidence = [...reviewMessage.attachments.values()];
-    const attachmentsMatch = attachedEvidence.length === preparedFiles.length &&
-      attachedEvidence.every((file, index) => file.name === preparedFiles[index].name);
-    if (!attachmentsMatch) {
-      await reviewMessage.delete().catch(() => {});
-      throw new Error('The original evidence attachments could not be verified on the AAR review card.');
-    }
+    const attachedEvidence = await fetchReviewEvidenceAttachments(
+      reviewChannel,
+      reviewMessage,
+      preparedFiles,
+      'AAR'
+    );
 
-    await updateAarEvidenceArchive(reportId, attachedEvidence.map((file, index) => ({
-      fileName: preparedFiles[index].name,
+    await updateAarEvidenceArchive(reportId, attachedEvidence.map(file => ({
+      fileName: file.name,
       fileUrl: file.url,
-      contentType: file.contentType || preparedFiles[index].contentType,
-      fileSize: file.size || preparedFiles[index].size
+      contentType: file.contentType,
+      fileSize: file.size
     })));
     await attachAarReviewReferences(reportId, {
       messageId: reviewMessage.id,
