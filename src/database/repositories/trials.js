@@ -173,12 +173,13 @@ async function getTrialReviewDataByMessageId(messageId) {
   const submission = await getTrialSubmissionByMessageId(messageId);
   if (!submission) return null;
   const evidenceResult = await execute({
-    sql: 'SELECT file_name, file_url, content_type, file_size FROM trial_evidence WHERE submission_id = ? ORDER BY rowid',
+    sql: 'SELECT attachment_id, file_name, file_url, content_type, file_size FROM trial_evidence WHERE submission_id = ? ORDER BY rowid',
     args: [Number(submission.id)]
   });
   return {
     ...submission,
     evidence: evidenceResult.rows.map(row => ({
+      id: row.attachment_id,
       name: row.file_name,
       url: row.file_url,
       contentType: row.content_type,
