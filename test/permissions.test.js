@@ -63,8 +63,8 @@ test('Double AAR accepts Great Khan, authorized user, or configured authorized r
 test('trial reviewer authorities remain separate', () => {
   const policy = createPermissionPolicy(config);
   assert.equal(policy.canReviewBattleLineTrial(member('nco-user', ['nco'])), true);
-  assert.equal(policy.canReviewVeteranEliteTrial(member('nco-user', ['nco'])), false);
-  assert.equal(policy.canReviewVeteranEliteTrial(member('spear-user')), true);
+  assert.equal(policy.canReviewVeteranEliteTrial(member('nco-user', ['nco'])), true);
+  assert.equal(policy.canReviewVeteranEliteTrial(member('spear-user')), false);
 });
 
 test('Honor and AAR review permissions follow the approved Chapter hierarchy', () => {
@@ -83,6 +83,10 @@ test('Honor and AAR review permissions follow the approved Chapter hierarchy', (
   assert.equal(policy.canReviewAar(member('admin-user', ['admin'])), true);
   assert.equal(policy.canReviewAar(member('khan-user', ['great'])), true);
   assert.equal(policy.canReviewAar(member('ordinary-user')), false);
+  assert.equal(policy.canReviewAar({
+    ...member('discord-admin'),
+    permissions: { has: () => true }
+  }), true);
 });
 
 test('only High Officer and above can resolve Hunt reward discrepancies', () => {
