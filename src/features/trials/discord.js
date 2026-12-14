@@ -275,7 +275,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
       throw new TypeError('Choose a valid Absolute Operation before opening the Sergeant Trial form.');
     }
     components.push(
-      textField('trial_incapacitations', 'Incapacitations per Brother', 'Enter one number per Brotherhood Member, separated by commas. Maximum 2 per Brotherhood Member.', 'Example: 1,0,2'),
+      textField('trial_incapacitations', 'Incapacitations per Participant', 'Enter one number per Brotherhood Member, separated by commas. Maximum 2 per Brotherhood Member.', 'Example: 1,0,2'),
       selectField('trial_gene_seed', 'Gene Seed', ['Yes', 'No']),
       selectField('trial_armoury_data', 'Armoury Data', ['0', '1', '2', '3']),
       userField('trial_squad', 'Brotherhood Members', 1, 2, 'Sergeant Trial requires a duo or trio.'),
@@ -331,7 +331,7 @@ function parseIncapacitations(value, participantCount, maximum) {
     throw new TypeError(`Enter exactly ${participantCount} whole-number incapacitation value(s), separated by commas.`);
   }
   if (counts.some(item => Number(item) > maximum)) {
-    throw new TypeError(`Each brother may have no more than ${maximum} incapacitation(s).`);
+    throw new TypeError(`Each participant may have no more than ${maximum} incapacitation(s).`);
   }
   return counts.map(Number);
 }
@@ -497,8 +497,8 @@ async function publishTrialSubmission(interaction, config, system, trialKey, com
       `**Trial Completers:** ${completerIds.map(id => `<@${id}>`).join(', ') || 'Applicant only'}`,
       ...(system === 'neophyte'
         ? [`**Brotherhood Members:** ${participantIds.filter(id => !completerIds.includes(id)).map(id => `<@${id}>`).join(', ')}`,
-           '**Saga Points:** 2 per eligible Brotherhood Member (checked at approval).']
-        : [`**Participants:** ${participantIds.map(id => `<@${id}>`).join(', ')}`,
+           '**Saga Points:** 0 to Trial Completers; 2 to each eligible Brotherhood Member (checked at approval).']
+        : [`**Brotherhood Members:** ${participantIds.map(id => `<@${id}>`).join(', ')}`,
            `**AAR Points on approval (applicant only):** ${pointsPerApplicant}`]),
       `**Evidence files:** ${preparedFiles.length}`
     ].join('\n'))
