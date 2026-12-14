@@ -87,7 +87,8 @@ function evidenceField(customId) {
   const upload = new FileUploadBuilder()
     .setCustomId(customId)
     .setMinValues(1)
-    .setMaxValues(6);
+    .setMaxValues(6)
+    .setRequired(true);
 
   return new LabelBuilder()
     .setLabel('Evidence Files')
