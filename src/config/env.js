@@ -34,6 +34,7 @@ function loadDatabaseConfig() {
 }
 
 function loadConfig() {
+  const testMode = process.env.ZARTS_TEST_MODE?.trim().toLowerCase() === 'true';
   const missing = REQUIRED_VARIABLES.filter(name => {
     const value = process.env[name];
     return typeof value !== 'string' || value.trim() === '';
@@ -71,20 +72,21 @@ function loadConfig() {
       guildId: process.env.GUILD_ID.trim()
     }),
     database,
+    testMode,
     channels: Object.freeze({
-      report: readOptionalId('REPORT_CHANNEL_ID') || '1579904113100202105',
-      reportOverview: readOptionalId('REPORT_OVERVIEW_CHANNEL_ID') || '1579904228086915182',
+      report: readOptionalId('REPORT_CHANNEL_ID') || (testMode ? null : '1579904113100202105'),
+      reportOverview: readOptionalId('REPORT_OVERVIEW_CHANNEL_ID') || (testMode ? null : '1579904228086915182'),
       aarReview: readOptionalId('REVIEW_CHANNEL_ID'),
-      leaderboard: readOptionalId('LEADERBOARD_CHANNEL_ID') || '1579913126353309837',
+      leaderboard: readOptionalId('LEADERBOARD_CHANNEL_ID') || (testMode ? null : '1579913126353309837'),
       huntReview: readOptionalId('HUNT_REVIEW_CHANNEL_ID'),
-      huntOverview: readOptionalId('HUNT_OVERVIEW_CHANNEL_ID') || '1579904468990955580',
-      ncoReview: readOptionalId('NCO_REVIEW_CHANNEL_ID') || '1581296602000261220',
+      huntOverview: readOptionalId('HUNT_OVERVIEW_CHANNEL_ID') || (testMode ? null : '1579904468990955580'),
+      ncoReview: readOptionalId('NCO_REVIEW_CHANNEL_ID') || (testMode ? null : '1581296602000261220'),
       neophyteTrialPanel: readOptionalId('NEOPHYTE_TRIAL_PANEL_CHANNEL_ID'),
       neophyteTrialReview: readOptionalId('NEOPHYTE_TRIAL_REVIEW_CHANNEL_ID'),
       advancedTrialPanel: readOptionalId('ADVANCED_TRIAL_PANEL_CHANNEL_ID'),
       advancedTrialReview: readOptionalId('ADVANCED_TRIAL_REVIEW_CHANNEL_ID'),
-      gatheringOfKhans: readOptionalId('GATHERING_OF_KHANS_CHANNEL_ID') || '1579891035788808344',
-      promotion: readOptionalId('PROMOTION_CHANNEL_ID') || '1580023411583754280'
+      gatheringOfKhans: readOptionalId('GATHERING_OF_KHANS_CHANNEL_ID') || (testMode ? null : '1579891035788808344'),
+      promotion: readOptionalId('PROMOTION_CHANNEL_ID') || (testMode ? null : '1580023411583754280')
     }),
     roles: Object.freeze({
       greatKhan: readOptionalId('GREAT_KHAN_ROLE_ID') || '1579797251847487619',
@@ -153,8 +155,8 @@ function loadConfig() {
     graduationDecreeTemplate: process.env.NEOPHYTE_GRADUATION_DECREE_TEMPLATE?.trim() || APPROVED_GRADUATION_DECREE_TEMPLATE,
     promotionDecreeTemplate: process.env.PROMOTION_DECREE_TEMPLATE?.trim() || APPROVED_PROMOTION_DECREE_TEMPLATE,
     authorizedUsers: Object.freeze({
-      spearpointOfficer: readOptionalId('SPEARPOINT_OFFICER_USER_ID') || '1581332000965656616',
-      doubleAar: readOptionalId('DOUBLE_AAR_AUTHORIZED_USER_ID') || '560078464368115714'
+      spearpointOfficer: readOptionalId('SPEARPOINT_OFFICER_USER_ID') || (testMode ? null : '1581332000965656616'),
+      doubleAar: readOptionalId('DOUBLE_AAR_AUTHORIZED_USER_ID') || (testMode ? null : '560078464368115714')
     })
   });
 }
