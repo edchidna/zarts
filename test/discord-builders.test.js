@@ -13,6 +13,7 @@ const {
   createOfficerPanel,
   createTrialModal
 } = require('../src/features/trials/discord');
+const { createHuntModal } = require('../src/features/hunts/discord');
 
 test('all deployed slash commands serialize successfully', () => {
   const commands = buildCommands();
@@ -122,6 +123,33 @@ test('Advanced and Officer Trial modals serialize with the agreed fields', () =>
     'trial_squad',
     'trial_evidence'
   ]);
+});
+
+test('optional Hunt participants are not required in the modal', () => {
+  const envKey = 'ZARTS_TEST_HUNT_REWARD_ROLE_ID';
+  const previousValue = process.env[envKey];
+  process.env[envKey] = 'test-role-id';
+
+  try {
+    const modal = createHuntModal({
+      key: 'test_hunt',
+      name: 'Test Hunt',
+      description: 'Test challenge for modal validation.',
+      requirements: [],
+      rewardRoleEnv: envKey,
+      scoring: { type: 'fixed', points: 1 },
+      fields: [],
+      completerMin: 1,
+      completerMax: 1
+    }).toJSON();
+
+    assert.equal(modal.components[1].component.custom_id, 'hunt_squad');
+    assert.equal(modal.components[1].component.required, false);
+    assert.equal(modal.components[1].component.min_values, 0);
+  } finally {
+    if (previousValue === undefined) delete process.env[envKey];
+    else process.env[envKey] = previousValue;
+  }
 });
 
 test('AAR panel and all submission modals serialize successfully', () => {
