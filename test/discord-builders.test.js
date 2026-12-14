@@ -61,7 +61,13 @@ test('Neophyte panel uses one button and its modal matches the Servitor form', (
   assert.equal(row.components[0].custom_id, 'zarts_neophyte_trial');
   assert.equal(row.components[0].label, 'Neophyte Trial');
 
-  const modal = createTrialModal('neophyte', 'select').toJSON();
+  let modal;
+  try {
+    modal = createTrialModal('neophyte', 'select').toJSON();
+  } catch (error) {
+    console.error('Neophyte modal builder errors:', error.errors);
+    throw error;
+  }
   assert.deepEqual(
     modal.components.map(item => item.component.custom_id),
     ['trial_completers', 'trial_selection', 'trial_brotherhood_members', 'trial_evidence']
