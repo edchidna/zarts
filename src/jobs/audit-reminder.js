@@ -40,21 +40,17 @@ async function runAuditCleanupReminder(client, config) {
     throw new Error('Gathering of Khans cannot host a private reminder thread.');
   }
 
-  // Startup member reconciliation already performs a complete gateway fetch.
-  // Reuse that verified cache rather than issuing a second full member fetch.
-  const cachedMembers = guild.members.cache;
-  const cacheIsComplete = Number.isInteger(guild.memberCount) &&
-    cachedMembers.size > 0 &&
-    cachedMembers.size >= guild.memberCount;
-  const members = cacheIsComplete
-    ? cachedMembers
-    : await guild.members.fetch();
+  // Startup member reconciliation is the sole full-guild member fetch.
+  // Do not issue another gateway request here; fail safely and let the scheduler retry
+  // if the verified member cache is not complete.
+  const members = guild.members.cache;
   if (
     !members ||
     members.size === 0 ||
-    (Number.isInteger(guild.memberCount) && members.size < guild.memberCount)
+    !Number.isInteger(guild.memberCount) ||
+    members.size < guild.memberCount
   ) {
-    throw new Error('Guild member fetch was incomplete; private reminder recipients were not selected.');
+    throw new Error('Guild member cache was incomplete; private reminder recipients were not selected.');
   }
 
   const authorizedRoleIds = [
