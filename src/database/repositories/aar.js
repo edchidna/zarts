@@ -115,6 +115,7 @@ async function getAarReviewDataByMessageId(messageId) {
   };
 }
 
+// Keep Discord attachment IDs alongside archived URLs so review-card edits retain files.
 async function updateAarEvidenceArchive(reportId, archivedFiles) {
   if (!Array.isArray(archivedFiles)) throw new TypeError('Archived evidence must be an array.');
 
