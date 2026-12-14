@@ -1,5 +1,7 @@
 'use strict';
 
+const { MessageFlags } = require('discord.js');
+
 const { recordPermissionDenial } = require('../database/repositories/audit');
 
 async function denyInteraction(interaction, reason = 'permission_denied') {
@@ -11,7 +13,7 @@ async function denyInteraction(interaction, reason = 'permission_denied') {
 
   const payload = {
     content: 'You do not have permission to use this command.',
-    ephemeral: true
+    flags: MessageFlags.Ephemeral
   };
 
   if (interaction.deferred || interaction.replied) {
