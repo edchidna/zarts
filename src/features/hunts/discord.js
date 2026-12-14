@@ -4,6 +4,7 @@ const { registerInteractionHandler } = require('../../discord/interaction-router
 
 const {
   MessageFlags,
+  AttachmentBuilder,
   ActionRowBuilder,
   EmbedBuilder,
   FileUploadBuilder,
@@ -15,7 +16,7 @@ const {
   UserSelectMenuBuilder
 } = require('discord.js');
 
-const { HUNT_CHALLENGES } = require('./catalogue');
+const { HUNT_CHALLENGES, getHuntChallenge } = require('./catalogue');
 const {
   createHuntSubmission,
   attachHuntReviewReferences,
@@ -29,11 +30,8 @@ const {
   calculateSiegePoints,
   calculatePvpPoints
 } = require('../aar/scoring');
-const {
-  prepareEvidenceFiles,
-  createEvidenceCollage,
-  archiveEvidenceFiles
-} = require('../aar/evidence');
+const { prepareEvidenceFiles } = require('../aar/evidence');
+const { buildHuntReviewCard } = require('../../discord/review-cards');
 const { alertNco } = require('./rewards');
 
 function getConfiguredChallenges() {
@@ -319,21 +317,54 @@ async function submitHunt(interaction, config, challenge) {
       throw new Error('The Hunt review channel is unavailable.');
     }
 
-    const embed = new EmbedBuilder()
-      .setTitle(`Hunt Submission #${result.submissionId} — ${challenge.name}`)
-      .setDescription([
-        '**Status:** Pending review',
-        `**Submitter:** <@${interaction.user.id}>`,
-        `**Challenge Completers:** ${completerIds.map(id => `<@${id}>`).join(', ')}`,
-        `**Participants:** ${participantIds.map(id => `<@${id}>`).join(', ')}`,
-        `**AAR Points per participant on approval:** ${pointsPerParticipant}`,
-        `**Double AAR Points captured:** ${doubleAarApplied ? 'Yes' : 'No'}`,
-        `**Evidence files:** ${preparedFiles.length}`
-      ].join('\n'))
-      .addFields(
-        { name: 'Requirements', value: challenge.requirements.join('\n').slice(0, 1024) || 'No additional requirements listed.' },
-        { name: 'Submission Details', value: Object.entries(details).map(([key, value]) => `**${key}:** ${value}`).join('\n').slice(0, 1024) || 'None' }
-      );
+    const reviewCard = buildHuntReviewCard({
+      submission: {
+        id: result.submissionId,
+        challenge_key: challenge.key,
+        submitter_id: interaction.user.id,
+        details_json: JSON.stringify(details),
+        points_per_participant: pointsPerParticipant,
+        double_aar_applied: doubleAarApplied ? 1 : 0,
+        safety_flag: result.safetyFlag,
+        reward_role_id: process.env[challenge.rewardRoleEnv]
+      },
+      challenge,
+      participantIds,
+      completerIds,
+      evidence: preparedFiles.map(file => file.name),
+      status: result.status
+    });
+
+    const message = await reviewChannel.send({
+      flags: MessageFlags.IsComponentsV2,
+      components: [reviewCard],
+      files: preparedFiles.map(file =>
+        new AttachmentBuilder(file.buffer, { name: file.name })
+      ),
+      allowedMentions: { parse: [] }
+    });
+
+    const attachedEvidence = [...message.attachments.values()];
+    const attachmentsMatch = attachedEvidence.length === preparedFiles.length &&
+      attachedEvidence.every((file, index) => file.name === preparedFiles[index].name);
+    if (!attachmentsMatch) {
+      await message.delete().catch(() => {});
+      throw new Error('The original evidence attachments could not be verified on the Hunt review card.');
+    }
+
+    await updateHuntEvidenceArchive(result.submissionId, attachedEvidence.map((file, index) => ({
+      fileName: preparedFiles[index].name,
+      fileUrl: file.url,
+      contentType: file.contentType || preparedFiles[index].contentType,
+      fileSize: file.size || preparedFiles[index].size
+    })));
+    await attachHuntReviewReferences(result.submissionId, {
+      messageId: message.id,
+      evidenceThreadId: null
+    });
+
+    await message.react('✅');
+    await message.react('❌');
 
     if (result.safetyFlag) {
       embed.addFields({
