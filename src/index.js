@@ -119,6 +119,13 @@ async function start() {
 
   await client.login(config.discord.token);
   if (!config.testMode) {
+    const reconciliation = await client.waitForMemberReconciliation(config.discord.guildId);
+    if (reconciliation.status !== 'complete') {
+      console.warn(
+        'Scheduled jobs are starting after member reconciliation status: ' +
+        reconciliation.status + '. Jobs requiring a complete member list will retry safely.'
+      );
+    }
     scheduler = createScheduler(client, config);
     scheduler.start();
   } else {
