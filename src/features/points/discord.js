@@ -1,5 +1,9 @@
 'use strict';
 
+const { registerInteractionHandler } = require('../../discord/interaction-router');
+
+const { MessageFlags } = require('discord.js');
+
 const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const { adjustAarPoints } = require('../../database/repositories/points');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
@@ -10,7 +14,7 @@ function formatPoints(value) {
 }
 
 function registerAarPointCommands(client, config, permissionPolicy) {
-  client.on('interactionCreate', async interaction => {
+  registerInteractionHandler(client, async interaction => {
     if (!interaction.isChatInputCommand() || interaction.commandName !== 'aarpoint') return;
 
     try {
@@ -22,7 +26,7 @@ function registerAarPointCommands(client, config, permissionPolicy) {
       if (!interaction.guild) {
         await interaction.reply({
           content: 'AAR Points can only be managed inside the Chapter server.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -31,7 +35,7 @@ function registerAarPointCommands(client, config, permissionPolicy) {
       if (!['add', 'deduct'].includes(subcommand)) {
         await interaction.reply({
           content: 'Choose either add or deduct.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -40,7 +44,7 @@ function registerAarPointCommands(client, config, permissionPolicy) {
       if (target.bot) {
         await interaction.reply({
           content: 'Bot accounts cannot receive AAR Points.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -49,7 +53,7 @@ function registerAarPointCommands(client, config, permissionPolicy) {
       if (!Number.isFinite(amount) || amount <= 0 || !Number.isInteger(amount * 2)) {
         await interaction.reply({
           content: 'Enter a positive AAR Points amount in 0.5-point increments.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -58,7 +62,7 @@ function registerAarPointCommands(client, config, permissionPolicy) {
       if (!reason) {
         await interaction.reply({
           content: 'A reason is required for every AAR Points adjustment.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -67,7 +71,7 @@ function registerAarPointCommands(client, config, permissionPolicy) {
       if (!member || member.user.bot) {
         await interaction.reply({
           content: 'The selected account is not an active human Chapter member.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         });
         return;
       }
@@ -91,7 +95,7 @@ function registerAarPointCommands(client, config, permissionPolicy) {
           '**New total:** ' + formatPoints(result.total),
           '**Reason:** ' + reason
         ].join('\n'),
-        ephemeral: true,
+        flags: MessageFlags.Ephemeral,
         allowedMentions: { parse: [] }
       });
 
@@ -105,7 +109,7 @@ function registerAarPointCommands(client, config, permissionPolicy) {
       if (!interaction.replied && !interaction.deferred) {
         await interaction.reply({
           content: 'The AAR Points adjustment could not be completed. No success was reported.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         }).catch(() => {});
       }
     }
