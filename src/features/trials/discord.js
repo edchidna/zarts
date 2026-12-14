@@ -96,14 +96,14 @@ function userField(customId, label, min, max, description) {
   return field;
 }
 
-function evidenceField() {
+function evidenceField(label = 'Evidence Files') {
   const upload = new FileUploadBuilder()
     .setCustomId('trial_evidence')
     .setMinValues(1)
     .setMaxValues(6)
     .setRequired(true);
   return new LabelBuilder()
-    .setLabel('Evidence Files')
+    .setLabel(label)
     .setDescription('Upload 1–6 proof files. Maximum 10 MB per file.')
     .setFileUploadComponent(upload);
 }
@@ -249,7 +249,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
         value: `trial_${index + 1}`
       }))),
       userField('trial_brotherhood_members', 'Brotherhood Members', 1, 2, 'Select 1–2 Brotherhood Members; at least one must hold NCO or High Officer.'),
-      evidenceField()
+      evidenceField('Upload Evidence')
     );
   } else if (trialKey === 'veteran') {
     components.push(
