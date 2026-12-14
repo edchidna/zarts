@@ -169,6 +169,24 @@ async function getTrialSubmissionByMessageId(messageId) {
   return result.rows[0] || null;
 }
 
+async function getTrialReviewDataByMessageId(messageId) {
+  const submission = await getTrialSubmissionByMessageId(messageId);
+  if (!submission) return null;
+  const evidenceResult = await execute({
+    sql: 'SELECT file_name, file_url, content_type, file_size FROM trial_evidence WHERE submission_id = ? ORDER BY rowid',
+    args: [Number(submission.id)]
+  });
+  return {
+    ...submission,
+    evidence: evidenceResult.rows.map(row => ({
+      name: row.file_name,
+      url: row.file_url,
+      contentType: row.content_type,
+      size: row.file_size
+    }))
+  };
+}
+
 async function updateTrialEvidenceArchive(submissionId, archivedFiles) {
   if (!Array.isArray(archivedFiles)) throw new TypeError('Archived Trial evidence must be an array.');
 
@@ -491,6 +509,7 @@ async function reviewTrialSubmission({
 module.exports = {
   createTrialSubmission,
   getTrialSubmissionByMessageId,
+  getTrialReviewDataByMessageId,
   updateTrialEvidenceArchive,
   attachTrialReviewReferences,
   reviewTrialSubmission
