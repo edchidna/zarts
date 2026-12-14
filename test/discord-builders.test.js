@@ -125,6 +125,37 @@ test('Advanced and Officer Trial modals serialize with the agreed fields', () =>
 });
 
 
+
+test('AAR review cards support Operations, Stratagems, Siege and PVP', () => {
+  const scenarios = [
+    ['operations', { operation: 'Inferno', difficulty: 'Absolute', geneSeed: 'Yes', armouryData: 2 }, /Operation.*Inferno/],
+    ['stratagems', { difficulty: 'Absolute', geneSeed: 'No', armouryData: 1 }, /Difficulty.*Absolute/],
+    ['siege', { difficulty: 'Absolute', wavesCompleted: 27 }, /Waves Counted for Scoring.*25/],
+    ['pvp', { pvpGameMode: 'Annihilation', result: 'Victory' }, /PVP Game Mode.*Annihilation/]
+  ];
+
+  for (const [mode, details, expected] of scenarios) {
+    const card = buildAarReviewCard({
+      report: {
+        id: 20,
+        game_mode: mode,
+        created_at: '2026-12-15 10:00:00',
+        submitter_id: 'submitter',
+        details_json: JSON.stringify({ mode, ...details }),
+        points_per_participant: 8
+      },
+      participantIds: ['submitter', 'brother'],
+      evidence: ['proof.png']
+    }).toJSON();
+    const text = card.components
+      .filter(component => component.type === 10)
+      .map(component => component.content)
+      .join('\n');
+    assert.match(text, expected);
+    assert.ok(card.components.some(component => component.type === 12));
+  }
+});
+
 test('all review categories build Servitor-style Components V2 cards with inline evidence galleries', () => {
   const evidence = ['proof-1.png', 'proof-2.png'];
   const aar = buildAarReviewCard({
