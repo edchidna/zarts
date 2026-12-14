@@ -119,6 +119,9 @@ async function start() {
 
   await client.login(config.discord.token);
   if (!config.testMode) {
+    if (!client.isReady()) {
+      await new Promise(resolve => client.once(Events.ClientReady, resolve));
+    }
     const reconciliation = await client.waitForMemberReconciliation(config.discord.guildId);
     if (reconciliation.status !== 'complete') {
       console.warn(
