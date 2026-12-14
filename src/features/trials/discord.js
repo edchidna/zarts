@@ -517,6 +517,7 @@ async function publishTrialSubmission(interaction, config, system, trialKey, com
   await updateTrialEvidenceArchive(submissionId, attachedEvidence.map(file => ({
     fileName: file.name,
     fileUrl: file.url,
+    attachmentId: file.id,
     contentType: file.contentType,
     fileSize: file.size
   })));
