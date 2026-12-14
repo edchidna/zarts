@@ -1,5 +1,7 @@
 'use strict';
 
+const { registerInteractionHandler } = require('../../discord/interaction-router');
+
 const { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
 const { getAuditEntries, previewAuditCleanup, cleanupAuditLog } = require('../../database/repositories/audit');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
@@ -34,7 +36,7 @@ function formatAuditLog(rows) {
 }
 
 function registerAuditCommands(client, permissionPolicy) {
-  client.on('interactionCreate', async interaction => {
+  registerInteractionHandler(client, async interaction => {
     if (interaction.isChatInputCommand() && interaction.commandName === 'auditlog') {
       try {
         if (!isCommandAllowed(interaction, permissionPolicy)) {
@@ -44,7 +46,7 @@ function registerAuditCommands(client, permissionPolicy) {
 
         const subcommand = interaction.options.getSubcommand();
         if (subcommand === 'view') {
-          await interaction.deferReply({ ephemeral: true });
+          await interaction.deferReply({ flags: MessageFlags.Ephemeral });
           const rows = [];
           const pageSize = 10000;
           let offset = 0;
@@ -70,7 +72,7 @@ function registerAuditCommands(client, permissionPolicy) {
           if (count === 0) {
             await interaction.reply({
               content: 'There are no audit records older than 30 days to clean up.',
-              ephemeral: true
+              flags: MessageFlags.Ephemeral
             });
             return;
           }
@@ -84,7 +86,7 @@ function registerAuditCommands(client, permissionPolicy) {
           await interaction.reply({
             content: `Cleanup preview: **${count}** audit record(s) are older than 30 days. This action cannot be undone. Confirm to proceed.`,
             components: [row],
-            ephemeral: true
+            flags: MessageFlags.Ephemeral
           });
         }
       } catch (error) {
@@ -92,7 +94,7 @@ function registerAuditCommands(client, permissionPolicy) {
         if (!interaction.replied && !interaction.deferred) {
           await interaction.reply({
             content: 'The audit command could not be completed.',
-            ephemeral: true
+            flags: MessageFlags.Ephemeral
           }).catch(() => {});
         }
       }
@@ -128,7 +130,7 @@ function registerAuditCommands(client, permissionPolicy) {
         console.error('Audit cleanup failed:', error);
         await interaction.followUp({
           content: 'Audit cleanup failed. No success was recorded; check the bot logs.',
-          ephemeral: true
+          flags: MessageFlags.Ephemeral
         }).catch(() => {});
       }
     }
