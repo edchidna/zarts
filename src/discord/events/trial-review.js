@@ -1,6 +1,6 @@
 'use strict';
 
-const { Events } = require('discord.js');
+const { Events, MessageFlags } = require('discord.js');
 const {
   getTrialSubmissionByMessageId,
   reviewTrialSubmission
@@ -9,11 +9,10 @@ const { recordAuditEvent } = require('../../database/repositories/audit');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 const { publishPendingGraduationDecrees } = require('../../features/neophyte-trials/decree');
 const { getSignerRank } = require('../../features/promotions/discord');
+const { getTrialKeys } = require('../../features/trials/eligibility');
+const { buildTrialReviewCard, formatPoints } = require('../review-cards');
 
-function formatPoints(value) {
-  const points = Number(value || 0);
-  return Number.isInteger(points) ? String(points) : String(Number(points.toFixed(1)));
-}
+const processingTrialReviews = new Set();
 
 function getReviewChannelId(config, trialSystem) {
   return trialSystem === 'neophyte'
@@ -37,58 +36,72 @@ function canReviewSubmission(policy, member, submission) {
   return false;
 }
 
-function registerTrialReview(client, { config, permissionPolicy }) {
-  client.on(Events.InteractionCreate, async interaction => {
-    if (!interaction.isButton()) return;
+function parseIds(value) {
+  try {
+    const parsed = JSON.parse(value || '[]');
+    return Array.isArray(parsed) ? parsed.map(String) : [];
+  } catch {
+    return [];
+  }
+}
 
-    const match = interaction.customId.match(/^zarts_trial_(approve|reject)_(\d+)$/);
-    if (!match) return;
+function registerTrialReview(client, { config, permissionPolicy }) {
+  client.on(Events.MessageReactionAdd, async (reaction, user) => {
+    if (user.bot) return;
+
+    let resolvedReaction = reaction;
+    let message;
+    let lockAcquired = false;
 
     try {
-      const submission = await getTrialSubmissionByMessageId(interaction.message.id);
-      if (!submission || Number(submission.id) !== Number(match[2])) {
-        await interaction.reply({
-          content: 'This Trial review is no longer available.',
-          ephemeral: true
-        });
+      if (resolvedReaction.partial) resolvedReaction = await resolvedReaction.fetch();
+      message = resolvedReaction.message;
+      if (message?.partial) message = await message.fetch();
+
+      if (!message?.guild || message.author?.id !== client.user.id) return;
+      const emoji = resolvedReaction.emoji.name;
+      if (!['✅', '❌'].includes(emoji)) return;
+
+      const submission = await getTrialSubmissionByMessageId(message.id);
+      if (!submission) {
+        await resolvedReaction.users.remove(user.id).catch(() => {});
         return;
       }
 
       const expectedChannelId = getReviewChannelId(config, submission.trial_system);
-      if (!expectedChannelId || interaction.channelId !== expectedChannelId) {
-        await interaction.reply({
-          content: 'This Trial must be reviewed in its configured review channel.',
-          ephemeral: true
-        });
+      if (!expectedChannelId || message.channelId !== expectedChannelId) {
+        await resolvedReaction.users.remove(user.id).catch(() => {});
         return;
       }
 
-      const member = await interaction.guild.members.fetch(interaction.user.id);
-      if (!canReviewSubmission(permissionPolicy, member, submission)) {
+      if (processingTrialReviews.has(message.id)) {
+        await resolvedReaction.users.remove(user.id).catch(() => {});
+        return;
+      }
+      processingTrialReviews.add(message.id);
+      lockAcquired = true;
+
+      const reviewer = await message.guild.members.fetch(user.id);
+      if (!canReviewSubmission(permissionPolicy, reviewer, submission)) {
+        await resolvedReaction.users.remove(user.id).catch(() => {});
         await recordAuditEvent({
           eventType: 'permission_denied',
-          actorUserId: interaction.user.id,
-          actorTag: interaction.user.tag,
-          commandName: 'trial_review_button',
-          details: { submissionId: Number(submission.id), decision: match[1] },
+          actorUserId: user.id,
+          actorTag: user.tag,
+          commandName: 'trial_review_reaction',
+          details: { submissionId: Number(submission.id), decision: emoji },
           denialReason: 'Trial-specific review authority required'
-        });
-        await interaction.reply({
-          content: 'You do not have permission to use this command.',
-          ephemeral: true
         });
         return;
       }
 
-      await interaction.deferUpdate();
-      const decision = match[1] === 'approve' ? 'approved' : 'rejected';
+      const decision = emoji === '✅' ? 'approved' : 'rejected';
+      const brotherhoodMemberIds = parseIds(submission.brotherhood_member_ids_json);
       const brotherhoodMemberRoleStatuses = {};
+
       if (decision === 'approved' && submission.trial_system === 'neophyte') {
-        const brotherhoodMemberIds = JSON.parse(
-          submission.brotherhood_member_ids_json || '[]'
-        ).map(String);
         for (const userId of brotherhoodMemberIds) {
-          const brotherhoodMember = await interaction.guild.members.fetch(userId);
+          const brotherhoodMember = await message.guild.members.fetch(userId);
           brotherhoodMemberRoleStatuses[userId] = Boolean(
             config.rankRoles.neophyte &&
             brotherhoodMember.roles.cache.has(config.rankRoles.neophyte)
@@ -98,77 +111,127 @@ function registerTrialReview(client, { config, permissionPolicy }) {
 
       const result = await reviewTrialSubmission({
         submissionId: Number(submission.id),
-        reviewerId: interaction.user.id,
+        reviewerId: user.id,
         decision,
         roleIds: config.rankRoles,
-        approverRankName: getSignerRank(member, config),
+        approverRankName: getSignerRank(reviewer, config),
         brotherhoodMemberRoleStatuses
       });
 
       if (result.status === 'self_review') {
-        await interaction.followUp({
-          content: 'You cannot review this Trial submission.',
-          ephemeral: true
-        });
-        return;
-      }
-      if (!['approved', 'rejected'].includes(result.status)) {
-        await interaction.followUp({
-          content: 'This Trial submission has already been reviewed or is unavailable.',
-          ephemeral: true
+        await resolvedReaction.users.remove(user.id).catch(() => {});
+        await recordAuditEvent({
+          eventType: 'trial_self_review_blocked',
+          actorUserId: user.id,
+          actorTag: user.tag,
+          commandName: 'trial_review_reaction',
+          details: { submissionId: Number(submission.id), decision }
         });
         return;
       }
 
-      await interaction.message.edit({ components: [] });
+      if (!['approved', 'rejected'].includes(result.status)) {
+        await resolvedReaction.users.remove(user.id).catch(() => {});
+        return;
+      }
+
       if (
         decision === 'approved' &&
-        (Number(submission.points_per_applicant) > 0 || (result.pointChanges || []).some(change => change.awardedPoints > 0))
+        (Number(submission.points_per_applicant) > 0 ||
+          (result.pointChanges || []).some(change => change.awardedPoints > 0))
       ) {
         try {
-          await refreshLeaderboard(interaction.client, config);
+          await refreshLeaderboard(client, config);
         } catch (error) {
           console.error('Leaderboard refresh after Trial approval failed:', error);
         }
       }
+
       if (result.graduatedUserIds?.length) {
         for (const userId of result.graduatedUserIds) {
-          await syncPendingRoleActions(client, interaction.guildId, userId);
+          await syncPendingRoleActions(client, message.guild.id, userId);
         }
         await publishPendingGraduationDecrees(client, config);
       }
 
-      const pointLines = [
-        ...(result.pointChange
-          ? [`<@${result.pointChange.userId}>: ${formatPoints(result.pointChange.previousTotal)} → ${formatPoints(result.pointChange.newTotal)} AAR Points`]
-          : []),
-        ...(result.pointChanges || []).map(change =>
-          `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} Saga Points`
-        )
-      ];
-      const pointText = pointLines.length
-        ? `\nPoints awarded (old → new):\n${pointLines.join('\n')}`
-        : '';
+      const completerIds = parseIds(submission.completers_json);
+      const participantIds = parseIds(submission.participants_json);
+      const completerProgress = {};
+      if (submission.trial_system === 'neophyte') {
+        for (const userId of completerIds) {
+          completerProgress[userId] = (await getTrialKeys(userId, 'neophyte')).size;
+        }
+      }
 
-      await interaction.followUp({
-        content: decision === 'approved'
-          ? `Trial submission #${submission.id} approved. Progress has been recorded.${pointText}`
-          : `Trial submission #${submission.id} rejected. No Trial progress was recorded.`,
-        ephemeral: true
+      const resultSections = [
+        `**Decision:** ${decision.toUpperCase()}`,
+        `**Reviewer:** <@${user.id}>`,
+        `**Reviewed:** <t:${Math.floor(Date.now() / 1000)}:F>`
+      ];
+
+      if (decision === 'approved') {
+        if (submission.trial_system === 'neophyte') {
+          const progressionLines = completerIds.map(userId => {
+            const graduated = (result.graduatedUserIds || []).includes(userId);
+            return `<@${userId}>: **${completerProgress[userId]}/3 Trials completed**${graduated ? ' • **GRADUATED**' : ''}`;
+          });
+          resultSections.push(
+            `**Trial Progression Awarded**\n${progressionLines.join('\n')}`
+          );
+
+          const rewardLines = (result.pointChanges || []).map(change =>
+            `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} Saga Points)${change.hasNeophyteRoleAtReview ? ' — still holds Neophyte role; no reward' : ''}`
+          );
+          if (rewardLines.length) {
+            resultSections.push(`**Brotherhood Member Rewards**\n${rewardLines.join('\n')}`);
+          }
+        } else {
+          resultSections.push('**Trial Progression:** Approved Trial credit recorded for the applicant.');
+          if (result.pointChange) {
+            const change = result.pointChange;
+            resultSections.push(
+              `**AAR Points Awarded**\n<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} AAR Points)`
+            );
+          }
+        }
+      } else {
+        resultSections.push('No Trial progression or points were awarded.');
+      }
+
+      const evidence = [...message.attachments.values()].map(file => ({
+        id: file.id,
+        name: file.name,
+        url: file.url
+      }));
+      const card = buildTrialReviewCard({
+        submission,
+        completerIds,
+        participantIds,
+        brotherhoodMemberIds: submission.trial_system === 'neophyte'
+          ? brotherhoodMemberIds
+          : participantIds.filter(id => !completerIds.includes(id)),
+        evidence,
+        status: decision,
+        reviewResult: resultSections.join('\n\n'),
+        completerProgress
+      });
+
+      await message.edit({
+        flags: MessageFlags.IsComponentsV2,
+        components: [card],
+        attachments: evidence.map(file => ({ id: file.id })),
+        allowedMentions: { parse: [] }
+      });
+      await message.reactions.removeAll().catch(error => {
+        console.error('Could not remove final Trial review reactions:', error);
       });
     } catch (error) {
-      console.error('Trial review action failed:', error);
-      if (interaction.deferred || interaction.replied) {
-        await interaction.followUp({
-          content: 'The Trial review could not be completed. Please try again.',
-          ephemeral: true
-        }).catch(() => {});
-      } else {
-        await interaction.reply({
-          content: 'The Trial review could not be completed. Please try again.',
-          ephemeral: true
-        }).catch(() => {});
+      console.error('Trial review reaction could not be processed:', error);
+      if (resolvedReaction && user?.id) {
+        await resolvedReaction.users.remove(user.id).catch(() => {});
       }
+    } finally {
+      if (lockAcquired && message) processingTrialReviews.delete(message.id);
     }
   });
 }
