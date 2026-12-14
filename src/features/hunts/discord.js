@@ -335,7 +335,7 @@ async function submitHunt(interaction, config, challenge) {
       status: result.status
     });
 
-    const message = await reviewChannel.send({
+    message = await reviewChannel.send({
       flags: MessageFlags.IsComponentsV2,
       components: [reviewCard],
       files: preparedFiles.map(file =>
