@@ -32,6 +32,7 @@ const {
 } = require('../aar/scoring');
 const { prepareEvidenceFiles } = require('../aar/evidence');
 const { buildTrialReviewCard } = require('../../discord/review-cards');
+const { fetchReviewEvidenceAttachments } = require('../../discord/review-evidence');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
 const { denyInteraction } = require('../../permissions/denial');
 
@@ -506,19 +507,18 @@ async function publishTrialSubmission(interaction, config, system, trialKey, com
     allowedMentions: { parse: [] }
   });
 
-  const attachedEvidence = [...message.attachments.values()];
-  const attachmentsMatch = attachedEvidence.length === preparedFiles.length &&
-    attachedEvidence.every((file, index) => file.name === preparedFiles[index].name);
-  if (!attachmentsMatch) {
-    await message.delete().catch(() => {});
-    throw new Error('The original evidence attachments could not be verified on the Trial review card.');
-  }
+  const attachedEvidence = await fetchReviewEvidenceAttachments(
+    reviewChannel,
+    message,
+    preparedFiles,
+    'Trial'
+  );
 
-  await updateTrialEvidenceArchive(submissionId, attachedEvidence.map((file, index) => ({
-    fileName: preparedFiles[index].name,
+  await updateTrialEvidenceArchive(submissionId, attachedEvidence.map(file => ({
+    fileName: file.name,
     fileUrl: file.url,
-    contentType: file.contentType || preparedFiles[index].contentType,
-    fileSize: file.size || preparedFiles[index].size
+    contentType: file.contentType,
+    fileSize: file.size
   })));
   await attachTrialReviewReferences(submissionId, {
     messageId: message.id,
