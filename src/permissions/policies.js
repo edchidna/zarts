@@ -1,5 +1,7 @@
 'use strict';
 
+const { PermissionFlagsBits } = require('discord.js');
+
 function hasRole(member, roleId) {
   return Boolean(roleId && member?.roles?.cache?.has(roleId));
 }
@@ -43,6 +45,15 @@ function createPermissionPolicy(config) {
     return mainHierarchy.slice(minimumIndex).some(id => hasRole(member, id));
   }
 
+  const canReviewTrial = member =>
+    Boolean(member?.permissions?.has?.(PermissionFlagsBits.Administrator)) ||
+    hasAnyRole(member, [
+      role.nco,
+      role.highOfficer,
+      role.administrator,
+      role.greatKhan
+    ].filter(Boolean));
+
   return Object.freeze({
     canUseHelp: () => true,
     canBypassTrialEligibility: member =>
@@ -63,13 +74,7 @@ function createPermissionPolicy(config) {
       hasAnyRole(member, highOfficerAndAbove),
     canManageHonorSettings: member =>
       hasAnyRole(member, highOfficerAndAbove),
-    canReviewAar: member =>
-      hasAnyRole(member, [
-        role.nco,
-        role.highOfficer,
-        role.administrator,
-        role.greatKhan
-      ].filter(Boolean)),
+    canReviewAar: canReviewTrial,
     canReviewHuntSafety: member =>
       hasAnyRole(member, huntReviewRoles),
     canResolveHuntRewardConflict: member =>
@@ -77,21 +82,9 @@ function createPermissionPolicy(config) {
     canActivateDoubleAar: member =>
       hasRole(member, role.greatKhan) ||
       member?.id === config.authorizedUsers.doubleAar,
-    canReviewBattleLineTrial: member =>
-      hasAnyRole(member, [role.nco, role.highOfficer].filter(Boolean)),
-    canReviewVeteranEliteTrial: member =>
-      hasAnyRole(member, [
-        role.greatKhan,
-        role.administrator
-      ].filter(Boolean)) ||
-      member?.id === config.authorizedUsers.spearpointOfficer,
-    canReviewNeophyteTrial: member =>
-      hasAnyRole(member, [
-        role.nco,
-        role.highOfficer,
-        role.administrator,
-        role.greatKhan
-      ].filter(Boolean)),
+    canReviewBattleLineTrial: canReviewTrial,
+    canReviewVeteranEliteTrial: canReviewTrial,
+    canReviewNeophyteTrial: canReviewTrial,
     isMainChapterOfficer: member =>
       hasAnyRole(member, mainHierarchy)
   });
