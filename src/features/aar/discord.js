@@ -80,6 +80,7 @@ function squadField(customId) {
   return new LabelBuilder()
     .setLabel('Brotherhood Members')
     .setDescription('You are automatically included. Select up to 2 Brotherhood Members.')
+    .setRequired(false)
     .setUserSelectMenuComponent(selector);
 }
 
