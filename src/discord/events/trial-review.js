@@ -12,6 +12,7 @@ const { publishPendingGraduationDecrees } = require('../../features/neophyte-tri
 const { getSignerRank } = require('../../features/promotions/discord');
 const { getTrialKeys } = require('../../features/trials/eligibility');
 const { buildTrialReviewCard, formatPoints } = require('../review-cards');
+const { restoreReviewEvidenceAttachmentIds } = require('../review-evidence');
 
 const processingTrialReviews = new Set();
 
@@ -205,7 +206,7 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         name: file.name,
         url: file.url
       }));
-      const storedEvidence = reviewData?.evidence || [];
+      const storedEvidence = restoreReviewEvidenceAttachmentIds(message, reviewData?.evidence || []);
       const attachmentsMatch = attachedEvidence.length === storedEvidence.length &&
         attachedEvidence.every((file, index) => file.name === storedEvidence[index].name);
       const evidence = attachmentsMatch ? attachedEvidence : (storedEvidence.length ? storedEvidence : attachedEvidence);
