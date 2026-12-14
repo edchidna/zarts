@@ -145,7 +145,10 @@ function registerAarReview(client, { config, permissionPolicy }) {
         await message.edit({
           flags: MessageFlags.IsComponentsV2,
           components: [card],
-          attachments: attachedEvidence.map(file => ({ id: file.id })),
+          // Keep the original evidence files attached while rebuilding the gallery.
+          // Use the complete archived evidence list, as Servitor does, not only
+          // the current message attachment collection.
+          attachments: evidence.filter(file => file.id).map(file => ({ id: file.id })),
           allowedMentions: { parse: [] }
         });
         await message.reactions.removeAll().catch(() => {});
