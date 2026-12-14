@@ -127,7 +127,8 @@ function createHuntModal(challenge) {
     .setCustomId('hunt_squad')
     .setPlaceholder('Select additional squad members')
     .setMinValues(0)
-    .setMaxValues(2);
+    .setMaxValues(2)
+    .setRequired(false);
   components.push(
     new LabelBuilder()
       .setLabel('Additional Participants')
