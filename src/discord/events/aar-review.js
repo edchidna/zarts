@@ -11,7 +11,6 @@ const { evaluateAutomaticPromotion } = require('../../database/repositories/rank
 const { syncPendingRankRoles } = require('../../features/ranks/role-sync');
 const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 const { buildAarReviewCard } = require('../review-cards');
-const { restoreReviewEvidenceAttachmentIds } = require('../review-evidence');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -127,15 +126,13 @@ function registerAarReview(client, { config, permissionPolicy }) {
 
       try {
         const reviewData = await getAarReviewDataByMessageId(message.id);
-        const attachedEvidence = [...message.attachments.values()].map(file => ({
-          id: file.id,
-          name: file.name,
-          url: file.url
-        }));
-        const storedEvidence = restoreReviewEvidenceAttachmentIds(message, reviewData?.evidence || []);
-        const attachmentsMatch = attachedEvidence.length === storedEvidence.length &&
-          attachedEvidence.every((file, index) => file.name === storedEvidence[index].name);
-        const evidence = attachmentsMatch ? attachedEvidence : (storedEvidence.length ? storedEvidence : attachedEvidence);
+        const evidence = reviewData?.evidence || [];
+        if (
+          evidence.length < 1 || evidence.length > 6 ||
+          evidence.some(file => !file.id || !file.name || !file.url)
+        ) {
+          throw new Error(`AAR #${report.id} has incomplete archived evidence metadata.`);
+        }
         const card = buildAarReviewCard({
           report: reviewData || report,
           participantIds: reviewData?.participantIds || result.participantIds,
@@ -146,10 +143,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
         await message.edit({
           flags: MessageFlags.IsComponentsV2,
           components: [card],
-          // Keep the original evidence files attached while rebuilding the gallery.
-          // Use the complete archived evidence list, as Servitor does, not only
-          // the current message attachment collection.
-          attachments: evidence.filter(file => file.id).map(file => ({ id: file.id })),
+          attachments: evidence.map(file => ({ id: file.id })),
           allowedMentions: { parse: [] }
         });
         await message.reactions.removeAll().catch(() => {});
