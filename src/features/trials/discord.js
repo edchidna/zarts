@@ -545,7 +545,7 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
   try {
-    const [, system, customTrialKey] = interaction.customId.split(':');
+    const [, system, customTrialKey, operationSelection] = interaction.customId.split(':');
     let trialKey = customTrialKey || null;
     const guild = interaction.guild;
     if (!guild) throw new Error('Trial submissions must be made in the Chapter server.');
@@ -656,17 +656,23 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
     if (trialKey === 'sergeant' && participantIds.length < 2) {
       throw new Error('Sergeant Trial requires a duo or trio squad.');
     }
-    if (trialKey === 'veteran_sergeant') {
-      if (participantIds.length !== 3) {
+    if (trialKey === 'sergeant' || trialKey === 'veteran_sergeant') {
+      if (trialKey === 'veteran_sergeant' && participantIds.length !== 3) {
         throw new Error('Veteran Sergeant Trial requires exactly three squad members.');
       }
       const whiteScarsRoleId = config.rankRoles.whiteScars;
       if (!whiteScarsRoleId || members.some(member => !member.roles.cache.has(whiteScarsRoleId))) {
-        throw new Error('Every member of a Veteran Sergeant squad must hold the White Scars role.');
+        throw new Error(`Every member of a ${trialKey === 'sergeant' ? 'Sergeant' : 'Veteran Sergeant'} Trial squad must hold the White Scars role.`);
       }
     }
 
-    const details = buildTrialDetails(system, trialKey, interaction.fields, participantIds.length);
+    const details = buildTrialDetails(
+      system,
+      trialKey,
+      interaction.fields,
+      participantIds.length,
+      operationSelection
+    );
     if (trialKey === 'veteran' && details.wavesCompleted < 20) {
       throw new Error('Veteran Trial requires at least 20 waves.');
     }
