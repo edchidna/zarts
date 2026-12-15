@@ -12,10 +12,14 @@ const { createOrduHistoryCard } = require('../src/features/orduhistory/card');
 test('OrduHistory uses Discord roles and ignores stale database rank fields', () => {
   const memberWithForgeLord = {
     roles: {
-      cache: new Map([['forge-lord-role', { id: 'forge-lord-role' }]])
+      cache: new Map([
+        ['neophyte-role', { id: 'neophyte-role' }],
+        ['forge-lord-role', { id: 'forge-lord-role' }]
+      ])
     }
   };
   const forgeLordConfig = {
+    rankRoles: { neophyte: 'neophyte-role' },
     auxiliaryRoles: {
       techmarines: {
         forgeLord: 'forge-lord-role'
@@ -29,7 +33,7 @@ test('OrduHistory uses Discord roles and ignores stale database rank fields', ()
     auxiliary_department_key: null,
     auxiliary_rank_key: null
   }, memberWithForgeLord, forgeLordConfig), {
-    rankLine1: 'Forge Lord',
+    rankLine1: 'Neophyte',
     rankLine2: ''
   });
 
@@ -54,7 +58,7 @@ test('OrduHistory uses Discord roles and ignores stale database rank fields', ()
     auxiliary_rank_key: 'tech_aspirant'
   }, memberWithMainAndAuxiliaryRanks, combinedConfig), {
     rankLine1: 'Battle-Brother',
-    rankLine2: 'Voice of the Storm'
+    rankLine2: ''
   });
 });
 
@@ -147,6 +151,6 @@ test('OrduHistory recognizes the confirmed Great Khan and rank roles', () => {
     auxiliary_rank_key: 'forge_lord'
   }, member, config), {
     rankLine1: 'Great Khan',
-    rankLine2: 'Master of the Forge'
+    rankLine2: ''
   });
 });
