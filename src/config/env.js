@@ -118,10 +118,10 @@ function loadConfig() {
       spearpoint: readOptionalId('SPEARPOINT_BROTHERHOOD_ROLE_ID')
     }),
     auxiliaryAffiliationRoles: Object.freeze({
-      techmarines: readOptionalId('BROTHERHOOD_OF_THE_FORGE_ROLE_ID'),
-      chaplains: readOptionalId('RECLUSIAM_OF_THE_STORM_ROLE_ID'),
-      stormseers: readOptionalId('BROTHERHOOD_OF_THE_STORM_ROLE_ID'),
-      emchis: readOptionalId('APOTHECARION_OF_THE_KHAN_ROLE_ID')
+      techmarines: readOptionalId('BROTHERHOOD_OF_THE_FORGE_ROLE_ID') || '1580238155926478981',
+      chaplains: readOptionalId('RECLUSIAM_OF_THE_STORM_ROLE_ID') || '1580238300537684129',
+      stormseers: readOptionalId('BROTHERHOOD_OF_THE_STORM_ROLE_ID') || '1580238615924183070',
+      emchis: readOptionalId('APOTHECARION_OF_THE_KHAN_ROLE_ID') || '1580238773860704256'
     }),
     auxiliaryRoles: Object.freeze({
       techmarines: Object.freeze({
