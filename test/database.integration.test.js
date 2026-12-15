@@ -1068,6 +1068,73 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(promotionGrant.rows[0].additional_role_id, 'firefist-brotherhood-role');
 
+    // Re-promoting to a rank with an old "granted" row must queue a fresh Discord role sync.
+    await database.execute({
+      sql: `UPDATE rank_role_grants
+            SET grant_status = 'granted', last_error = 'stale historical status'
+            WHERE user_id = 'submitter' AND rank_key = 'battle_brother'`
+    });
+    await database.execute({
+      sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = 'submitter'"
+    });
+    const repeatedPromotion = await promotions.promoteMember({
+      userId: 'submitter',
+      newRankKey: 'battle_brother',
+      actorUserId: 'reviewer',
+      actorRankName: 'NCO',
+      rankName: 'Battle-Brother',
+      roleId: 'battle-brother-role',
+      additionalRoleId: 'firefist-brotherhood-role',
+      affiliationKey: 'firefist',
+      affiliationName: 'Firefist Brotherhood',
+      reason: 're-promotion regression test'
+    });
+    assert.equal(repeatedPromotion.status, 'promoted');
+    const queuedRepeatGrant = await database.execute({
+      sql: `SELECT grant_status, last_error FROM rank_role_grants
+            WHERE user_id = 'submitter' AND rank_key = 'battle_brother'`
+    });
+    assert.deepEqual(queuedRepeatGrant.rows[0], {
+      grant_status: 'pending',
+      last_error: null
+    });
+
+    const assignedRoles = new Set();
+    const discordMember = {
+      user: { bot: false },
+      roles: {
+        cache: {
+          has: roleId => assignedRoles.has(String(roleId))
+        },
+        add: async role => { assignedRoles.add(String(role.id)); },
+        remove: async role => { assignedRoles.delete(String(role.id)); }
+      }
+    };
+    const fakeGuild = {
+      members: {
+        fetch: async () => discordMember
+      },
+      roles: {
+        fetch: async roleId => ({ id: String(roleId) })
+      }
+    };
+    const grantSyncResults = await syncPendingRankRoles({
+      guilds: { fetch: async () => fakeGuild }
+    }, 'guild-1', 'submitter');
+    assert.ok(grantSyncResults.some(result =>
+      result.rankKey === 'battle_brother' && result.status === 'granted'
+    ));
+    assert.equal(assignedRoles.has('battle-brother-role'), true);
+    assert.equal(assignedRoles.has('firefist-brotherhood-role'), true);
+    const verifiedGrant = await database.execute({
+      sql: `SELECT grant_status, last_error FROM rank_role_grants
+            WHERE user_id = 'submitter' AND rank_key = 'battle_brother'`
+    });
+    assert.deepEqual(verifiedGrant.rows[0], {
+      grant_status: 'granted',
+      last_error: null
+    });
+
     await database.execute({
       sql: `INSERT INTO audit_log (event_type, created_at)
             VALUES ('old_test_event', datetime('now', '-31 days'))`
