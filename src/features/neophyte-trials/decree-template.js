@@ -14,7 +14,7 @@ const APPROVED_GRADUATION_DECREE_TEMPLATE = [
   'You have endured the trials of an aspirant and taken your first steps toward becoming a true son of Chogoris. Now, you shall learn the ways of the hunter, mastering stealth, reconnaissance, and the art of striking swiftly and without warning. Let the open plains be your training ground, the hunt your teacher, and the teachings of Jaghatai Khan your guide.',
   '',
   'Signed,',
-  '{{APPROVING_OFFICER}} ({{APPROVING_OFFICER_RANK}})',
+  '{{APPROVING_OFFICER}} — *{{APPROVING_OFFICER_RANK}}* {{WHITE_SCARS}}',
   '',
   '***For Emperor and the Khan!***'
 ].join('\n');
