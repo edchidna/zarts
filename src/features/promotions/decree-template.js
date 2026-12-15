@@ -18,7 +18,7 @@ const APPROVED_PROMOTION_DECREE_TEMPLATE = [
   'Ride with the fury of the storm, strike with the speed of the wind, and let no foe stand before you.',
   '',
   'Signed,',
-  '{{SIGNER}} — *{{SIGNER_RANK}}*',
+  '{{SIGNER}} — *{{SIGNER_RANK}}* {{WHITE_SCARS}}',
   '',
   '***For the Emperor and the Khan!***'
 ].join('\n');
