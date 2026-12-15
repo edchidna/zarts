@@ -17,15 +17,48 @@ function getRankName(rankKey, ranks, fallback = null) {
   return ranks.find(rank => rank.key === rankKey)?.name || fallback;
 }
 
-function resolveOrduHistoryRanks(profile) {
+function hasRole(member, roleId) {
+  return Boolean(roleId && member?.roles?.cache?.has(roleId));
+}
+
+function resolveOrduHistoryRanks(profile, member = null, config = {}) {
   const mainRank = getRankName(profile.main_rank_key, MAIN_RANKS, 'Neophyte');
   const officerRank = getRankName(profile.officer_rank_key, OFFICER_RANKS);
   const auxiliaryRanks = AUXILIARY_DEPARTMENTS[profile.auxiliary_department_key] || [];
   const auxiliaryRank = getRankName(profile.auxiliary_rank_key, auxiliaryRanks);
 
+  const officerRoleRanks = [
+    [config.roles?.greatKhan, 'Great Khan'],
+    [config.rankRoles?.officerKhan, 'Khan'],
+    [config.rankRoles?.officerLieutenant, 'Lieutenant'],
+    [config.rankRoles?.officerVeteranSergeant, 'Veteran Sergeant'],
+    [config.rankRoles?.officerSergeant, 'Sergeant']
+  ];
+  const mainRoleRanks = [
+    [config.rankRoles?.sternguardVeteran, 'Sternguard Veteran'],
+    [config.rankRoles?.bladeguardVeteran, 'Bladeguard Veteran'],
+    [config.rankRoles?.veteran, 'Veteran'],
+    [config.rankRoles?.provenWarrior, 'Proven Warrior'],
+    [config.rankRoles?.battleBrother, 'Battle-Brother'],
+    [config.rankRoles?.scout, 'Scout'],
+    [config.rankRoles?.neophyte, 'Neophyte']
+  ];
+  const auxiliaryRoleRanks = [
+    ...Object.entries(config.auxiliaryRoles || {}).flatMap(([departmentKey, roleMap]) =>
+      (AUXILIARY_DEPARTMENTS[departmentKey] || []).map(rank => [
+        roleMap?.[rank.roleConfigKey],
+        rank.name
+      ])
+    )
+  ];
+
+  const roleOfficerRank = officerRoleRanks.find(([roleId]) => hasRole(member, roleId))?.[1] || null;
+  const roleMainRank = mainRoleRanks.find(([roleId]) => hasRole(member, roleId))?.[1] || null;
+  const roleAuxiliaryRank = auxiliaryRoleRanks.find(([roleId]) => hasRole(member, roleId))?.[1] || null;
+
   return {
-    rankLine1: officerRank || mainRank,
-    rankLine2: auxiliaryRank || ''
+    rankLine1: roleOfficerRank || officerRank || roleMainRank || mainRank,
+    rankLine2: roleAuxiliaryRank || auxiliaryRank || ''
   };
 }
 
@@ -64,7 +97,7 @@ async function buildOrduHistoryCardForMember(member, config) {
 
   if (!profile) throw new Error('No active Chapter member record was found.');
 
-  const ranks = resolveOrduHistoryRanks(profile);
+  const ranks = resolveOrduHistoryRanks(profile, member, config);
   const card = await createOrduHistoryCard({
     displayName: member.displayName || member.user.username,
     ...ranks,
