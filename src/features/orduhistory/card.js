@@ -120,6 +120,7 @@ async function createHonorIconLayers(items, x) {
 async function createOrduHistoryCard({
   displayName,
   rankLine1,
+  rankLine2,
   brotherhoodName,
   avatarUrl,
   aarPoints,
@@ -155,7 +156,12 @@ async function createOrduHistoryCard({
   );
 
   const rankFontSize = Math.max(32, Math.min(49, Math.floor(900 / Math.max(1, String(rankLine1 || 'Neophyte').length * 0.58))));
-  const rankOne = escapeSvgText(rankLine1 || 'Neophyte');
+  const rankOne = escapeSvgText(rankLine1 || '—');
+  const auxiliaryRank = String(rankLine2 || '').trim();
+  const rankTwoFontSize = Math.max(27, Math.min(36, Math.floor(850 / Math.max(1, auxiliaryRank.length * 0.58))));
+  const rankTwoSvg = auxiliaryRank
+    ? '<text x="314" y="266" fill="#8e2630" stroke="#f5e9d8" stroke-width="1.5" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + rankTwoFontSize + '" font-weight="400">Auxiliary: ' + escapeSvgText(auxiliaryRank) + '</text>'
+    : '';
   const safeBrotherhood = escapeSvgText(brotherhoodName || '—');
   const brotherhoodFontSize = Math.max(28, Math.min(45, Math.floor(980 / Math.max(1, String(brotherhoodName || '—').length * 0.58))));
 
@@ -179,6 +185,7 @@ async function createOrduHistoryCard({
     '<circle cx="166" cy="166" r="104" fill="#b52b35" opacity=".7"/>' +
     '<text x="310" y="153" fill="url(#nameGradient)" font-family="Pirata One, sans-serif" font-size="' + nameFontSize + '" font-weight="700">' + escapeSvgText(nameText) + '</text>' +
     '<text x="314" y="215" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + rankFontSize + '" font-weight="400">Rank: ' + rankOne + '</text>' +
+    rankTwoSvg +
     '<text x="110" y="382" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">BROTHERHOOD</text>' +
     '<text x="110" y="442" fill="#352722" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="' + brotherhoodFontSize + '" font-weight="700">' + safeBrotherhood + '</text>' +
     '<text x="840" y="382" fill="#8e2630" stroke="#f5e9d8" stroke-width="2" stroke-linejoin="round" paint-order="stroke fill" font-family="Pirata One, sans-serif" font-size="31" font-weight="700" letter-spacing="3">AAR POINTS</text>' +
