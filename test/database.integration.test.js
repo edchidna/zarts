@@ -711,6 +711,21 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
         VALUES ('veteran-candidate', 'manual_adjustment', 'veteran-500', 500)
       `
     });
+    const veteranEligibilityAt500 = await trialEligibility.checkAdvancedTrialEligibility(
+      'veteran-candidate',
+      'veteran',
+      { provenWarrior: 'role-proven-warrior' },
+      ['role-proven-warrior']
+    );
+    assert.equal(veteranEligibilityAt500.eligible, false);
+    assert.equal(veteranEligibilityAt500.requiredPoints, 800);
+
+    await database.execute({
+      sql: `
+        INSERT INTO aar_point_ledger (user_id, source_type, source_id, points)
+        VALUES ('veteran-candidate', 'manual_adjustment', 'veteran-extra-300', 300)
+      `
+    });
     const veteranEligibility = await trialEligibility.checkAdvancedTrialEligibility(
       'veteran-candidate',
       'veteran',
@@ -718,6 +733,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       ['role-proven-warrior']
     );
     assert.equal(veteranEligibility.eligible, true);
+    assert.equal(veteranEligibility.currentPoints, 800);
     const staleDatabaseRankEligibility = await trialEligibility.checkAdvancedTrialEligibility(
       'veteran-candidate',
       'veteran',
