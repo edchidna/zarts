@@ -93,7 +93,7 @@ async function promoteMember({
     const promotionId = Number(promotionInsert.lastInsertRowid);
     let decreeId = null;
 
-    if (category === 'main' && newRankKey === 'battle_brother' && additionalRoleId && affiliationKey && affiliationName && actorRankName) {
+    if (additionalRoleId && affiliationKey && affiliationName && actorRankName && rankName) {
       const decreeInsert = await tx.execute({
         sql: `
           INSERT INTO promotion_decrees
