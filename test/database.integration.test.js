@@ -11,7 +11,8 @@ const {
 } = require('../src/database/repositories/members');
 const {
   createAarReport,
-  reviewAarReport
+  reviewAarReport,
+  markBattleBrotherEligibilityAnnounced
 } = require('../src/database/repositories/aar');
 const { getMemberAarPoints, adjustAarPoints } = require('../src/database/repositories/points');
 const doubleAar = require('../src/database/repositories/double-aar');
@@ -444,6 +445,13 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     );
     assert.equal(battleBrotherEligibility.eligible, true);
     assert.equal(battleBrotherEligibility.qualifyingReportId, lethalReportId);
+    const pendingAnnouncement = await database.execute({
+      sql: "SELECT announcement_report_id FROM promotion_eligibility WHERE user_id = ? AND rank_key = 'battle_brother'",
+      args: ['battle-brother-candidate']
+    });
+    assert.equal(pendingAnnouncement.rows[0].announcement_report_id, null);
+    assert.equal(await markBattleBrotherEligibilityAnnounced('battle-brother-candidate', lethalReportId), true);
+    assert.equal(await markBattleBrotherEligibilityAnnounced('battle-brother-candidate', lethalReportId), false);
     const noAutomaticBattleBrother = await rankProgression.evaluateAutomaticPromotion({
       userId: 'battle-brother-candidate',
       approvedReport: {
