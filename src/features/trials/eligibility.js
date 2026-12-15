@@ -6,7 +6,7 @@ const { AUXILIARY_DEPARTMENTS, resolveMemberRanksFromRoleIds } = require('../ran
 
 const ADVANCED_TRIAL_RULES = Object.freeze({
   veteran: {
-    requiredPoints: 800,
+    requiredPoints: 500,
     requiredMainRank: 'proven_warrior',
     requiredRoleKey: 'provenWarrior',
     label: 'Veteran'
