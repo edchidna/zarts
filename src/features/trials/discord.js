@@ -20,6 +20,8 @@ const {
 
 const {
   createTrialSubmission,
+  getPendingTrialSubmissionForCompleter,
+  releasePendingTrialCompleter,
   attachTrialReviewReferences,
   updateTrialEvidenceArchive
 } = require('../../database/repositories/trials');
@@ -455,6 +457,43 @@ async function publishTrialSubmission(interaction, config, system, trialKey, com
   const reviewChannel = await interaction.guild.channels.fetch(reviewChannelId);
   if (!reviewChannel?.isTextBased() || !reviewChannel.isSendable()) {
     throw new Error('The configured Trial review channel is unavailable.');
+  }
+
+  // Recover a pending claim if its Discord review card was manually deleted.
+  // Keep the original submission and evidence as history; release only its active claim.
+  for (const completerId of completerIds) {
+    const pending = await getPendingTrialSubmissionForCompleter(
+      completerId,
+      system,
+      trialKey
+    );
+    if (!pending) continue;
+
+    if (!pending.review_message_id) {
+      throw new Error(
+        `Member ${completerId} has a pending Trial submission whose review card was never linked. An administrator must resolve that submission first.`
+      );
+    }
+
+    try {
+      const existingMessage = await reviewChannel.messages.fetch(pending.review_message_id);
+      if (existingMessage) {
+        throw new Error(
+          `Member ${completerId} already has a pending submission for this Trial.`
+        );
+      }
+    } catch (error) {
+      if (error?.code !== 10008 && error?.status !== 404) throw error;
+      await releasePendingTrialCompleter(
+        completerId,
+        system,
+        trialKey,
+        pending.id
+      );
+      console.warn(
+        `Released orphaned pending Trial claim for member ${completerId}; review message ${pending.review_message_id} no longer exists.`
+      );
+    }
   }
 
   const submissionId = await createTrialSubmission({
