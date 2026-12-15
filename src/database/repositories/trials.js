@@ -150,6 +150,30 @@ async function createTrialSubmission(input) {
   });
 }
 
+async function getPendingTrialSubmissionForCompleter(userId, trialSystem, trialKey) {
+  const result = await execute({
+    sql: `
+      SELECT ts.*
+      FROM trial_pending_completers tpc
+      INNER JOIN trial_submissions ts ON ts.id = tpc.submission_id
+      WHERE tpc.user_id = ? AND tpc.trial_system = ? AND tpc.trial_key = ?
+      LIMIT 1
+    `,
+    args: [userId, trialSystem, trialKey]
+  });
+  return result.rows[0] || null;
+}
+
+async function releasePendingTrialCompleter(userId, trialSystem, trialKey, submissionId) {
+  await execute({
+    sql: `
+      DELETE FROM trial_pending_completers
+      WHERE user_id = ? AND trial_system = ? AND trial_key = ? AND submission_id = ?
+    `,
+    args: [userId, trialSystem, trialKey, Number(submissionId)]
+  });
+}
+
 async function getTrialSubmissionByMessageId(messageId) {
   const result = await execute({
     sql: `
@@ -514,6 +538,8 @@ async function reviewTrialSubmission({
 
 module.exports = {
   createTrialSubmission,
+  getPendingTrialSubmissionForCompleter,
+  releasePendingTrialCompleter,
   getTrialSubmissionByMessageId,
   getTrialReviewDataByMessageId,
   updateTrialEvidenceArchive,
