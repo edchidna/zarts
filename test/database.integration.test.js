@@ -725,6 +725,15 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     );
     assert.equal(staleDatabaseRankEligibility.eligible, false);
     assert.equal(staleDatabaseRankEligibility.currentRank, 'none');
+    const stalePromotionRankEligibility = await trialEligibility.checkPromotionEligibility(
+      'veteran-candidate',
+      'veteran',
+      {
+        rankRoles: { provenWarrior: 'role-proven-warrior' },
+        memberRoleIds: []
+      }
+    );
+    assert.equal(stalePromotionRankEligibility.eligible, false);
     const veteranPromotionBeforeTrial = await trialEligibility.checkPromotionEligibility(
       'veteran-candidate',
       'veteran'
@@ -815,6 +824,20 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
         'aux-candidate',
         'techmarines',
         'master_of_the_forge'
+      )).eligible,
+      false
+    );
+    assert.equal(
+      (await trialEligibility.checkAuxiliaryPromotionEligibility(
+        'aux-candidate',
+        'techmarines',
+        'techmarine',
+        {
+          rankRoles: {},
+          auxiliaryRoles: { techmarines: { techAspirant: 'role-tech-aspirant' } },
+          auxiliaryAffiliationRoles: { techmarines: 'role-forge-affiliation' },
+          memberRoleIds: []
+        }
       )).eligible,
       false
     );
