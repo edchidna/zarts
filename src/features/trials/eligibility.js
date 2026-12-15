@@ -2,7 +2,7 @@
 
 const { execute } = require('../../database/client');
 const { getMemberAarPoints } = require('../../database/repositories/points');
-const { AUXILIARY_DEPARTMENTS } = require('../ranks/ranks');
+const { AUXILIARY_DEPARTMENTS, resolveMemberRanksFromRoleIds } = require('../ranks/ranks');
 
 const ADVANCED_TRIAL_RULES = Object.freeze({
   veteran: {
@@ -88,17 +88,17 @@ async function checkAdvancedTrialEligibility(userId, trialKey, rankRoles, member
   const member = await getMemberProgression(userId);
   if (!member) return { eligible: false, reason: 'Member record not found.' };
 
-  const hasRequiredRank = member.main_rank_key === rule.requiredMainRank;
-  const roleId = rankRoles?.[rule.requiredRoleKey];
-  const hasRequiredRole = !roleId || memberRoleIds.includes(roleId);
-  const eligible = member.points >= rule.requiredPoints && hasRequiredRank && hasRequiredRole;
+  const currentRanks = resolveMemberRanksFromRoleIds({ rankRoles }, memberRoleIds);
+  const currentRank = currentRanks.mainRankKey || 'none';
+  const hasRequiredRank = currentRanks.mainRankKey === rule.requiredMainRank;
+  const eligible = member.points >= rule.requiredPoints && hasRequiredRank;
 
   return {
     eligible,
     trialKey,
     trialName: rule.label,
     requiredRank: rule.requiredMainRank,
-    currentRank: member.main_rank_key,
+    currentRank,
     requiredPoints: rule.requiredPoints,
     currentPoints: member.points,
     reason: eligible
@@ -107,16 +107,25 @@ async function checkAdvancedTrialEligibility(userId, trialKey, rankRoles, member
   };
 }
 
-async function checkOfficerTrialEligibility(userId, trialKey) {
+async function checkOfficerTrialEligibility(userId, trialKey, rankRoles = null, memberRoleIds = null) {
   const rule = OFFICER_TRIAL_RULES[trialKey];
   if (!rule) return { eligible: false, reason: 'Unknown Officer Trial.' };
 
   const member = await getMemberProgression(userId);
   if (!member) return { eligible: false, reason: 'Member record not found.' };
 
+  const currentRanks = memberRoleIds === null
+    ? null
+    : resolveMemberRanksFromRoleIds({ rankRoles }, memberRoleIds);
+  const currentMainRank = currentRanks
+    ? (currentRanks.mainRankKey || 'none')
+    : member.main_rank_key;
+  const currentOfficerRank = currentRanks
+    ? (currentRanks.officerRankKey || 'none')
+    : (member.officer_rank_key || 'none');
   const rankEligible = rule.requiredMainRank
-    ? member.main_rank_key === rule.requiredMainRank
-    : member.officer_rank_key === rule.requiredOfficerRank;
+    ? currentMainRank === rule.requiredMainRank
+    : currentOfficerRank === rule.requiredOfficerRank;
 
   const eligible = rankEligible && member.points >= rule.requiredPoints;
   return {
@@ -124,7 +133,7 @@ async function checkOfficerTrialEligibility(userId, trialKey) {
     trialKey,
     trialName: rule.label,
     requiredRank: rule.requiredMainRank || rule.requiredOfficerRank,
-    currentRank: rule.requiredMainRank ? member.main_rank_key : (member.officer_rank_key || 'none'),
+    currentRank: rule.requiredMainRank ? currentMainRank : currentOfficerRank,
     requiredPoints: rule.requiredPoints,
     currentPoints: member.points,
     reason: eligible
@@ -148,7 +157,7 @@ async function checkKhanStratagemCompletion(userId) {
   };
 }
 
-async function checkAuxiliaryPromotionEligibility(userId, departmentKey, targetRankKey) {
+async function checkAuxiliaryPromotionEligibility(userId, departmentKey, targetRankKey, roleContext = null) {
   const ranks = AUXILIARY_DEPARTMENTS[departmentKey];
   if (!ranks) return { eligible: false, reason: 'Unknown auxiliary department.' };
 
@@ -158,22 +167,29 @@ async function checkAuxiliaryPromotionEligibility(userId, departmentKey, targetR
   const member = await getMemberProgression(userId);
   if (!member) return { eligible: false, reason: 'Member record not found.' };
 
-  if (
-    member.auxiliary_department_key &&
-    member.auxiliary_department_key !== departmentKey
-  ) {
+  const currentRanks = roleContext
+    ? resolveMemberRanksFromRoleIds(roleContext, roleContext.memberRoleIds || [])
+    : null;
+  const currentDepartment = currentRanks
+    ? currentRanks.auxiliaryDepartmentKey
+    : member.auxiliary_department_key;
+  const currentRank = currentRanks
+    ? currentRanks.auxiliaryRankKey
+    : (member.auxiliary_rank_key || null);
+
+  if (currentDepartment && currentDepartment !== departmentKey) {
     return {
       eligible: false,
-      reason: `Member already belongs to the ${member.auxiliary_department_key} department.`
+      currentRank: currentRank || 'none',
+      reason: `Member already belongs to the ${currentDepartment} department.`
     };
   }
 
   const requiredPreviousRank = targetIndex === ranks.length - 1
     ? null
     : ranks[targetIndex + 1].key;
-  const currentRank = member.auxiliary_rank_key || null;
   const eligible = requiredPreviousRank
-    ? member.auxiliary_department_key === departmentKey && currentRank === requiredPreviousRank
+    ? currentDepartment === departmentKey && currentRank === requiredPreviousRank
     : currentRank === null;
 
   return {
@@ -190,9 +206,15 @@ async function checkAuxiliaryPromotionEligibility(userId, departmentKey, targetR
   };
 }
 
-async function checkPromotionEligibility(userId, targetRankKey) {
+async function checkPromotionEligibility(userId, targetRankKey, roleContext = null) {
   const member = await getMemberProgression(userId);
   if (!member) return { eligible: false, reason: 'Member record not found.' };
+
+  const currentRanks = roleContext
+    ? resolveMemberRanksFromRoleIds(roleContext, roleContext.memberRoleIds || [])
+    : null;
+  const mainRankKey = currentRanks ? (currentRanks.mainRankKey || 'none') : member.main_rank_key;
+  const officerRankKey = currentRanks ? (currentRanks.officerRankKey || 'none') : (member.officer_rank_key || 'none');
 
   if (targetRankKey === 'battle_brother') {
     const eligibilityResult = await execute({
@@ -203,14 +225,14 @@ async function checkPromotionEligibility(userId, targetRankKey) {
     });
     const eligibilityRecord = eligibilityResult.rows[0] || null;
     const eligible =
-      member.main_rank_key === 'scout' &&
+      mainRankKey === 'scout' &&
       member.points >= 50 &&
       Boolean(eligibilityRecord);
 
     return {
       eligible,
       targetRankKey,
-      currentRank: member.main_rank_key,
+      currentRank: mainRankKey,
       requiredRank: 'scout',
       currentPoints: member.points,
       requiredPoints: 50,
@@ -263,12 +285,12 @@ async function checkPromotionEligibility(userId, targetRankKey) {
 
   const rule = mainRule || officerRule;
   const currentRank = mainRule
-    ? member.main_rank_key
+    ? mainRankKey
     : rule.requiredMainRank
-      ? member.main_rank_key
-      : (member.officer_rank_key || 'none');
+      ? mainRankKey
+      : officerRankKey;
   const rankEligible = rule.requiredMainRank
-    ? member.main_rank_key === rule.requiredMainRank
+    ? mainRankKey === rule.requiredMainRank
     : currentRank === rule.currentRank;
   const pointsEligible = member.points >= rule.points;
   const trialSystem = mainRule ? rule.trialSystem : 'officer';
