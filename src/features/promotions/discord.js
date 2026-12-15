@@ -104,39 +104,27 @@ function getHighestAuxiliaryRankName(member, config) {
 }
 
 function getSignerRank(member, config) {
-  const authorityHierarchy = [
-    {
-      roleId: config.roles?.greatKhan,
-      fallback: 'Great Khan',
-      resolve: () => 'Great Khan'
-    },
-    {
-      roleId: config.roles?.administrator,
-      fallback: 'Administrator',
-      resolve: () => 'Administrator'
-    },
-    {
-      roleId: config.roles?.highOfficer,
-      fallback: 'High Officer',
-      resolve: () => getHighestOfficerRankName(member, config)
-    },
-    {
-      roleId: config.roles?.auxiliaryOfficer,
-      fallback: 'Auxiliary Officer',
-      resolve: () => getHighestAuxiliaryRankName(member, config)
-    },
-    {
-      roleId: config.roles?.nco,
-      fallback: 'NCO',
-      resolve: () => [...OFFICER_RANKS].slice(0, 2).reverse().find(rank =>
-        hasMemberRole(member, config.rankRoles?.[rank.roleConfigKey])
-      )?.name || null
-    }
-  ];
+  if (hasMemberRole(member, config.roles?.greatKhan)) return 'Great Khan';
 
-  const authority = authorityHierarchy.find(item => hasMemberRole(member, item.roleId));
-  if (!authority) return null;
-  return authority.resolve() || authority.fallback;
+  // Prefer the signer's actual Chapter rank over permission/authority roles.
+  const officerRank = getHighestOfficerRankName(member, config);
+  if (officerRank) return officerRank;
+
+  const auxiliaryRank = getHighestAuxiliaryRankName(member, config);
+  if (auxiliaryRank) return auxiliaryRank;
+
+  const ncoRank = [...OFFICER_RANKS].slice(0, 2).reverse().find(rank =>
+    hasMemberRole(member, config.rankRoles?.[rank.roleConfigKey])
+  )?.name || null;
+  if (ncoRank) return ncoRank;
+
+  const authorityHierarchy = [
+    { roleId: config.roles?.administrator, fallback: 'Administrator' },
+    { roleId: config.roles?.highOfficer, fallback: 'High Officer' },
+    { roleId: config.roles?.auxiliaryOfficer, fallback: 'Auxiliary Officer' },
+    { roleId: config.roles?.nco, fallback: 'NCO' }
+  ];
+  return authorityHierarchy.find(item => hasMemberRole(member, item.roleId))?.fallback || null;
 }
 
 function filterChoices(choices, focusedValue) {
