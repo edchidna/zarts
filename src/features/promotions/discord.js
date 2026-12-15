@@ -279,9 +279,15 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         return;
       }
 
+      const roleContext = {
+        rankRoles: config.rankRoles,
+        auxiliaryRoles: config.auxiliaryRoles,
+        auxiliaryAffiliationRoles: config.auxiliaryAffiliationRoles,
+        memberRoleIds: [...target.roles.cache.keys()]
+      };
       const eligibility = category === 'auxiliary'
-        ? await checkAuxiliaryPromotionEligibility(target.id, departmentKey, rankKey)
-        : await checkPromotionEligibility(target.id, rankKey);
+        ? await checkAuxiliaryPromotionEligibility(target.id, departmentKey, rankKey, roleContext)
+        : await checkPromotionEligibility(target.id, rankKey, roleContext);
 
       if (!eligibility.eligible) {
         await interaction.editReply({
@@ -313,6 +319,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       const result = await promoteMember({
         userId: target.id,
         newRankKey: rankKey,
+        currentRankKey: eligibility.currentRank,
         actorUserId: interaction.user.id,
         actorRankName,
         reason,
