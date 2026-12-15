@@ -191,8 +191,11 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         return;
       }
 
+      // Acknowledge before Discord or database fetches can exceed Discord's 3-second window.
+      await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+
       if (!interaction.guild) {
-        await interaction.reply({
+        await interaction.editReply({
           content: 'Promotions can only be managed inside the Chapter server.',
           flags: MessageFlags.Ephemeral
         });
@@ -202,7 +205,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       const category = interaction.options.getSubcommand();
       const targetUser = interaction.options.getUser('member', true);
       if (targetUser.bot) {
-        await interaction.reply({
+        await interaction.editReply({
           content: 'Bot accounts cannot receive Chapter promotions.',
           flags: MessageFlags.Ephemeral
         });
@@ -213,7 +216,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       const actor = await interaction.guild.members.fetch(interaction.user.id);
       const actorRankName = getSignerRank(actor, config);
       if (!actorRankName) {
-        await interaction.reply({
+        await interaction.editReply({
           content: 'Your Chapter rank could not be verified for the promotion signature.',
           flags: MessageFlags.Ephemeral
         });
@@ -226,7 +229,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         : null;
       const rankName = getRankName(category, rankKey, departmentKey);
       if (!rankName) {
-        await interaction.reply({
+        await interaction.editReply({
           content: 'The selected rank is not valid for this promotion category.',
           flags: MessageFlags.Ephemeral
         });
@@ -241,7 +244,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         const affiliation = getPermittedAuxiliaryAffiliation(departmentKey);
         const selectedAffiliation = interaction.options.getString('affiliation', true);
         if (!affiliation || selectedAffiliation !== affiliation.key) {
-          await interaction.reply({
+          await interaction.editReply({
             content: 'Select the Auxiliary affiliation assigned to the chosen department.',
             flags: MessageFlags.Ephemeral
           });
@@ -256,7 +259,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         const selectedBrotherhood = interaction.options.getString('brotherhood', true);
         const selected = permitted.find(item => item.key === selectedBrotherhood);
         if (!selected) {
-          await interaction.reply({
+          await interaction.editReply({
             content: 'That Brotherhood is not available for the selected rank.',
             flags: MessageFlags.Ephemeral
           });
@@ -269,7 +272,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       }
 
       if (!additionalRoleId) {
-        await interaction.reply({
+        await interaction.editReply({
           content: 'The selected affiliation role is not configured yet. No promotion has been recorded.',
           flags: MessageFlags.Ephemeral
         });
@@ -281,7 +284,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         : await checkPromotionEligibility(target.id, rankKey);
 
       if (!eligibility.eligible) {
-        await interaction.reply({
+        await interaction.editReply({
           content: formatEligibilityFailure(eligibility),
           flags: MessageFlags.Ephemeral
         });
@@ -290,7 +293,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
 
       const roleId = getPromotionRoleId(config, category, departmentKey, rankKey);
       if (!roleId) {
-        await interaction.reply({
+        await interaction.editReply({
           content: 'The selected rank role is not configured. No promotion has been recorded.',
           flags: MessageFlags.Ephemeral
         });
@@ -329,7 +332,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
           different_auxiliary_department: 'A member cannot be promoted into a different Auxiliary Department.',
           unchanged: 'The member already holds that rank.'
         };
-        await interaction.reply({
+        await interaction.editReply({
           content: messages[result.status] || 'The promotion could not be recorded.',
           flags: MessageFlags.Ephemeral
         });
@@ -388,14 +391,19 @@ function registerPromotionCommands(client, config, permissionPolicy) {
               : '**Promotion decree:** publication is pending retry; the promotion record is saved.'
       ];
 
-      await interaction.reply({
+      await interaction.editReply({
         content: response.join('\n'),
         flags: MessageFlags.Ephemeral,
         allowedMentions: { parse: [] }
       });
     } catch (error) {
       console.error('Promotion command failed:', error);
-      if (!interaction.replied && !interaction.deferred) {
+      if (interaction.deferred && !interaction.replied) {
+        await interaction.editReply({
+          content: 'The promotion could not be completed. Check the bot logs before retrying.',
+          allowedMentions: { parse: [] }
+        }).catch(() => {});
+      } else if (!interaction.replied) {
         await interaction.reply({
           content: 'The promotion could not be completed. No success was reported.',
           flags: MessageFlags.Ephemeral
