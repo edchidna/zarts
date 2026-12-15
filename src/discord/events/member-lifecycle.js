@@ -4,14 +4,11 @@ const { Events } = require('discord.js');
 const {
   ensureMember,
   deleteMemberData,
-  reconcileGuildMembers,
-  getMemberIdsByRank
+  reconcileGuildMembers
 } = require('../../database/repositories/members');
-const { queueRoleAction } = require('../../database/repositories/role-actions');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 const {
-  inferMemberProgressionFromRoles,
-  getNeophyteBaselineRoleActions
+  inferMemberProgressionFromRoles
 } = require('../../features/ranks/bootstrap');
 
 function registerMemberLifecycle(client, config) {
@@ -21,18 +18,6 @@ function registerMemberLifecycle(client, config) {
   const reconciliationTasks = new Map();
   const guildQueues = new Map();
 
-  async function queueNeophyteBaselineActions(member) {
-    const baselineReason = 'New or returning member Neophyte baseline';
-    const actions = getNeophyteBaselineRoleActions(config);
-    for (const action of actions) {
-      await queueRoleAction({
-        userId: member.id,
-        roleId: action.roleId,
-        actionType: action.actionType,
-        reason: baselineReason
-      });
-    }
-  }
 
   function enqueueGuildOperation(guildId, operation) {
     const previous = guildQueues.get(guildId) || Promise.resolve();
@@ -74,12 +59,7 @@ function registerMemberLifecycle(client, config) {
           member.joinedAt?.toISOString() || new Date().toISOString()
         );
 
-        if (memberState.created || memberState.rejoined) {
-          await queueNeophyteBaselineActions(member);
-          await syncPendingRoleActions(client, member.guild.id, member.id);
-        }
-
-        console.log('Registered returning/new member ' + member.id + ' as a Neophyte baseline.');
+        console.log('Registered returning/new member ' + member.id + ' without assigning an automatic rank role.');
       });
     } catch (error) {
       console.error(`Could not register joining member ${member.id}:`, error);
@@ -127,7 +107,6 @@ function registerMemberLifecycle(client, config) {
       }
 
       const humanMembers = [...fetchedMembers.values()].filter(member => !member.user.bot);
-      const rejoinedIds = new Set();
       for (const member of humanMembers) {
         const progression = inferMemberProgressionFromRoles(member, config);
         for (const warning of progression.warnings) {
@@ -139,29 +118,8 @@ function registerMemberLifecycle(client, config) {
           member.joinedAt?.toISOString() || null,
           progression
         );
-        if (memberState.rejoined) {
-          rejoinedIds.add(member.id);
-          await queueNeophyteBaselineActions(member);
-        }
       }
 
-      const neophyteRoleId = config.rankRoles.neophyte;
-      if (neophyteRoleId) {
-        const neophyteIds = await getMemberIdsByRank(guild.id, 'neophyte');
-        const humanById = new Map(humanMembers.map(member => [member.id, member]));
-        for (const userId of neophyteIds) {
-          if (rejoinedIds.has(userId)) continue;
-          const member = humanById.get(userId);
-          if (member && !member.roles.cache.has(neophyteRoleId)) {
-            await queueRoleAction({
-              userId,
-              roleId: neophyteRoleId,
-              actionType: 'add',
-              reason: 'Neophyte role reconciliation'
-            });
-          }
-        }
-      }
 
       const result = await reconcileGuildMembers(
         guild.id,
