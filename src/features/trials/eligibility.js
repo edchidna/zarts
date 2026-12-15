@@ -6,7 +6,7 @@ const { AUXILIARY_DEPARTMENTS, resolveMemberRanksFromRoleIds } = require('../ran
 
 const ADVANCED_TRIAL_RULES = Object.freeze({
   veteran: {
-    requiredPoints: 500,
+    requiredPoints: 800,
     requiredMainRank: 'proven_warrior',
     requiredRoleKey: 'provenWarrior',
     label: 'Veteran'
@@ -249,7 +249,7 @@ async function checkPromotionEligibility(userId, targetRankKey, roleContext = nu
   const mainRequirements = {
     veteran: {
       currentRank: 'proven_warrior',
-      points: 500,
+      points: 800,
       trialSystem: 'advanced',
       trialKeys: ['veteran']
     },
