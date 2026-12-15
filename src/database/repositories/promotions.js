@@ -125,10 +125,8 @@ async function promoteMember({
             role_id = excluded.role_id,
             previous_role_id = excluded.previous_role_id,
             additional_role_id = excluded.additional_role_id,
-            grant_status = CASE
-              WHEN rank_role_grants.grant_status = 'granted' THEN 'granted'
-              ELSE 'pending'
-            END,
+            grant_status = 'pending',
+            last_error = NULL,
             updated_at = CURRENT_TIMESTAMP
         `,
         args: [userId, storedNew, roleId, previousRoleId, additionalRoleId]

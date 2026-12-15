@@ -48,6 +48,29 @@ async function syncRankRoleGrant({ guild, grant, testMode = false }) {
       }
     }
 
+    // Verify the final Discord state with a fresh member fetch before recording success.
+    const verifiedMember = await guild.members.fetch({
+      user: String(grant.user_id),
+      force: true
+    });
+    const missingRankRole = !verifiedMember.roles.cache.has(String(role.id));
+    const missingAdditionalRole = additionalRole &&
+      !verifiedMember.roles.cache.has(String(additionalRole.id));
+    const previousRoleStillPresent = grant.previous_role_id &&
+      String(grant.previous_role_id) !== String(role.id) &&
+      verifiedMember.roles.cache.has(String(grant.previous_role_id));
+
+    if (missingRankRole || missingAdditionalRole || previousRoleStillPresent) {
+      throw new Error(
+        'Discord role verification failed: ' +
+        [
+          missingRankRole ? 'rank role is missing' : null,
+          missingAdditionalRole ? 'affiliation role is missing' : null,
+          previousRoleStillPresent ? 'previous rank role is still present' : null
+        ].filter(Boolean).join('; ')
+      );
+    }
+
     await updateRankRoleGrant({ id: Number(grant.id), status: 'granted' });
     return { status: 'granted', userId: String(grant.user_id), rankKey: String(grant.rank_key) };
   } catch (error) {
