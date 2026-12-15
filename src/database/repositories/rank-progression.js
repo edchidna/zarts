@@ -12,7 +12,9 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
     const member = memberResult.rows[0];
     if (!member) return { status: 'member_not_found' };
 
-    const currentMainRankKey = approvedReport.currentMainRankKey ?? member.main_rank_key;
+    const currentMainRankKey = Object.hasOwn(approvedReport, 'currentMainRankKey')
+      ? approvedReport.currentMainRankKey
+      : member.main_rank_key;
     const nextRankKey = currentMainRankKey === 'battle_brother'
       ? 'proven_warrior'
       : null;
