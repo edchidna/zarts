@@ -6,6 +6,7 @@ const {
   inferMemberProgressionFromRoles,
   getNeophyteBaselineRoleActions
 } = require('../src/features/ranks/bootstrap');
+const { resolveMemberRanksFromRoleIds } = require('../src/features/ranks/ranks');
 
 const config = {
   rankRoles: {
@@ -99,6 +100,47 @@ test('conflicting Auxiliary departments are not guessed', () => {
   assert.equal(result.warnings.length, 1);
 });
 
+
+test('Discord rank resolver does not invent a main rank for an Auxiliary-only member', () => {
+  const result = resolveMemberRanksFromRoleIds(config, [
+    'forge-affiliation',
+    'forge-lord'
+  ]);
+
+  assert.equal(result.mainRankKey, null);
+  assert.equal(result.officerRankKey, null);
+  assert.equal(result.auxiliaryDepartmentKey, 'techmarines');
+  assert.equal(result.auxiliaryRankKey, 'forge_lord');
+});
+
+test('Discord rank resolver keeps main, Officer and Auxiliary hierarchies separate', () => {
+  const result = resolveMemberRanksFromRoleIds(config, [
+    'battle-brother',
+    'sergeant',
+    'forge-affiliation',
+    'forge-lord'
+  ]);
+
+  assert.equal(result.mainRankKey, 'battle_brother');
+  assert.equal(result.officerRankKey, 'sergeant');
+  assert.equal(result.auxiliaryDepartmentKey, 'techmarines');
+  assert.equal(result.auxiliaryRankKey, 'forge_lord');
+});
+
+test('Discord rank resolver chooses the highest role only within each hierarchy', () => {
+  const result = resolveMemberRanksFromRoleIds(config, [
+    'battle-brother',
+    'veteran',
+    'sergeant',
+    'lieutenant',
+    'forge-lord',
+    'techmarine'
+  ]);
+
+  assert.equal(result.mainRankKey, 'veteran');
+  assert.equal(result.officerRankKey, 'lieutenant');
+  assert.equal(result.auxiliaryRankKey, 'forge_lord');
+});
 
 test('new and returning member role reset preserves only Neophyte and base White Scars roles', () => {
   const actions = getNeophyteBaselineRoleActions({
