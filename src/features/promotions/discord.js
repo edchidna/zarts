@@ -320,6 +320,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         userId: target.id,
         newRankKey: rankKey,
         currentRankKey: eligibility.currentRank,
+        currentDepartmentKey: eligibility.currentDepartmentKey,
         actorUserId: interaction.user.id,
         actorRankName,
         reason,
