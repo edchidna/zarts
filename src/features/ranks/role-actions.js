@@ -8,7 +8,6 @@ const {
 } = require('../../database/repositories/role-actions');
 
 async function applyRoleAction({ guild, action, testMode = false }) {
-  if (testMode || process.env.ZARTS_TEST_MODE?.trim().toLowerCase() === 'true') return { status: 'blocked_test_mode', userId: String(action.user_id), actionType: action.action_type };
   try {
     const member = await guild.members.fetch(String(action.user_id));
     const role = await guild.roles.fetch(String(action.role_id));
@@ -37,7 +36,6 @@ async function applyRoleAction({ guild, action, testMode = false }) {
 }
 
 async function syncPendingRoleActions(client, guildId, userId = null, testMode = false) {
-  if (testMode || process.env.ZARTS_TEST_MODE?.trim().toLowerCase() === 'true') return [];
   const guild = await client.guilds.fetch(guildId);
   const actions = await getPendingRoleActions(userId);
   const groups = new Map();
