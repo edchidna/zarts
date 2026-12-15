@@ -134,7 +134,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
         `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} AAR Points)`
       );
       const eligibilityLines = (result.eligiblePromotions || []).map(item =>
-        `<@${item.userId}> is eligible for **Battle-Brother promotion** after reaching 50 AAR Points and completing this approved Operations report on Lethal or Absolute difficulty. <@${config.roles.nco}> <@${config.roles.highOfficer}> — please review and handle the promotion using the /promotion command.`
+        `<@${item.userId}> is eligible for **Battle-Brother promotion**. **NCO or High Officer assistance is requested**.`
       );
       const reviewResult = decision === 'approved'
         ? [
@@ -172,12 +172,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
           flags: MessageFlags.IsComponentsV2,
           components: [card],
           attachments: evidence.map(file => ({ id: file.id })),
-          allowedMentions: {
-            parse: [],
-            roles: (result.eligiblePromotions || []).length > 0
-              ? [...new Set([config.roles.nco, config.roles.highOfficer].filter(Boolean).map(String))]
-              : []
-          }
+          allowedMentions: { parse: [] }
         });
         await message.reactions.removeAll().catch(() => {});
       } catch (editError) {
