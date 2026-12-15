@@ -107,7 +107,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
             FROM members WHERE user_id = 'bootstrap-rejoin-test'`
     });
     assert.deepEqual(resetProgression.rows[0], {
-      main_rank_key: 'neophyte',
+      main_rank_key: 'unassigned',
       officer_rank_key: null,
       auxiliary_department_key: null,
       auxiliary_rank_key: null
@@ -159,7 +159,12 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       sql: `SELECT main_rank_key, officer_rank_key, auxiliary_department_key, auxiliary_rank_key
             FROM members WHERE user_id = 'discord-role-bootstrap'`
     });
-    assert.deepEqual(preservedDiscordRanks.rows[0], importedDiscordRanks.rows[0]);
+    assert.deepEqual(preservedDiscordRanks.rows[0], {
+      main_rank_key: 'neophyte',
+      officer_rank_key: null,
+      auxiliary_department_key: null,
+      auxiliary_rank_key: null
+    });
 
     await ensureMember('secondary-server-user', 'guild-1', '2026-01-01T00:00:00.000Z');
     const memberLifecycleHandlers = new Map();
@@ -257,7 +262,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     const rejoinedMember = await database.execute({
       sql: "SELECT main_rank_key, joined_at FROM members WHERE user_id = 'rejoin-test'"
     });
-    assert.equal(rejoinedMember.rows[0].main_rank_key, 'neophyte');
+    assert.equal(rejoinedMember.rows[0].main_rank_key, 'unassigned');
     assert.equal(rejoinedMember.rows[0].joined_at, '2026-02-01T00:00:00.000Z');
 
     await ensureMember('atomic-rejoin-test', 'guild-1', '2026-01-01T00:00:00.000Z', {
