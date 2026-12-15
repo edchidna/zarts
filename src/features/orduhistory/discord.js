@@ -22,11 +22,9 @@ function hasRole(member, roleId) {
 }
 
 function resolveOrduHistoryRanks(profile, member = null, config = {}) {
-  const mainRank = getRankName(profile.main_rank_key, MAIN_RANKS, 'Neophyte');
-  const officerRank = getRankName(profile.officer_rank_key, OFFICER_RANKS);
-  const auxiliaryRanks = AUXILIARY_DEPARTMENTS[profile.auxiliary_department_key] || [];
-  const auxiliaryRank = getRankName(profile.auxiliary_rank_key, auxiliaryRanks);
-
+  // Discord roles are the only source for current rank display.
+  // The profile argument remains for call compatibility, but its rank fields
+  // must never override or supply a member's current rank.
   const officerRoleRanks = [
     [config.roles?.greatKhan, 'Great Khan'],
     [config.rankRoles?.officerKhan, 'Khan'],
@@ -43,22 +41,24 @@ function resolveOrduHistoryRanks(profile, member = null, config = {}) {
     [config.rankRoles?.scout, 'Scout'],
     [config.rankRoles?.neophyte, 'Neophyte']
   ];
-  const auxiliaryRoleRanks = [
-    ...Object.entries(config.auxiliaryRoles || {}).flatMap(([departmentKey, roleMap]) =>
+  const auxiliaryRoleRanks = Object.entries(config.auxiliaryRoles || []).flatMap(
+    ([departmentKey, roleMap]) =>
       (AUXILIARY_DEPARTMENTS[departmentKey] || []).map(rank => [
         roleMap?.[rank.roleConfigKey],
         rank.name
       ])
-    )
-  ];
+  );
 
   const roleOfficerRank = officerRoleRanks.find(([roleId]) => hasRole(member, roleId))?.[1] || null;
   const roleMainRank = mainRoleRanks.find(([roleId]) => hasRole(member, roleId))?.[1] || null;
   const roleAuxiliaryRank = auxiliaryRoleRanks.find(([roleId]) => hasRole(member, roleId))?.[1] || null;
 
+  const primaryRank = roleOfficerRank || roleMainRank || roleAuxiliaryRank || '—';
+  const hasPrimaryChapterRank = Boolean(roleOfficerRank || roleMainRank);
+
   return {
-    rankLine1: roleOfficerRank || officerRank || roleMainRank || mainRank,
-    rankLine2: roleAuxiliaryRank || auxiliaryRank || ''
+    rankLine1: primaryRank,
+    rankLine2: hasPrimaryChapterRank ? (roleAuxiliaryRank || '') : ''
   };
 }
 
