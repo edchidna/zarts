@@ -158,6 +158,17 @@ async function attachAarReviewReferences(reportId, { messageId, evidenceThreadId
   });
 }
 
+async function markBattleBrotherEligibilityAnnounced(userId, reportId) {
+  const result = await execute({
+    sql: `UPDATE promotion_eligibility
+          SET announcement_report_id = ?
+          WHERE user_id = ? AND rank_key = 'battle_brother'
+            AND qualifying_report_id = ? AND announcement_report_id IS NULL`,
+    args: [Number(reportId), String(userId), Number(reportId)]
+  });
+  return Number(result.rowsAffected || 0) === 1;
+}
+
 async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason = null, currentMainRankKeys = {} }) {
   if (!Number.isInteger(Number(reportId)) || !reviewerId) {
     throw new TypeError('A valid report ID and reviewer ID are required.');
@@ -262,27 +273,27 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
           args: [userId]
         });
 
-        let announcementRecorded = false;
+        let announcementPending = false;
         if (existingEligibility.rows.length === 0) {
-          const inserted = await tx.execute({
+          await tx.execute({
             sql: `INSERT INTO promotion_eligibility
                     (user_id, rank_key, qualifying_report_id, announcement_report_id)
-                  VALUES (?, 'battle_brother', ?, ?)`,
-            args: [userId, Number(reportId), Number(reportId)]
+                  VALUES (?, 'battle_brother', ?, NULL)`,
+            args: [userId, Number(reportId)]
           });
-          announcementRecorded = Number(inserted.rowsAffected || 0) === 1;
+          announcementPending = true;
         } else if (existingEligibility.rows[0].announcement_report_id === null) {
-          const updatedEligibility = await tx.execute({
+          await tx.execute({
             sql: `UPDATE promotion_eligibility
-                  SET qualifying_report_id = ?, announcement_report_id = ?
+                  SET qualifying_report_id = ?
                   WHERE user_id = ? AND rank_key = 'battle_brother'
                     AND announcement_report_id IS NULL`,
-            args: [Number(reportId), Number(reportId), userId]
+            args: [Number(reportId), userId]
           });
-          announcementRecorded = Number(updatedEligibility.rowsAffected || 0) === 1;
+          announcementPending = true;
         }
 
-        if (announcementRecorded) {
+        if (announcementPending) {
           eligiblePromotions.push({
             userId,
             qualifyingReportId: Number(reportId),
@@ -317,5 +328,6 @@ module.exports = {
   attachAarOverviewReference,
   attachAarReviewReferences,
   reviewAarReport,
+  markBattleBrotherEligibilityAnnounced,
   normalizeParticipants
 };
