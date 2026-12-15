@@ -195,6 +195,7 @@ async function checkAuxiliaryPromotionEligibility(userId, departmentKey, targetR
   return {
     eligible,
     departmentKey,
+    currentDepartmentKey: currentDepartment,
     targetRankKey,
     currentRank: currentRank || 'none',
     requiredPreviousRank: requiredPreviousRank || 'none',
