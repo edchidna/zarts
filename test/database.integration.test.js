@@ -159,12 +159,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       sql: `SELECT main_rank_key, officer_rank_key, auxiliary_department_key, auxiliary_rank_key
             FROM members WHERE user_id = 'discord-role-bootstrap'`
     });
-    assert.deepEqual(preservedDiscordRanks.rows[0], {
-      main_rank_key: 'neophyte',
-      officer_rank_key: null,
-      auxiliary_department_key: null,
-      auxiliary_rank_key: null
-    });
+    assert.deepEqual(preservedDiscordRanks.rows[0], importedDiscordRanks.rows[0]);
 
     await ensureMember('secondary-server-user', 'guild-1', '2026-01-01T00:00:00.000Z');
     const memberLifecycleHandlers = new Map();
