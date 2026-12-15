@@ -429,11 +429,15 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       participantIds: [],
       evidence: [{ fileName: 'lethal.png', fileUrl: 'https://example.invalid/lethal.png' }]
     });
-    assert.equal((await reviewAarReport({
+    const lethalApproval = await reviewAarReport({
       reportId: lethalReportId,
       reviewerId: 'reviewer',
-      decision: 'approved'
-    })).status, 'approved');
+      decision: 'approved',
+      currentMainRankKeys: { 'battle-brother-candidate': 'scout' }
+    });
+    assert.equal(lethalApproval.status, 'approved');
+    assert.equal(lethalApproval.eligiblePromotions.length, 1);
+    assert.equal(lethalApproval.eligiblePromotions[0].userId, 'battle-brother-candidate');
     const battleBrotherEligibility = await trialEligibility.checkPromotionEligibility(
       'battle-brother-candidate',
       'battle_brother'
@@ -456,6 +460,58 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       args: ['battle-brother-candidate']
     });
     assert.equal(candidateRank.rows[0].main_rank_key, 'scout');
+
+    await ensureMember('battle-brother-threshold-crossing', 'guild-1', '2026-01-01T00:00:00.000Z');
+    await database.execute({
+      sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = ?",
+      args: ['battle-brother-threshold-crossing']
+    });
+    await adjustAarPoints({
+      userId: 'battle-brother-threshold-crossing',
+      points: 49.5,
+      reason: 'Threshold crossing regression test',
+      actorUserId: 'reviewer'
+    });
+    const thresholdReportId = await createAarReport({
+      submitterId: 'battle-brother-threshold-crossing',
+      guildId: 'guild-1',
+      gameMode: 'operations',
+      operationName: 'Inferno',
+      difficulty: 'Lethal',
+      pointsPerParticipant: 0.5,
+      participantIds: [],
+      evidence: [{ fileName: 'threshold.png', fileUrl: 'https://example.invalid/threshold.png' }]
+    });
+    const thresholdApproval = await reviewAarReport({
+      reportId: thresholdReportId,
+      reviewerId: 'reviewer',
+      decision: 'approved',
+      currentMainRankKeys: { 'battle-brother-threshold-crossing': 'scout' }
+    });
+    assert.equal(thresholdApproval.eligiblePromotions.length, 0);
+    assert.equal(
+      (await trialEligibility.checkPromotionEligibility('battle-brother-threshold-crossing', 'battle_brother')).eligible,
+      false
+    );
+
+    const nextLethalReportId = await createAarReport({
+      submitterId: 'battle-brother-threshold-crossing',
+      guildId: 'guild-1',
+      gameMode: 'operations',
+      operationName: 'Inferno',
+      difficulty: 'Lethal',
+      pointsPerParticipant: 0.5,
+      participantIds: [],
+      evidence: [{ fileName: 'next-lethal.png', fileUrl: 'https://example.invalid/next-lethal.png' }]
+    });
+    const nextLethalApproval = await reviewAarReport({
+      reportId: nextLethalReportId,
+      reviewerId: 'reviewer',
+      decision: 'approved',
+      currentMainRankKeys: { 'battle-brother-threshold-crossing': 'scout' }
+    });
+    assert.equal(nextLethalApproval.eligiblePromotions.length, 1);
+    assert.equal(nextLethalApproval.eligiblePromotions[0].qualifyingReportId, nextLethalReportId);
 
 
     const reportId = await createAarReport({
