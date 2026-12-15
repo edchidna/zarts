@@ -323,6 +323,31 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(Number(unexpectedAutomaticRankGrant.rows[0].total), 0);
 
+    await database.execute({
+      sql: `INSERT INTO aar_point_ledger
+        (user_id, source_type, source_id, points)
+        VALUES ('rank-test', 'manual_adjustment', 'rank-test-extra-450', 450)`
+    });
+    const discordConfirmedPromotion = await rankProgression.evaluateAutomaticPromotion({
+      userId: 'rank-test',
+      approvedReport: {
+        reportId: 78,
+        reviewerId: 'reviewer',
+        currentMainRankKey: 'battle_brother',
+        rankRoleIds: {
+          battleBrother: 'test-battle-brother-role',
+          provenWarrior: 'test-proven-warrior-role'
+        }
+      }
+    });
+    assert.equal(discordConfirmedPromotion.status, 'promoted');
+    assert.equal(discordConfirmedPromotion.previousRankKey, 'battle_brother');
+    assert.equal(discordConfirmedPromotion.newRankKey, 'proven_warrior');
+    const discordConfirmedRank = await database.execute({
+      sql: `SELECT main_rank_key FROM members WHERE user_id = 'rank-test'`
+    });
+    assert.equal(discordConfirmedRank.rows[0].main_rank_key, 'proven_warrior');
+
     const addedPoints = await adjustAarPoints({
       userId: 'points-adjustment-test',
       points: 2.5,
@@ -692,6 +717,14 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       ['role-proven-warrior']
     );
     assert.equal(veteranEligibility.eligible, true);
+    const staleDatabaseRankEligibility = await trialEligibility.checkAdvancedTrialEligibility(
+      'veteran-candidate',
+      'veteran',
+      { provenWarrior: 'role-proven-warrior' },
+      []
+    );
+    assert.equal(staleDatabaseRankEligibility.eligible, false);
+    assert.equal(staleDatabaseRankEligibility.currentRank, 'none');
     const veteranPromotionBeforeTrial = await trialEligibility.checkPromotionEligibility(
       'veteran-candidate',
       'veteran'
