@@ -15,6 +15,7 @@ const { logConfigurationWarnings } = require('./config/validate');
 const database = require('./database/client');
 const { runMigrations } = require('./database/migrations');
 const { registerMemberLifecycle } = require('./discord/events/member-lifecycle');
+const { registerAuxiliaryRoleSync } = require('./discord/events/auxiliary-role-sync');
 const { createPermissionPolicy } = require('./permissions/policies');
 const { isCommandAllowed } = require('./permissions/command-permissions');
 const { denyInteraction } = require('./permissions/denial');
@@ -65,6 +66,7 @@ async function start() {
   });
 
   if (!config.testMode) registerMemberLifecycle(client, config);
+  if (!config.testMode) registerAuxiliaryRoleSync(client, config);
   registerAarInteractions(client, config, permissionPolicy);
   registerAarReview(client, { config, permissionPolicy });
   registerHuntReview(client, { config, permissionPolicy });
