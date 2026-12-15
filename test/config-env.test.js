@@ -51,12 +51,16 @@ test('loadConfig rejects malformed Discord application and guild IDs', () => {
   }
 });
 
-test('test mode uses only dedicated test channel IDs and disables live defaults', () => {
+test('test mode keeps the configured Zarts Discord channels while using test-mode permissions', () => {
   const names = [
     'DISCORD_TOKEN', 'CLIENT_ID', 'GUILD_ID', 'TURSO_DATABASE_URL',
-    'ZARTS_TEST_MODE', 'REPORT_CHANNEL_ID', 'TEST_REPORT_CHANNEL_ID',
-    'REVIEW_CHANNEL_ID', 'TEST_REVIEW_CHANNEL_ID',
-    'SPEARPOINT_OFFICER_USER_ID', 'DOUBLE_AAR_AUTHORIZED_USER_ID'
+    'ZARTS_TEST_MODE', 'REPORT_CHANNEL_ID', 'REPORT_OVERVIEW_CHANNEL_ID',
+    'LEADERBOARD_CHANNEL_ID', 'HUNT_REVIEW_CHANNEL_ID', 'HUNT_OVERVIEW_CHANNEL_ID',
+    'NCO_REVIEW_CHANNEL_ID', 'NEOPHYTE_TRIAL_PANEL_CHANNEL_ID',
+    'NEOPHYTE_TRIAL_REVIEW_CHANNEL_ID', 'ADVANCED_TRIAL_PANEL_CHANNEL_ID',
+    'ADVANCED_TRIAL_REVIEW_CHANNEL_ID', 'GATHERING_OF_KHANS_CHANNEL_ID',
+    'PROMOTION_CHANNEL_ID', 'TEST_REPORT_CHANNEL_ID', 'TEST_REPORT_OVERVIEW_CHANNEL_ID',
+    'TEST_LEADERBOARD_CHANNEL_ID', 'TEST_HUNT_REVIEW_CHANNEL_ID'
   ];
   const previous = Object.fromEntries(names.map(name => [name, process.env[name]]));
 
@@ -67,17 +71,39 @@ test('test mode uses only dedicated test channel IDs and disables live defaults'
     process.env.TURSO_DATABASE_URL = 'file::memory:';
     process.env.ZARTS_TEST_MODE = 'true';
     process.env.REPORT_CHANNEL_ID = '34567890123456789';
-    process.env.REVIEW_CHANNEL_ID = '45678901234567890';
-    delete process.env.TEST_REPORT_CHANNEL_ID;
-    delete process.env.TEST_REVIEW_CHANNEL_ID;
+    process.env.REPORT_OVERVIEW_CHANNEL_ID = '45678901234567890';
+    process.env.LEADERBOARD_CHANNEL_ID = '56789012345678901';
+    process.env.HUNT_REVIEW_CHANNEL_ID = '67890123456789012';
+    process.env.HUNT_OVERVIEW_CHANNEL_ID = '78901234567890123';
+    process.env.NCO_REVIEW_CHANNEL_ID = '89012345678901234';
+    process.env.NEOPHYTE_TRIAL_PANEL_CHANNEL_ID = '90123456789012345';
+    process.env.NEOPHYTE_TRIAL_REVIEW_CHANNEL_ID = '90123456789012346';
+    process.env.ADVANCED_TRIAL_PANEL_CHANNEL_ID = '90123456789012347';
+    process.env.ADVANCED_TRIAL_REVIEW_CHANNEL_ID = '90123456789012348';
+    process.env.GATHERING_OF_KHANS_CHANNEL_ID = '90123456789012349';
+    process.env.PROMOTION_CHANNEL_ID = '90123456789012350';
+    process.env.TEST_REPORT_CHANNEL_ID = '11111111111111111';
+    process.env.TEST_REPORT_OVERVIEW_CHANNEL_ID = '22222222222222222';
+    process.env.TEST_LEADERBOARD_CHANNEL_ID = '33333333333333333';
+    process.env.TEST_HUNT_REVIEW_CHANNEL_ID = '44444444444444444';
     delete process.env.SPEARPOINT_OFFICER_USER_ID;
     delete process.env.DOUBLE_AAR_AUTHORIZED_USER_ID;
 
     const config = loadConfig();
     assert.equal(config.testMode, true);
-    assert.equal(config.channels.report, null);
-    assert.equal(config.channels.aarReview, null);
-    assert.equal(config.channels.leaderboard, null);
+    assert.equal(config.channels.report, '34567890123456789');
+    assert.equal(config.channels.reportOverview, '45678901234567890');
+    assert.equal(config.channels.aarReview, '45678901234567890');
+    assert.equal(config.channels.leaderboard, '56789012345678901');
+    assert.equal(config.channels.huntReview, '67890123456789012');
+    assert.equal(config.channels.huntOverview, '78901234567890123');
+    assert.equal(config.channels.ncoReview, '89012345678901234');
+    assert.equal(config.channels.neophyteTrialPanel, '90123456789012345');
+    assert.equal(config.channels.neophyteTrialReview, '90123456789012346');
+    assert.equal(config.channels.advancedTrialPanel, '90123456789012347');
+    assert.equal(config.channels.advancedTrialReview, '90123456789012348');
+    assert.equal(config.channels.gatheringOfKhans, '90123456789012349');
+    assert.equal(config.channels.promotion, '90123456789012350');
     assert.equal(config.authorizedUsers.spearpointOfficer, null);
     assert.equal(config.authorizedUsers.doubleAar, null);
   } finally {
