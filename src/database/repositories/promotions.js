@@ -11,6 +11,7 @@ const RANK_COLUMNS = Object.freeze({
 async function promoteMember({
   userId,
   newRankKey,
+  currentRankKey = null,
   actorUserId,
   reason = null,
   category = 'main',
@@ -41,7 +42,9 @@ async function promoteMember({
     const member = memberResult.rows[0];
     if (!member) return { status: 'member_not_found' };
 
-    const previousRankKey = member.current_rank ? String(member.current_rank) : 'none';
+    const previousRankKey = currentRankKey !== null
+      ? String(currentRankKey)
+      : (member.current_rank ? String(member.current_rank) : 'none');
     if (
       category === 'auxiliary' &&
       member.auxiliary_department_key &&
