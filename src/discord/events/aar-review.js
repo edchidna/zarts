@@ -141,7 +141,6 @@ function registerAarReview(client, { config, permissionPolicy }) {
             `**Decision:** APPROVED`,
             `**Reviewer:** <@${user.id}>`,
             `**Reviewed:** <t:${Math.floor(Date.now() / 1000)}:F>`,
-            `**AAR Points Awarded (old → new)**`,
             pointLines.join('\n') || 'No AAR Points were awarded.',
             promotionText.trim(),
             ...eligibilityLines
