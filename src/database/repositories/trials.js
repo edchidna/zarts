@@ -364,7 +364,7 @@ async function reviewTrialSubmission({
               sql: 'SELECT main_rank_key FROM members WHERE user_id = ?',
               args: [completer.userId]
             });
-            if (memberResult.rows[0]?.main_rank_key === 'neophyte') {
+            if (hasNeophyteRole || (completerNeophyteRoleStatuses === null && memberResult.rows[0]?.main_rank_key === 'neophyte')) {
               await tx.execute({
                 sql: `
                   UPDATE members
