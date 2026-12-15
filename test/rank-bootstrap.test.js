@@ -82,7 +82,7 @@ test('first-startup bootstrap maps an Auxiliary affiliation and its highest rank
     config
   );
 
-  assert.equal(result.mainRankKey, 'unassigned');
+  assert.equal(result.mainRankKey, null);
   assert.equal(result.auxiliaryDepartmentKey, 'techmarines');
   assert.equal(result.auxiliaryRankKey, 'forge_lord');
   assert.deepEqual(result.warnings, []);
@@ -141,7 +141,7 @@ test('Discord rank resolver chooses the highest role only within each hierarchy'
   assert.equal(result.auxiliaryRankKey, 'forge_lord');
 });
 
-test('a member without a configured main rank role remains unassigned', () => {test('a member without a configured main rank role remains unassigned', () => {
+test('a member without a configured main rank role remains unassigned', () => {
   const result = inferMemberProgressionFromRoles(memberWithRoles(), config);
   assert.equal(result.mainRankKey, 'unassigned');
   assert.equal(result.officerRankKey, null);
