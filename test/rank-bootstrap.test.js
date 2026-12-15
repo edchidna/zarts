@@ -141,8 +141,8 @@ test('Discord rank resolver chooses the highest role only within each hierarchy'
   assert.equal(result.auxiliaryRankKey, 'forge_lord');
 });
 
-test('a member without a configured main rank role remains unassigned', () => {
+test('a member without a configured main rank role has no inferred main rank', () => {
   const result = inferMemberProgressionFromRoles(memberWithRoles(), config);
-  assert.equal(result.mainRankKey, 'unassigned');
+  assert.equal(result.mainRankKey, null);
   assert.equal(result.officerRankKey, null);
 });
