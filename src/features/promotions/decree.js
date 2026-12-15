@@ -28,15 +28,27 @@ function getPromotionAffiliationRoleId(decree, config) {
     : null;
 }
 
+function getPromotionDecreeTemplate(decree) {
+  const rankKey = String(decree?.rank_key || '');
+  return PROMOTION_DECREE_TEMPLATES[rankKey]?.template ||
+    PROMOTION_DECREE_TEMPLATES['main:' + rankKey]?.template ||
+    '';
+}
+
 function renderPromotionDecree(template, decree, config) {
   if (typeof template !== 'string' || !template.trim()) {
     throw new Error('The approved promotion decree template is not configured.');
   }
 
-  const required = ['{{MEMBER}}', '{{BROTHERHOOD}}', '{{SIGNER}}', '{{SIGNER_RANK}}'];
+  const required = ['{{MEMBER}}', '{{BROTHERHOOD}}', '{{SIGNER}}', '{{SIGNER_RANK}}', '{{WHITE_SCARS}}'];
   const missing = required.filter(token => !template.includes(token));
   if (missing.length > 0) {
     throw new Error('The promotion decree template is missing required placeholder(s): ' + missing.join(', '));
+  }
+
+  const whiteScarsRoleId = config?.rankRoles?.whiteScars;
+  if (!whiteScarsRoleId) {
+    throw new Error('The White Scars Chapter role is not configured for promotion decrees.');
   }
 
   const affiliationRoleId = getPromotionAffiliationRoleId(decree, config);
@@ -49,7 +61,8 @@ function renderPromotionDecree(template, decree, config) {
     .replaceAll('{{RANK}}', String(decree.rank_name))
     .replaceAll('{{BROTHERHOOD}}', '<@&' + affiliationRoleId + '>')
     .replaceAll('{{SIGNER}}', '<@' + decree.actor_user_id + '>')
-    .replaceAll('{{SIGNER_RANK}}', String(decree.actor_rank_name));
+    .replaceAll('{{SIGNER_RANK}}', String(decree.actor_rank_name))
+    .replaceAll('{{WHITE_SCARS}}', '<@&' + whiteScarsRoleId + '>');
 }
 
 async function publishPromotionDecree(client, config, decreeId) {
@@ -59,7 +72,7 @@ async function publishPromotionDecree(client, config, decreeId) {
     return { status: 'published', messageId: decree.message_id };
   }
 
-  const template = PROMOTION_DECREE_TEMPLATES[String(decree.rank_key)]?.template || '';
+  const template = getPromotionDecreeTemplate(decree);
   if (!template.trim()) {
     await updatePromotionDecree({
       id: decree.id,
@@ -115,7 +128,10 @@ async function publishPromotionDecree(client, config, decreeId) {
       allowedMentions: {
         parse: [],
         users: [...new Set([String(decree.user_id), String(decree.actor_user_id)])],
-        roles: [String(getPromotionAffiliationRoleId(decree, config))]
+        roles: [
+          String(getPromotionAffiliationRoleId(decree, config)),
+          String(config.rankRoles.whiteScars)
+        ]
       }
     });
 
@@ -166,6 +182,7 @@ function registerPromotionDecreeRecovery(client, config) {
 
 module.exports = {
   renderPromotionDecree,
+  getPromotionDecreeTemplate,
   getPromotionAffiliationRoleId,
   publishPromotionDecree,
   publishPendingPromotionDecrees,
