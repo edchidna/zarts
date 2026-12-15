@@ -12,6 +12,7 @@ const { publishPendingGraduationDecrees } = require('../../features/neophyte-tri
 const { getSignerRank } = require('../../features/promotions/discord');
 const { getTrialKeys } = require('../../features/trials/eligibility');
 const { buildTrialReviewCard, formatPoints } = require('../review-cards');
+const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 
 const processingTrialReviews = new Set();
 
