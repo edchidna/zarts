@@ -255,13 +255,34 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
         const previousPoints = pointChanges.find(change => change.userId === userId)?.previousTotal || 0;
         if (previousPoints < 50) continue;
 
-        const inserted = await tx.execute({
-          sql: `INSERT OR IGNORE INTO promotion_eligibility
-                  (user_id, rank_key, qualifying_report_id)
-                VALUES (?, 'battle_brother', ?)`,
-          args: [userId, Number(reportId)]
+        const existingEligibility = await tx.execute({
+          sql: `SELECT announcement_report_id
+                FROM promotion_eligibility
+                WHERE user_id = ? AND rank_key = 'battle_brother'`,
+          args: [userId]
         });
-        if (Number(inserted.rowsAffected || 0) === 1) {
+
+        let announcementRecorded = false;
+        if (existingEligibility.rows.length === 0) {
+          const inserted = await tx.execute({
+            sql: `INSERT INTO promotion_eligibility
+                    (user_id, rank_key, qualifying_report_id, announcement_report_id)
+                  VALUES (?, 'battle_brother', ?, ?)`,
+            args: [userId, Number(reportId), Number(reportId)]
+          });
+          announcementRecorded = Number(inserted.rowsAffected || 0) === 1;
+        } else if (existingEligibility.rows[0].announcement_report_id === null) {
+          const updatedEligibility = await tx.execute({
+            sql: `UPDATE promotion_eligibility
+                  SET qualifying_report_id = ?, announcement_report_id = ?
+                  WHERE user_id = ? AND rank_key = 'battle_brother'
+                    AND announcement_report_id IS NULL`,
+            args: [Number(reportId), Number(reportId), userId]
+          });
+          announcementRecorded = Number(updatedEligibility.rowsAffected || 0) === 1;
+        }
+
+        if (announcementRecorded) {
           eligiblePromotions.push({
             userId,
             qualifyingReportId: Number(reportId),
