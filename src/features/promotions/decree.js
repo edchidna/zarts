@@ -1,6 +1,7 @@
 'use strict';
 
 const { Events } = require('discord.js');
+const { PROMOTION_DECREE_TEMPLATES } = require('./decree-catalog');
 
 const {
   getPromotionDecree,
@@ -8,32 +9,42 @@ const {
   updatePromotionDecree
 } = require('../../database/repositories/promotions');
 
+function getPromotionAffiliationRoleId(decree, config) {
+  const key = String(decree.affiliation_key || '');
+  const brotherhoodRoleId = config?.brotherhoodRoles?.[key];
+  if (brotherhoodRoleId) return brotherhoodRoleId;
+
+  const auxiliaryRoleKeys = {
+    brotherhood_of_the_forge: 'techmarines',
+    reclusiam_of_the_storm: 'chaplains',
+    brotherhood_of_the_storm: 'stormseers',
+    apothecarion_of_the_khan: 'emchis'
+  };
+  const departmentKey = auxiliaryRoleKeys[key];
+  return departmentKey
+    ? config?.auxiliaryAffiliationRoles?.[departmentKey] || null
+    : null;
+}
+
 function renderPromotionDecree(template, decree, config) {
   if (typeof template !== 'string' || !template.trim()) {
     throw new Error('The approved promotion decree template is not configured.');
   }
 
-  const required = [
-    '{{MEMBER}}',
-    '{{RANK}}',
-    '{{BROTHERHOOD}}',
-    '{{SIGNER}}',
-    '{{SIGNER_RANK}}'
-  ];
+  const required = ['{{MEMBER}}', '{{BROTHERHOOD}}', '{{SIGNER}}', '{{SIGNER_RANK}}'];
   const missing = required.filter(token => !template.includes(token));
   if (missing.length > 0) {
     throw new Error('The promotion decree template is missing required placeholder(s): ' + missing.join(', '));
   }
 
-  const brotherhoodRoleId = config?.brotherhoodRoles?.[String(decree.affiliation_key)];
-  if (!brotherhoodRoleId) {
-    throw new Error('The selected Brotherhood role is not configured for this promotion decree.');
+  const affiliationRoleId = getPromotionAffiliationRoleId(decree, config);
+  if (!affiliationRoleId) {
+    throw new Error('The selected promotion affiliation role is not configured.');
   }
 
   return template
     .replaceAll('{{MEMBER}}', '<@' + decree.user_id + '>')
-    .replaceAll('{{RANK}}', String(decree.rank_name))
-    .replaceAll('{{BROTHERHOOD}}', '<@&' + brotherhoodRoleId + '>')
+    .replaceAll('{{BROTHERHOOD}}', '<@&' + affiliationRoleId + '>')
     .replaceAll('{{SIGNER}}', '<@' + decree.actor_user_id + '>')
     .replaceAll('{{SIGNER_RANK}}', String(decree.actor_rank_name));
 }
@@ -45,7 +56,7 @@ async function publishPromotionDecree(client, config, decreeId) {
     return { status: 'published', messageId: decree.message_id };
   }
 
-  const template = config.promotionDecreeTemplate || '';
+  const template = PROMOTION_DECREE_TEMPLATES[String(decree.rank_key)]?.template || '';
   if (!template.trim()) {
     await updatePromotionDecree({
       id: decree.id,
@@ -95,7 +106,7 @@ async function publishPromotionDecree(client, config, decreeId) {
       allowedMentions: {
         parse: [],
         users: [...new Set([String(decree.user_id), String(decree.actor_user_id)])],
-        roles: [String(config.brotherhoodRoles[decree.affiliation_key])]
+        roles: [String(getPromotionAffiliationRoleId(decree, config))]
       }
     });
 
@@ -146,6 +157,7 @@ function registerPromotionDecreeRecovery(client, config) {
 
 module.exports = {
   renderPromotionDecree,
+  getPromotionAffiliationRoleId,
   publishPromotionDecree,
   publishPendingPromotionDecrees,
   registerPromotionDecreeRecovery
