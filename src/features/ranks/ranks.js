@@ -56,6 +56,46 @@ const AUTOMATIC_PROMOTION_RULES = Object.freeze({
   }
 });
 
+function resolveMemberRanksFromRoleIds(config = {}, memberRoleIds = []) {
+  const roleIds = new Set(
+    memberRoleIds instanceof Set ? [...memberRoleIds] :
+      Array.isArray(memberRoleIds) ? memberRoleIds.map(String) : []
+  );
+  const hasRole = roleId => Boolean(roleId && roleIds.has(String(roleId)));
+
+  const mainRank = [...MAIN_RANKS].reverse().find(rank =>
+    hasRole(config.rankRoles?.[rank.roleConfigKey])
+  ) || null;
+  const officerRank = [...OFFICER_RANKS].reverse().find(rank =>
+    hasRole(config.rankRoles?.[rank.roleConfigKey])
+  ) || null;
+
+  const auxiliaryMatches = [];
+  for (const [departmentKey, ranks] of Object.entries(AUXILIARY_DEPARTMENTS)) {
+    const matchingRank = ranks.find(rank =>
+      hasRole(config.auxiliaryRoles?.[departmentKey]?.[rank.roleConfigKey])
+    ) || null;
+    const hasAffiliation = hasRole(config.auxiliaryAffiliationRoles?.[departmentKey]);
+    if (matchingRank || hasAffiliation) {
+      auxiliaryMatches.push({
+        departmentKey,
+        auxiliaryRankKey: matchingRank?.key || null
+      });
+    }
+  }
+
+  const auxiliary = auxiliaryMatches.length === 1 ? auxiliaryMatches[0] : null;
+  return {
+    mainRankKey: mainRank?.key || null,
+    officerRankKey: officerRank?.key || null,
+    auxiliaryDepartmentKey: auxiliary?.departmentKey || null,
+    auxiliaryRankKey: auxiliary?.auxiliaryRankKey || null,
+    warnings: auxiliaryMatches.length > 1
+      ? ['Member has roles in multiple Auxiliary departments; no Auxiliary department was resolved.']
+      : []
+  };
+}
+
 function getRank(key) {
   return MAIN_RANKS.find(rank => rank.key === key) || null;
 }
@@ -81,5 +121,6 @@ module.exports = {
   getRank,
   getRankRoleId,
   getOfficerRank,
-  getAuxiliaryRank
+  getAuxiliaryRank,
+  resolveMemberRanksFromRoleIds
 };
