@@ -4,6 +4,7 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const { renderPromotionDecree } = require('../src/features/promotions/decree');
 const { APPROVED_PROMOTION_DECREE_TEMPLATE } = require('../src/features/promotions/decree-template');
+const { PROMOTION_DECREE_TEMPLATES } = require('../src/features/promotions/decree-catalog');
 
 const decree = {
   user_id: 'member-1',
@@ -73,4 +74,32 @@ test('promotion decree refuses incomplete templates and missing Brotherhood role
     () => renderPromotionDecree(APPROVED_PROMOTION_DECREE_TEMPLATE, decree, { brotherhoodRoles: {} }),
     /Brotherhood role is not configured/
   );
+});
+
+
+test('the approved draft supplies all 27 rank-specific decree templates', () => {
+  assert.equal(Object.keys(PROMOTION_DECREE_TEMPLATES).length, 27);
+  assert.ok(PROMOTION_DECREE_TEMPLATES['auxiliary:techmarines:tech_aspirant']);
+  assert.ok(PROMOTION_DECREE_TEMPLATES['auxiliary:stormseers:storm_aspirant']);
+  assert.ok(PROMOTION_DECREE_TEMPLATES['auxiliary:chaplains:judiciar']);
+  assert.ok(PROMOTION_DECREE_TEMPLATES['auxiliary:emchis:emchi_aspirant']);
+});
+
+test('Auxiliary decree rendering resolves its own affiliation role', () => {
+  const auxiliaryDecree = {
+    ...decree,
+    rank_key: 'auxiliary:techmarines:tech_aspirant',
+    affiliation_key: 'brotherhood_of_the_forge'
+  };
+  const auxiliaryConfig = {
+    auxiliaryAffiliationRoles: { techmarines: 'forge-affiliation-role' }
+  };
+  const rendered = renderPromotionDecree(
+    PROMOTION_DECREE_TEMPLATES[auxiliaryDecree.rank_key].template,
+    auxiliaryDecree,
+    auxiliaryConfig
+  );
+  assert.match(rendered, /<@&forge-affiliation-role>/);
+  assert.match(rendered, /<@member-1>/);
+  assert.match(rendered, /<@officer-1>/);
 });
