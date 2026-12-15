@@ -9,38 +9,52 @@ const {
 } = require('../src/features/orduhistory/discord');
 const { createOrduHistoryCard } = require('../src/features/orduhistory/card');
 
-test('OrduHistory uses specific rank titles without hierarchy prefixes', () => {
-  const officerAndAuxiliary = resolveOrduHistoryRanks({
-    main_rank_key: 'veteran',
-    officer_rank_key: 'lieutenant',
-    auxiliary_department_key: 'techmarines',
-    auxiliary_rank_key: 'master_of_the_forge'
-  });
-  assert.deepEqual(officerAndAuxiliary, {
-    rankLine1: 'Lieutenant',
-    rankLine2: 'Master of the Forge'
-  });
+test('OrduHistory uses Discord roles and ignores stale database rank fields', () => {
+  const memberWithForgeLord = {
+    roles: {
+      cache: new Map([['forge-lord-role', { id: 'forge-lord-role' }]])
+    }
+  };
+  const forgeLordConfig = {
+    auxiliaryRoles: {
+      techmarines: {
+        forgeLord: 'forge-lord-role'
+      }
+    }
+  };
 
-  const mainAndAuxiliary = resolveOrduHistoryRanks({
-    main_rank_key: 'battle_brother',
-    officer_rank_key: null,
-    auxiliary_department_key: 'chaplains',
-    auxiliary_rank_key: 'voice_of_the_storm'
-  });
-  assert.deepEqual(mainAndAuxiliary, {
-    rankLine1: 'Battle-Brother',
-    rankLine2: 'Voice of the Storm'
-  });
-
-  const ordinaryMember = resolveOrduHistoryRanks({
-    main_rank_key: 'proven_warrior',
+  assert.deepEqual(resolveOrduHistoryRanks({
+    main_rank_key: 'neophyte',
     officer_rank_key: null,
     auxiliary_department_key: null,
     auxiliary_rank_key: null
-  });
-  assert.deepEqual(ordinaryMember, {
-    rankLine1: 'Proven Warrior',
+  }, memberWithForgeLord, forgeLordConfig), {
+    rankLine1: 'Forge Lord',
     rankLine2: ''
+  });
+
+  const memberWithMainAndAuxiliaryRanks = {
+    roles: {
+      cache: new Map([
+        ['battle-brother-role', { id: 'battle-brother-role' }],
+        ['voice-storm-role', { id: 'voice-storm-role' }]
+      ])
+    }
+  };
+  const combinedConfig = {
+    rankRoles: { battleBrother: 'battle-brother-role' },
+    auxiliaryRoles: {
+      chaplains: { voiceOfTheStorm: 'voice-storm-role' }
+    }
+  };
+
+  assert.deepEqual(resolveOrduHistoryRanks({
+    main_rank_key: 'neophyte',
+    auxiliary_department_key: 'techmarines',
+    auxiliary_rank_key: 'tech_aspirant'
+  }, memberWithMainAndAuxiliaryRanks, combinedConfig), {
+    rankLine1: 'Battle-Brother',
+    rankLine2: 'Voice of the Storm'
   });
 });
 
