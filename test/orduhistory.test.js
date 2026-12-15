@@ -107,3 +107,32 @@ test('OrduHistory renders the White Scars card design as a PNG attachment', asyn
   assert.equal(card.subarray(0, 8).toString('hex'), '89504e470d0a1a0a');
   assert.ok(card.length > 10000);
 });
+
+
+test('OrduHistory recognizes the confirmed Great Khan and rank roles', () => {
+  const member = {
+    roles: {
+      cache: new Map([
+        ['great-khan-role', { id: 'great-khan-role' }],
+        ['master-forge-role', { id: 'master-forge-role' }],
+        ['khan-role', { id: 'khan-role' }]
+      ])
+    }
+  };
+  const config = {
+    roles: { greatKhan: 'great-khan-role' },
+    rankRoles: { officerKhan: 'khan-role' },
+    auxiliaryRoles: {
+      techmarines: { masterOfTheForge: 'master-forge-role' }
+    }
+  };
+  assert.deepEqual(resolveOrduHistoryRanks({
+    main_rank_key: 'veteran',
+    officer_rank_key: 'khan',
+    auxiliary_department_key: 'techmarines',
+    auxiliary_rank_key: 'forge_lord'
+  }, member, config), {
+    rankLine1: 'Great Khan',
+    rankLine2: 'Master of the Forge'
+  });
+});
