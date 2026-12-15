@@ -3,8 +3,7 @@
 const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
-  inferMemberProgressionFromRoles,
-  getNeophyteBaselineRoleActions
+  inferMemberProgressionFromRoles
 } = require('../src/features/ranks/bootstrap');
 const { resolveMemberRanksFromRoleIds } = require('../src/features/ranks/ranks');
 
@@ -83,7 +82,7 @@ test('first-startup bootstrap maps an Auxiliary affiliation and its highest rank
     config
   );
 
-  assert.equal(result.mainRankKey, 'neophyte');
+  assert.equal(result.mainRankKey, 'unassigned');
   assert.equal(result.auxiliaryDepartmentKey, 'techmarines');
   assert.equal(result.auxiliaryRankKey, 'forge_lord');
   assert.deepEqual(result.warnings, []);
@@ -142,53 +141,8 @@ test('Discord rank resolver chooses the highest role only within each hierarchy'
   assert.equal(result.auxiliaryRankKey, 'forge_lord');
 });
 
-test('new and returning member role reset preserves only Neophyte and base White Scars roles', () => {
-  const actions = getNeophyteBaselineRoleActions({
-    roles: {
-      greatKhan: 'great-khan',
-      administrator: 'administrator',
-      highOfficer: 'high-officer',
-      auxiliaryOfficer: 'auxiliary-officer',
-      nco: 'nco'
-    },
-    rankRoles: {
-      neophyte: 'neophyte',
-      scout: 'scout',
-      battleBrother: 'battle-brother',
-      whiteScars: 'white-scars',
-      officerKhan: 'khan'
-    },
-    brotherhoodRoles: {
-      firefist: 'firefist',
-      eagle: 'eagle',
-      windspeaker: 'windspeaker',
-      spearpoint: 'spearpoint'
-    },
-    auxiliaryAffiliationRoles: {
-      techmarines: 'forge-affiliation'
-    },
-    auxiliaryRoles: {
-      techmarines: { masterOfTheForge: 'master-forge' }
-    },
-    huntRewardRoles: { challengeA: 'hunt-reward' }
-  });
-
-  assert.deepEqual(actions[0], { roleId: 'neophyte', actionType: 'add' });
-  const removed = actions.slice(1).map(action => action.roleId);
-  assert.ok(removed.includes('great-khan'));
-  assert.ok(removed.includes('administrator'));
-  assert.ok(removed.includes('scout'));
-  assert.ok(removed.includes('khan'));
-  assert.ok(removed.includes('firefist'));
-  assert.ok(removed.includes('forge-affiliation'));
-  assert.ok(removed.includes('master-forge'));
-  assert.ok(removed.includes('hunt-reward'));
-  assert.equal(removed.includes('white-scars'), false);
-  assert.equal(removed.includes('neophyte'), false);
-});
-
-test('a member without a configured main rank role starts as a Neophyte', () => {
+test('a member without a configured main rank role remains unassigned', () => {test('a member without a configured main rank role remains unassigned', () => {
   const result = inferMemberProgressionFromRoles(memberWithRoles(), config);
-  assert.equal(result.mainRankKey, 'neophyte');
+  assert.equal(result.mainRankKey, 'unassigned');
   assert.equal(result.officerRankKey, null);
 });
