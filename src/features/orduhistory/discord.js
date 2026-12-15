@@ -10,7 +10,7 @@ const {
   getMemberProfile,
   getMemberResourceTotals
 } = require('../../database/repositories/profile');
-const { MAIN_RANKS, OFFICER_RANKS, AUXILIARY_DEPARTMENTS } = require('../ranks/ranks');
+const { MAIN_RANKS, OFFICER_RANKS } = require('../ranks/ranks');
 const { createOrduHistoryCard } = require('./card');
 
 function getRankName(rankKey, ranks, fallback = null) {
@@ -41,24 +41,14 @@ function resolveOrduHistoryRanks(profile, member = null, config = {}) {
     [config.rankRoles?.scout, 'Scout'],
     [config.rankRoles?.neophyte, 'Neophyte']
   ];
-  const auxiliaryRoleRanks = Object.entries(config.auxiliaryRoles || []).flatMap(
-    ([departmentKey, roleMap]) =>
-      (AUXILIARY_DEPARTMENTS[departmentKey] || []).map(rank => [
-        roleMap?.[rank.roleConfigKey],
-        rank.name
-      ])
-  );
-
   const roleOfficerRank = officerRoleRanks.find(([roleId]) => hasRole(member, roleId))?.[1] || null;
   const roleMainRank = mainRoleRanks.find(([roleId]) => hasRole(member, roleId))?.[1] || null;
-  const roleAuxiliaryRank = auxiliaryRoleRanks.find(([roleId]) => hasRole(member, roleId))?.[1] || null;
 
-  const primaryRank = roleOfficerRank || roleMainRank || roleAuxiliaryRank || '—';
-  const hasPrimaryChapterRank = Boolean(roleOfficerRank || roleMainRank);
-
+  // OrduHistory displays the primary rank hierarchy only.
+  // Auxiliary department ranks (including Forge Lord) do not replace it.
   return {
-    rankLine1: primaryRank,
-    rankLine2: hasPrimaryChapterRank ? (roleAuxiliaryRank || '') : ''
+    rankLine1: roleOfficerRank || roleMainRank || '—',
+    rankLine2: ''
   };
 }
 
