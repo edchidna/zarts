@@ -229,7 +229,8 @@ async function reviewTrialSubmission({
   decision,
   roleIds = {},
   approverRankName = null,
-  brotherhoodMemberRoleStatuses = {}
+  brotherhoodMemberRoleStatuses = {},
+  completerNeophyteRoleStatuses = null
 }) {
   if (!Number.isInteger(Number(submissionId)) || !reviewerId) {
     throw new TypeError('A valid Trial submission ID and reviewer are required.');
@@ -355,7 +356,10 @@ async function reviewTrialSubmission({
             args: [completer.userId]
           });
           const completed = Number(progressResult.rows[0]?.completed || 0);
-          if (completed >= 3) {
+          const hasNeophyteRole = completerNeophyteRoleStatuses === null
+            ? true
+            : completerNeophyteRoleStatuses[completer.userId] === true;
+          if (completed >= 3 && hasNeophyteRole) {
             const memberResult = await tx.execute({
               sql: 'SELECT main_rank_key FROM members WHERE user_id = ?',
               args: [completer.userId]
