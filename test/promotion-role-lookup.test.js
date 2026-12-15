@@ -96,4 +96,12 @@ test('promotion decree signer displays the highest specific rank within the offi
     getSignerRank(member(['administrator']), signerConfig),
     'Administrator'
   );
+  assert.equal(
+    getSignerRank(member(['administrator', 'auxiliary-officer', 'forge-lord']), signerConfig),
+    'Forge Lord'
+  );
+  assert.equal(
+    getSignerRank(member(['administrator', 'high-officer', 'lieutenant']), signerConfig),
+    'Lieutenant'
+  );
 });
