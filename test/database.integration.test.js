@@ -323,13 +323,14 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(Number(unexpectedAutomaticRankGrant.rows[0].total), 0);
 
+    await ensureMember('discord-rank-promotion-test', 'guild-1', '2026-01-01T00:00:00.000Z');
     await database.execute({
       sql: `INSERT INTO aar_point_ledger
         (user_id, source_type, source_id, points)
-        VALUES ('rank-test', 'manual_adjustment', 'rank-test-extra-450', 450)`
+        VALUES ('discord-rank-promotion-test', 'manual_adjustment', 'discord-rank-promotion-500', 500)`
     });
     const discordConfirmedPromotion = await rankProgression.evaluateAutomaticPromotion({
-      userId: 'rank-test',
+      userId: 'discord-rank-promotion-test',
       approvedReport: {
         reportId: 78,
         reviewerId: 'reviewer',
@@ -344,7 +345,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(discordConfirmedPromotion.previousRankKey, 'battle_brother');
     assert.equal(discordConfirmedPromotion.newRankKey, 'proven_warrior');
     const discordConfirmedRank = await database.execute({
-      sql: `SELECT main_rank_key FROM members WHERE user_id = 'rank-test'`
+      sql: `SELECT main_rank_key FROM members WHERE user_id = 'discord-rank-promotion-test'`
     });
     assert.equal(discordConfirmedRank.rows[0].main_rank_key, 'proven_warrior');
 
