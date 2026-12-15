@@ -11,8 +11,7 @@ const {
 } = require('../src/database/repositories/members');
 const {
   createAarReport,
-  reviewAarReport,
-  markBattleBrotherEligibilityAnnounced
+  reviewAarReport
 } = require('../src/database/repositories/aar');
 const { getMemberAarPoints, adjustAarPoints } = require('../src/database/repositories/points');
 const doubleAar = require('../src/database/repositories/double-aar');
@@ -445,13 +444,6 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     );
     assert.equal(battleBrotherEligibility.eligible, true);
     assert.equal(battleBrotherEligibility.qualifyingReportId, lethalReportId);
-    const pendingAnnouncement = await database.execute({
-      sql: "SELECT announcement_report_id FROM promotion_eligibility WHERE user_id = ? AND rank_key = 'battle_brother'",
-      args: ['battle-brother-candidate']
-    });
-    assert.equal(pendingAnnouncement.rows[0].announcement_report_id, null);
-    assert.equal(await markBattleBrotherEligibilityAnnounced('battle-brother-candidate', lethalReportId), true);
-    assert.equal(await markBattleBrotherEligibilityAnnounced('battle-brother-candidate', lethalReportId), false);
     const noAutomaticBattleBrother = await rankProgression.evaluateAutomaticPromotion({
       userId: 'battle-brother-candidate',
       approvedReport: {
@@ -469,11 +461,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(candidateRank.rows[0].main_rank_key, 'scout');
 
-    // Existing eligibility rows created before announcement tracking must announce once.
-    await database.execute({
-      sql: "UPDATE promotion_eligibility SET announcement_report_id = NULL WHERE user_id = ? AND rank_key = 'battle_brother'",
-      args: ['battle-brother-candidate']
-    });
+    // Existing eligibility rows must not suppress announcements for later qualifying reports.
     const legacyEligibilityReportId = await createAarReport({
       submitterId: 'battle-brother-candidate',
       guildId: 'guild-1',
@@ -492,7 +480,6 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(legacyEligibilityApproval.eligiblePromotions.length, 1);
     assert.equal(legacyEligibilityApproval.eligiblePromotions[0].qualifyingReportId, legacyEligibilityReportId);
-    assert.equal(await markBattleBrotherEligibilityAnnounced('battle-brother-candidate', legacyEligibilityReportId), true);
 
     const alreadyAnnouncedReportId = await createAarReport({
       submitterId: 'battle-brother-candidate',
@@ -510,7 +497,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       decision: 'approved',
       currentMainRankKeys: { 'battle-brother-candidate': 'scout' }
     });
-    assert.equal(alreadyAnnouncedApproval.eligiblePromotions.length, 0);
+    assert.equal(alreadyAnnouncedApproval.eligiblePromotions.length, 1);
+    assert.equal(alreadyAnnouncedApproval.eligiblePromotions[0].qualifyingReportId, alreadyAnnouncedReportId);
 
     await ensureMember('battle-brother-threshold-crossing', 'guild-1', '2026-01-01T00:00:00.000Z');
     await database.execute({
