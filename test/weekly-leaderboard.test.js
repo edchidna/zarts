@@ -67,8 +67,8 @@ test('weekly leaderboard SQL includes approved AAR reports only inside the curre
 
     const entries = await getWeeklyLeaderboard(10, new Date('2026-12-20T00:00:00.000Z'));
     assert.deepEqual(entries, [
-      { position: 1, userId: 'weekly-alpha', mainRankKey: 'neophyte', points: 10 },
-      { position: 2, userId: 'weekly-beta', mainRankKey: 'neophyte', points: 7.5 }
+      { position: 1, userId: 'weekly-alpha', mainRankKey: 'unassigned', points: 10 },
+      { position: 2, userId: 'weekly-beta', mainRankKey: 'unassigned', points: 7.5 }
     ]);
   } finally {
     await database.closeDatabase();
