@@ -158,7 +158,7 @@ async function attachAarReviewReferences(reportId, { messageId, evidenceThreadId
   });
 }
 
-async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason = null }) {
+async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason = null, currentMainRankKeys = {} }) {
   if (!Number.isInteger(Number(reportId)) || !reviewerId) {
     throw new TypeError('A valid report ID and reviewer ID are required.');
   }
@@ -203,6 +203,7 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
     }
 
     const pointChanges = [];
+    const eligiblePromotions = [];
     if (decision === 'approved') {
       for (const userId of participantIds) {
         const previousResult = await tx.execute({
@@ -236,35 +237,39 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
       }
     }
 
-      // Battle-Brother eligibility is recorded after a qualifying approved
-      // Operations report while the member is a Scout with at least 50 AAR Points.
-      // The rank itself is granted manually through /promotion.
-      if (
-        decision === 'approved' &&
-        report.game_mode === 'operations' &&
-        ['Lethal', 'Absolute'].includes(report.difficulty)
-      ) {
-        for (const userId of participantIds) {
-          const memberResult = await tx.execute({
-            sql: "SELECT main_rank_key FROM members WHERE user_id = ? AND membership_status = 'active'",
-            args: [userId]
-          });
-          if (memberResult.rows[0]?.main_rank_key !== 'scout') continue;
+    // Eligibility requires the member to have already reached 50 points
+    // before this approved Lethal/Absolute Operations report begins.
+    // Current rank is verified from Discord roles by the review event.
+    if (
+      decision === 'approved' &&
+      report.game_mode === 'operations' &&
+      ['Lethal', 'Absolute'].includes(report.difficulty)
+    ) {
+      for (const userId of participantIds) {
+        const memberResult = await tx.execute({
+          sql: "SELECT user_id FROM members WHERE user_id = ? AND membership_status = 'active'",
+          args: [userId]
+        });
+        if (memberResult.rows.length === 0 || currentMainRankKeys[userId] !== 'scout') continue;
 
-          const pointsResult = await tx.execute({
-            sql: 'SELECT COALESCE(SUM(points), 0) AS total FROM aar_point_ledger WHERE user_id = ?',
-            args: [userId]
-          });
-          if (Number(pointsResult.rows[0]?.total || 0) < 50) continue;
+        const previousPoints = pointChanges.find(change => change.userId === userId)?.previousTotal || 0;
+        if (previousPoints < 50) continue;
 
-          await tx.execute({
-            sql: `INSERT OR IGNORE INTO promotion_eligibility
-                    (user_id, rank_key, qualifying_report_id)
-                  VALUES (?, 'battle_brother', ?)`,
-            args: [userId, Number(reportId)]
+        const inserted = await tx.execute({
+          sql: `INSERT OR IGNORE INTO promotion_eligibility
+                  (user_id, rank_key, qualifying_report_id)
+                VALUES (?, 'battle_brother', ?)`,
+          args: [userId, Number(reportId)]
+        });
+        if (Number(inserted.rowsAffected || 0) === 1) {
+          eligiblePromotions.push({
+            userId,
+            qualifyingReportId: Number(reportId),
+            pointsBeforeReport: previousPoints
           });
         }
       }
+    }
 
     await tx.execute({
       sql: `
@@ -279,7 +284,7 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
       ]
     });
 
-    return { status: decision, participantIds, pointChanges };
+    return { status: decision, participantIds, pointChanges, eligiblePromotions };
   });
 }
 
