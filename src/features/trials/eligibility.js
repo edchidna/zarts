@@ -249,7 +249,7 @@ async function checkPromotionEligibility(userId, targetRankKey, roleContext = nu
   const mainRequirements = {
     veteran: {
       currentRank: 'proven_warrior',
-      points: 800,
+      points: 500,
       trialSystem: 'advanced',
       trialKeys: ['veteran']
     },
