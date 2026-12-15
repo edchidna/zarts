@@ -20,7 +20,8 @@ const config = {
   brotherhoodRoles: {
     firefist: 'firefist-role-id',
     eagle: 'eagle-role-id'
-  }
+  },
+  rankRoles: { whiteScars: 'white-scars-role-id' }
 };
 
 test('promotion decree mentions only the Brotherhood selected by the officer', () => {
@@ -104,7 +105,8 @@ test('Auxiliary decree rendering resolves its own affiliation role', () => {
     affiliation_key: 'brotherhood_of_the_forge'
   };
   const auxiliaryConfig = {
-    auxiliaryAffiliationRoles: { techmarines: 'forge-affiliation-role' }
+    auxiliaryAffiliationRoles: { techmarines: 'forge-affiliation-role' },
+    rankRoles: { whiteScars: 'white-scars-role-id' }
   };
   const rendered = renderPromotionDecree(
     PROMOTION_DECREE_TEMPLATES[auxiliaryDecree.rank_key].template,
