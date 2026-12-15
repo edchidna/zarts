@@ -63,13 +63,11 @@ function registerAarReview(client, { config, permissionPolicy }) {
       const decision = emoji === '✅' ? 'approved' : 'rejected';
       const reviewData = await getAarReviewDataByMessageId(message.id);
       const currentMainRankKeys = {};
-      const participantMembers = new Map();
 
       if (decision === 'approved') {
         for (const participantId of reviewData?.participantIds || []) {
           try {
             const participantMember = await message.guild.members.fetch(participantId);
-            participantMembers.set(participantId, participantMember);
             currentMainRankKeys[participantId] = resolveMemberRanksFromRoleIds(
               config,
               [...participantMember.roles.cache.keys()]
