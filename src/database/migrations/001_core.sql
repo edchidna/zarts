@@ -3,7 +3,7 @@ CREATE TABLE IF NOT EXISTS members (
   user_id TEXT PRIMARY KEY,
   guild_id TEXT NOT NULL,
   joined_at TEXT,
-  main_rank_key TEXT NOT NULL DEFAULT 'neophyte',
+  main_rank_key TEXT NOT NULL DEFAULT 'unassigned',
   auxiliary_department_key TEXT,
   auxiliary_rank_key TEXT,
   membership_status TEXT NOT NULL DEFAULT 'active'
