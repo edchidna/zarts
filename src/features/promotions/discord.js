@@ -319,7 +319,9 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       const result = await promoteMember({
         userId: target.id,
         newRankKey: rankKey,
-        currentRankKey: eligibility.currentRank,
+        currentRankKey: category === 'officer' && rankKey === 'sergeant'
+          ? 'none'
+          : eligibility.currentRank,
         currentDepartmentKey: eligibility.currentDepartmentKey,
         actorUserId: interaction.user.id,
         actorRankName,
