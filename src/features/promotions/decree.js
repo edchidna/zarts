@@ -39,11 +39,12 @@ function renderPromotionDecree(template, decree, config) {
 
   const affiliationRoleId = getPromotionAffiliationRoleId(decree, config);
   if (!affiliationRoleId) {
-    throw new Error('The selected promotion affiliation role is not configured.');
+    throw new Error('The selected Brotherhood role is not configured for this promotion decree.');
   }
 
   return template
-    .replaceAll('{{MEMBER}}', '<@' + decree.user_id + '>')
+     .replaceAll('{{MEMBER}}', '<@' + decree.user_id + '>')
+    .replaceAll('{{RANK}}', String(decree.rank_name))
     .replaceAll('{{BROTHERHOOD}}', '<@&' + affiliationRoleId + '>')
     .replaceAll('{{SIGNER}}', '<@' + decree.actor_user_id + '>')
     .replaceAll('{{SIGNER_RANK}}', String(decree.actor_rank_name));
