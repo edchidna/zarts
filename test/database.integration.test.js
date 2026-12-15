@@ -492,6 +492,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(legacyEligibilityApproval.eligiblePromotions.length, 1);
     assert.equal(legacyEligibilityApproval.eligiblePromotions[0].qualifyingReportId, legacyEligibilityReportId);
+    assert.equal(await markBattleBrotherEligibilityAnnounced('battle-brother-candidate', legacyEligibilityReportId), true);
 
     const alreadyAnnouncedReportId = await createAarReport({
       submitterId: 'battle-brother-candidate',
