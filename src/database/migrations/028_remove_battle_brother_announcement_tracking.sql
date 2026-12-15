@@ -1,0 +1,1 @@
+ALTER TABLE promotion_eligibility DROP COLUMN announcement_report_id;
