@@ -125,31 +125,31 @@ function loadConfig() {
     }),
     auxiliaryRoles: Object.freeze({
       techmarines: Object.freeze({
-        masterOfTheForge: readOptionalId('MASTER_OF_THE_FORGE_ROLE_ID'),
-        forgeLord: readOptionalId('FORGE_LORD_ROLE_ID'),
-        seniorTechmarine: readOptionalId('SENIOR_TECHMARINE_ROLE_ID'),
-        techmarine: readOptionalId('TECHMARINE_ROLE_ID'),
-        techAspirant: readOptionalId('TECH_ASPIRANT_ROLE_ID')
+        masterOfTheForge: readOptionalId('MASTER_OF_THE_FORGE_ROLE_ID') || '1580239178405515408',
+        forgeLord: readOptionalId('FORGE_LORD_ROLE_ID') || '1580239240988467412',
+        seniorTechmarine: readOptionalId('SENIOR_TECHMARINE_ROLE_ID') || '1580239299725762671',
+        techmarine: readOptionalId('TECHMARINE_ROLE_ID') || '1580239376615477248',
+        techAspirant: readOptionalId('TECH_ASPIRANT_ROLE_ID') || '1580239445200736367'
       }),
       chaplains: Object.freeze({
-        voiceOfTheStorm: readOptionalId('VOICE_OF_THE_STORM_ROLE_ID'),
-        reclusiarch: readOptionalId('RECLUSIARCH_ROLE_ID'),
-        seniorChaplain: readOptionalId('SENIOR_CHAPLAIN_ROLE_ID'),
-        chaplain: readOptionalId('CHAPLAIN_ROLE_ID'),
-        judiciar: readOptionalId('JUDICIAR_ROLE_ID')
+        voiceOfTheStorm: readOptionalId('VOICE_OF_THE_STORM_ROLE_ID') || '1580240807812927648',
+        reclusiarch: readOptionalId('RECLUSIARCH_ROLE_ID') || '1580240906055852063',
+        seniorChaplain: readOptionalId('SENIOR_CHAPLAIN_ROLE_ID') || '1580241056195420322',
+        chaplain: readOptionalId('CHAPLAIN_ROLE_ID') || '1580241200936652861',
+        judiciar: readOptionalId('JUDICIAR_ROLE_ID') || '1580241255982698596'
       }),
       stormseers: Object.freeze({
-        masterOfLore: readOptionalId('MASTER_OF_LORE_ROLE_ID'),
-        highStormseer: readOptionalId('HIGH_STORMSEER_ROLE_ID'),
-        seniorStormseer: readOptionalId('SENIOR_STORMSEER_ROLE_ID'),
-        stormseer: readOptionalId('STORMSEER_ROLE_ID'),
-        stormAspirant: readOptionalId('STORM_ASPIRANT_ROLE_ID')
+        masterOfLore: readOptionalId('MASTER_OF_LORE_ROLE_ID') || '1580240005639569468',
+        highStormseer: readOptionalId('HIGH_STORMSEER_ROLE_ID') || '1580240068084502608',
+        seniorStormseer: readOptionalId('SENIOR_STORMSEER_ROLE_ID') || '1580240155766423593',
+        stormseer: readOptionalId('STORMSEER_ROLE_ID') || '1580240241615315036',
+        stormAspirant: readOptionalId('STORM_ASPIRANT_ROLE_ID') || '1580240292135833630'
       }),
       emchis: Object.freeze({
-        chiefEmchi: readOptionalId('CHIEF_EMCHI_ROLE_ID'),
-        seniorEmchi: readOptionalId('SENIOR_EMCHI_ROLE_ID'),
-        emchi: readOptionalId('EMCHI_ROLE_ID'),
-        emchiAspirant: readOptionalId('EMCHI_ASPIRANT_ROLE_ID')
+        chiefEmchi: readOptionalId('CHIEF_EMCHI_ROLE_ID') || '1580241831583682590',
+        seniorEmchi: readOptionalId('SENIOR_EMCHI_ROLE_ID') || '1580241889699962940',
+        emchi: readOptionalId('EMCHI_ROLE_ID') || '1580242009816305725',
+        emchiAspirant: readOptionalId('EMCHI_ASPIRANT_ROLE_ID') || '1580242064476479579'
       })
     }),
     graduationDecreeTemplate: process.env.NEOPHYTE_GRADUATION_DECREE_TEMPLATE?.trim() || APPROVED_GRADUATION_DECREE_TEMPLATE,
