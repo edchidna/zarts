@@ -12,7 +12,8 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
     const member = memberResult.rows[0];
     if (!member) return { status: 'member_not_found' };
 
-    const nextRankKey = member.main_rank_key === 'battle_brother'
+    const currentMainRankKey = approvedReport.currentMainRankKey ?? member.main_rank_key;
+    const nextRankKey = currentMainRankKey === 'battle_brother'
       ? 'proven_warrior'
       : null;
     const rule = nextRankKey ? AUTOMATIC_PROMOTION_RULES[nextRankKey] : null;
@@ -29,7 +30,7 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
       return { status: 'insufficient_points', totalPoints, requiredPoints: rule.requiredPoints };
     }
 
-    const previousRank = getRank(member.main_rank_key);
+    const previousRank = getRank(currentMainRankKey);
     const nextRank = getRank(nextRankKey);
     const roleId = approvedReport.rankRoleIds?.[nextRank.roleConfigKey] || null;
     const previousRoleId = previousRank
@@ -59,7 +60,7 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
       `,
       args: [
         userId,
-        member.main_rank_key,
+        currentMainRankKey,
         nextRankKey,
         approvedReport.reviewerId,
         'Automatic rank progression after approved AAR'
@@ -92,7 +93,7 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
         approvedReport.reviewerId,
         userId,
         JSON.stringify({
-          previousRankKey: member.main_rank_key,
+          previousRankKey: currentMainRankKey,
           newRankKey: nextRankKey,
           totalPoints,
           reportId: approvedReport.reportId
@@ -102,7 +103,7 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
 
     return {
       status: 'promoted',
-      previousRankKey: member.main_rank_key,
+      previousRankKey: currentMainRankKey,
       newRankKey: nextRankKey,
       roleId
     };
