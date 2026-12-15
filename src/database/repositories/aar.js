@@ -158,17 +158,6 @@ async function attachAarReviewReferences(reportId, { messageId, evidenceThreadId
   });
 }
 
-async function markBattleBrotherEligibilityAnnounced(userId, reportId) {
-  const result = await execute({
-    sql: `UPDATE promotion_eligibility
-          SET announcement_report_id = ?
-          WHERE user_id = ? AND rank_key = 'battle_brother'
-            AND qualifying_report_id = ? AND announcement_report_id IS NULL`,
-    args: [Number(reportId), String(userId), Number(reportId)]
-  });
-  return Number(result.rowsAffected || 0) === 1;
-}
-
 async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason = null, currentMainRankKeys = {} }) {
   if (!Number.isInteger(Number(reportId)) || !reviewerId) {
     throw new TypeError('A valid report ID and reviewer ID are required.');
@@ -266,40 +255,20 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
         const previousPoints = pointChanges.find(change => change.userId === userId)?.previousTotal || 0;
         if (previousPoints < 50) continue;
 
-        const existingEligibility = await tx.execute({
-          sql: `SELECT announcement_report_id
-                FROM promotion_eligibility
-                WHERE user_id = ? AND rank_key = 'battle_brother'`,
-          args: [userId]
+        // Keep the qualifying record required by the existing /promotion eligibility check,
+        // but never use stored announcement history to suppress a later qualifying announcement.
+        await tx.execute({
+          sql: `INSERT OR IGNORE INTO promotion_eligibility
+                  (user_id, rank_key, qualifying_report_id)
+                VALUES (?, 'battle_brother', ?)`,
+          args: [userId, Number(reportId)]
         });
 
-        let announcementPending = false;
-        if (existingEligibility.rows.length === 0) {
-          await tx.execute({
-            sql: `INSERT INTO promotion_eligibility
-                    (user_id, rank_key, qualifying_report_id, announcement_report_id)
-                  VALUES (?, 'battle_brother', ?, NULL)`,
-            args: [userId, Number(reportId)]
-          });
-          announcementPending = true;
-        } else if (existingEligibility.rows[0].announcement_report_id === null) {
-          await tx.execute({
-            sql: `UPDATE promotion_eligibility
-                  SET qualifying_report_id = ?
-                  WHERE user_id = ? AND rank_key = 'battle_brother'
-                    AND announcement_report_id IS NULL`,
-            args: [Number(reportId), userId]
-          });
-          announcementPending = true;
-        }
-
-        if (announcementPending) {
-          eligiblePromotions.push({
-            userId,
-            qualifyingReportId: Number(reportId),
-            pointsBeforeReport: previousPoints
-          });
-        }
+        eligiblePromotions.push({
+          userId,
+          qualifyingReportId: Number(reportId),
+          pointsBeforeReport: previousPoints
+        });
       }
     }
 
@@ -328,6 +297,5 @@ module.exports = {
   attachAarOverviewReference,
   attachAarReviewReferences,
   reviewAarReport,
-  markBattleBrotherEligibilityAnnounced,
   normalizeParticipants
 };
