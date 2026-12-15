@@ -1,6 +1,8 @@
 'use strict';
 
 const { Events } = require('discord.js');
+const fs = require('node:fs');
+const path = require('node:path');
 
 const { createHash } = require('node:crypto');
 const {
@@ -13,7 +15,8 @@ function renderGraduationDecree(
   graduateIds,
   approvingOfficerId,
   approvingOfficerRank,
-  windspeakerRoleId
+  windspeakerRoleId,
+  whiteScarsRoleId
 ) {
   if (!template || typeof template !== 'string') {
     throw new Error('The approved Neophyte graduation decree template is not configured.');
@@ -34,7 +37,8 @@ function renderGraduationDecree(
     '{{GRADUATES}}',
     '{{APPROVING_OFFICER}}',
     '{{APPROVING_OFFICER_RANK}}',
-    '{{WINDSPEAKER_BROTHERHOOD}}'
+    '{{WINDSPEAKER_BROTHERHOOD}}',
+    '{{WHITE_SCARS}}'
   ];
   const missing = required.filter(token => !template.includes(token));
   if (missing.length > 0) {
@@ -46,13 +50,17 @@ function renderGraduationDecree(
   if (!windspeakerRoleId) {
     throw new TypeError('The Windspeaker Brotherhood role ID is required for the graduation decree.');
   }
+  if (!whiteScarsRoleId) {
+    throw new TypeError('The White Scars Chapter role ID is required for the graduation decree.');
+  }
 
   const graduates = graduateIds.map(id => `<@${id}>`).join(' & ');
   return template
     .replaceAll('{{GRADUATES}}', graduates)
     .replaceAll('{{APPROVING_OFFICER}}', `<@${approvingOfficerId}>`)
     .replaceAll('{{APPROVING_OFFICER_RANK}}', String(approvingOfficerRank))
-    .replaceAll('{{WINDSPEAKER_BROTHERHOOD}}', `<@&${windspeakerRoleId}>`);
+    .replaceAll('{{WINDSPEAKER_BROTHERHOOD}}', `<@&${windspeakerRoleId}>`)
+    .replaceAll('{{WHITE_SCARS}}', `<@&${whiteScarsRoleId}>`);
 }
 
 function createGraduationNonce(submissionId, approvingOfficerId) {
@@ -102,7 +110,8 @@ async function publishPendingGraduationDecrees(client, config) {
         userIds,
         approverId,
         approverRank,
-        config.brotherhoodRoles?.windspeaker
+        config.brotherhoodRoles?.windspeaker,
+        config.rankRoles?.whiteScars
       );
       const nonce = createGraduationNonce(
         items[0].third_trial_submission_id,
@@ -132,13 +141,23 @@ async function publishPendingGraduationDecrees(client, config) {
         continue;
       }
 
+      const bannerPath = path.resolve(__dirname, '../../../assets/white-scars-promotion-banner.png');
+      if (!fs.existsSync(bannerPath)) {
+        throw new Error('The shared White Scars promotion banner is missing at assets/white-scars-promotion-banner.png.');
+      }
+
       const message = await channel.send({
         content,
+        files: [{ attachment: bannerPath, name: 'white-scars-promotion-banner.png' }],
         nonce,
         enforceNonce: true,
         allowedMentions: {
           parse: [],
-          users: [...new Set([...userIds, approverId])]
+          users: [...new Set([...userIds, approverId])],
+          roles: [
+            String(config.brotherhoodRoles.windspeaker),
+            String(config.rankRoles.whiteScars)
+          ]
         }
       });
 
