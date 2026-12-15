@@ -8,6 +8,7 @@ const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const { adjustAarPoints } = require('../../database/repositories/points');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
 const { denyInteraction } = require('../../permissions/denial');
+const { refreshLeaderboard } = require('../leaderboard/refresh');
 
 function formatPoints(value) {
   return Number(value.toFixed(2)).toString();
