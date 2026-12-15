@@ -12,6 +12,7 @@ async function promoteMember({
   userId,
   newRankKey,
   currentRankKey = null,
+  currentDepartmentKey = undefined,
   actorUserId,
   reason = null,
   category = 'main',
@@ -45,10 +46,13 @@ async function promoteMember({
     const previousRankKey = currentRankKey !== null
       ? String(currentRankKey)
       : (member.current_rank ? String(member.current_rank) : 'none');
+    const previousDepartmentKey = currentDepartmentKey === undefined
+      ? member.auxiliary_department_key
+      : currentDepartmentKey;
     if (
       category === 'auxiliary' &&
-      member.auxiliary_department_key &&
-      member.auxiliary_department_key !== departmentKey
+      previousDepartmentKey &&
+      previousDepartmentKey !== departmentKey
     ) {
       return { status: 'different_auxiliary_department' };
     }
