@@ -11,6 +11,7 @@ const { evaluateAutomaticPromotion } = require('../../database/repositories/rank
 const { syncPendingRankRoles } = require('../../features/ranks/role-sync');
 const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 const { buildAarReviewCard } = require('../review-cards');
+const { resolveMemberRanksFromRoleIds } = require('../../features/ranks/ranks');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -86,13 +87,19 @@ function registerAarReview(client, { config, permissionPolicy }) {
       const promotionResults = [];
       if (decision === 'approved') {
         for (const participantId of result.participantIds) {
+          const participantMember = await message.guild.members.fetch(participantId);
+          const currentRanks = resolveMemberRanksFromRoleIds(
+            config,
+            [...participantMember.roles.cache.keys()]
+          );
           const promotion = await evaluateAutomaticPromotion({
             userId: participantId,
             approvedReport: {
               ...report,
               reportId: Number(report.id),
               reviewerId: user.id,
-              rankRoleIds: config.rankRoles
+              rankRoleIds: config.rankRoles,
+              currentMainRankKey: currentRanks.mainRankKey
             }
           });
           promotionResults.push(promotion);
