@@ -461,6 +461,48 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(candidateRank.rows[0].main_rank_key, 'scout');
 
+    // Existing eligibility rows created before announcement tracking must announce once.
+    await database.execute({
+      sql: "UPDATE promotion_eligibility SET announcement_report_id = NULL WHERE user_id = ? AND rank_key = 'battle_brother'",
+      args: ['battle-brother-candidate']
+    });
+    const legacyEligibilityReportId = await createAarReport({
+      submitterId: 'battle-brother-candidate',
+      guildId: 'guild-1',
+      gameMode: 'operations',
+      operationName: 'Inferno',
+      difficulty: 'Lethal',
+      pointsPerParticipant: 0.5,
+      participantIds: [],
+      evidence: [{ fileName: 'legacy-eligibility.png', fileUrl: 'https://example.invalid/legacy-eligibility.png' }]
+    });
+    const legacyEligibilityApproval = await reviewAarReport({
+      reportId: legacyEligibilityReportId,
+      reviewerId: 'reviewer',
+      decision: 'approved',
+      currentMainRankKeys: { 'battle-brother-candidate': 'scout' }
+    });
+    assert.equal(legacyEligibilityApproval.eligiblePromotions.length, 1);
+    assert.equal(legacyEligibilityApproval.eligiblePromotions[0].qualifyingReportId, legacyEligibilityReportId);
+
+    const alreadyAnnouncedReportId = await createAarReport({
+      submitterId: 'battle-brother-candidate',
+      guildId: 'guild-1',
+      gameMode: 'operations',
+      operationName: 'Inferno',
+      difficulty: 'Lethal',
+      pointsPerParticipant: 0.5,
+      participantIds: [],
+      evidence: [{ fileName: 'already-announced.png', fileUrl: 'https://example.invalid/already-announced.png' }]
+    });
+    const alreadyAnnouncedApproval = await reviewAarReport({
+      reportId: alreadyAnnouncedReportId,
+      reviewerId: 'reviewer',
+      decision: 'approved',
+      currentMainRankKeys: { 'battle-brother-candidate': 'scout' }
+    });
+    assert.equal(alreadyAnnouncedApproval.eligiblePromotions.length, 0);
+
     await ensureMember('battle-brother-threshold-crossing', 'guild-1', '2026-01-01T00:00:00.000Z');
     await database.execute({
       sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = ?",
