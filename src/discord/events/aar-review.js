@@ -4,8 +4,7 @@ const { Events, MessageFlags } = require('discord.js');
 const {
   getAarReportByReviewMessageId,
   getAarReviewDataByMessageId,
-  reviewAarReport,
-  markBattleBrotherEligibilityAnnounced
+  reviewAarReport
 } = require('../../database/repositories/aar');
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { evaluateAutomaticPromotion } = require('../../database/repositories/rank-progression');
@@ -180,16 +179,6 @@ function registerAarReview(client, { config, permissionPolicy }) {
               : []
           }
         });
-        for (const eligible of result.eligiblePromotions || []) {
-          try {
-            await markBattleBrotherEligibilityAnnounced(eligible.userId, Number(report.id));
-          } catch (announcementError) {
-            console.error(
-              `Could not record Battle-Brother eligibility announcement delivery for ${eligible.userId}:`,
-              announcementError
-            );
-          }
-        }
         await message.reactions.removeAll().catch(() => {});
       } catch (editError) {
         console.error(`Could not update AAR #${report.id} review card after decision:`, editError);
