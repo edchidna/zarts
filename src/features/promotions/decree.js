@@ -1,5 +1,7 @@
 'use strict';
 
+const fs = require('node:fs');
+const path = require('node:path');
 const { Events } = require('discord.js');
 const { PROMOTION_DECREE_TEMPLATES } = require('./decree-catalog');
 
@@ -77,6 +79,11 @@ async function publishPromotionDecree(client, config, decreeId) {
       throw new Error('The configured promotion announcement channel is unavailable or not text-based.');
     }
 
+    const bannerPath = path.resolve(__dirname, '../../../assets/white-scars-promotion-banner.png');
+    if (!fs.existsSync(bannerPath)) {
+      throw new Error('The shared White Scars promotion banner is missing at assets/white-scars-promotion-banner.png.');
+    }
+
     const nonce = 'promo-' + String(decree.id);
     const recentMessages = await channel.messages.fetch({ limit: 100 }).catch(() => null);
     const existing = recentMessages?.find(message =>
@@ -102,6 +109,7 @@ async function publishPromotionDecree(client, config, decreeId) {
 
     const message = await channel.send({
       content,
+      files: [{ attachment: bannerPath, name: 'white-scars-promotion-banner.png' }],
       nonce,
       enforceNonce: true,
       allowedMentions: {
