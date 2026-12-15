@@ -7,15 +7,16 @@ const { APPROVED_GRADUATION_DECREE_TEMPLATE } = require('../src/features/neophyt
 
 test('graduation decree substitutes graduates and the third-trial approving officer', () => {
   const rendered = renderGraduationDecree(
-    'The following Neophytes are elevated: {{GRADUATES}}. Approved by {{APPROVING_OFFICER}}, {{APPROVING_OFFICER_RANK}} of {{WINDSPEAKER_BROTHERHOOD}}.',
+    'The following Neophytes are elevated: {{GRADUATES}}. Approved by {{APPROVING_OFFICER}}, {{APPROVING_OFFICER_RANK}} of {{WINDSPEAKER_BROTHERHOOD}} {{WHITE_SCARS}}.',
     ['graduate-1', 'graduate-2'],
     'approving-officer',
     'High Officer',
-    'windspeaker-role'
+    'windspeaker-role',
+    'white-scars-role'
   );
   assert.equal(
     rendered,
-    'The following Neophytes are elevated: <@graduate-1> & <@graduate-2>. Approved by <@approving-officer>, High Officer of <@&windspeaker-role>.'
+    'The following Neophytes are elevated: <@graduate-1> & <@graduate-2>. Approved by <@approving-officer>, High Officer of <@&windspeaker-role> <@&white-scars-role>.'
   );
 });
 
@@ -33,7 +34,8 @@ test('approved Neophyte decree keeps its exact wording, paragraphs and officer s
     ['graduate-1', 'graduate-2'],
     'approving-officer',
     'High Officer',
-    '1579874768352575740'
+    '1579874768352575740',
+    '1579799438954725477'
   );
 
   assert.equal(rendered, [
@@ -48,7 +50,7 @@ test('approved Neophyte decree keeps its exact wording, paragraphs and officer s
     'You have endured the trials of an aspirant and taken your first steps toward becoming a true son of Chogoris. Now, you shall learn the ways of the hunter, mastering stealth, reconnaissance, and the art of striking swiftly and without warning. Let the open plains be your training ground, the hunt your teacher, and the teachings of Jaghatai Khan your guide.',
     '',
     'Signed,',
-    '<@approving-officer> (High Officer)',
+    '<@approving-officer> — *High Officer* <@&1579799438954725477>',
     '',
     '***For Emperor and the Khan!***'
   ].join('\n'));
@@ -60,7 +62,8 @@ test('approved Neophyte decree supports a single graduate without changing the f
     ['graduate-1'],
     'approving-officer',
     'High Officer',
-    '1579874768352575740'
+    '1579874768352575740',
+    '1579799438954725477'
   );
 
   assert.ok(rendered.includes('<@graduate-1>\n\nBy the authority'));
