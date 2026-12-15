@@ -29,7 +29,7 @@ async function ensureMember(userId, guildId, joinedAt = null, initialProgression
     }
 
     const progression = rejoined ? null : initialProgression;
-    const mainRankKey = progression?.mainRankKey || 'neophyte';
+    const mainRankKey = progression?.mainRankKey || 'unassigned';
     const officerRankKey = progression?.officerRankKey || null;
     const auxiliaryDepartmentKey = progression?.auxiliaryDepartmentKey || null;
     const auxiliaryRankKey = progression?.auxiliaryRankKey || null;
@@ -44,6 +44,10 @@ async function ensureMember(userId, guildId, joinedAt = null, initialProgression
         ON CONFLICT(user_id) DO UPDATE SET
           guild_id = excluded.guild_id,
           joined_at = COALESCE(members.joined_at, excluded.joined_at),
+          main_rank_key = CASE WHEN ? = 1 THEN excluded.main_rank_key ELSE members.main_rank_key END,
+          officer_rank_key = CASE WHEN ? = 1 THEN excluded.officer_rank_key ELSE members.officer_rank_key END,
+          auxiliary_department_key = CASE WHEN ? = 1 THEN excluded.auxiliary_department_key ELSE members.auxiliary_department_key END,
+          auxiliary_rank_key = CASE WHEN ? = 1 THEN excluded.auxiliary_rank_key ELSE members.auxiliary_rank_key END,
           membership_status = 'active',
           updated_at = CURRENT_TIMESTAMP
       `,
@@ -54,7 +58,11 @@ async function ensureMember(userId, guildId, joinedAt = null, initialProgression
         mainRankKey,
         officerRankKey,
         auxiliaryDepartmentKey,
-        auxiliaryRankKey
+        auxiliaryRankKey,
+        initialProgression ? 1 : 0,
+        initialProgression ? 1 : 0,
+        initialProgression ? 1 : 0,
+        initialProgression ? 1 : 0
       ]
     });
 
