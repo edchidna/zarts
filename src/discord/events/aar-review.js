@@ -61,10 +61,34 @@ function registerAarReview(client, { config, permissionPolicy }) {
       }
 
       const decision = emoji === '✅' ? 'approved' : 'rejected';
+      const reviewData = await getAarReviewDataByMessageId(message.id);
+      const currentMainRankKeys = {};
+      const participantMembers = new Map();
+
+      if (decision === 'approved') {
+        for (const participantId of reviewData?.participantIds || []) {
+          try {
+            const participantMember = await message.guild.members.fetch(participantId);
+            participantMembers.set(participantId, participantMember);
+            currentMainRankKeys[participantId] = resolveMemberRanksFromRoleIds(
+              config,
+              [...participantMember.roles.cache.keys()]
+            ).mainRankKey;
+          } catch (memberFetchError) {
+            currentMainRankKeys[participantId] = null;
+            console.warn(
+              `Battle-Brother eligibility skipped for member ${participantId}: Discord roles could not be verified.`,
+              memberFetchError.message
+            );
+          }
+        }
+      }
+
       const result = await reviewAarReport({
         reportId: Number(report.id),
         reviewerId: user.id,
-        decision
+        decision,
+        currentMainRankKeys
       });
 
       if (result.status === 'self_review') {
@@ -87,20 +111,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
       const promotionResults = [];
       if (decision === 'approved') {
         for (const participantId of result.participantIds) {
-          let currentMainRankKey = null;
-          try {
-            const participantMember = await message.guild.members.fetch(participantId);
-            const currentRanks = resolveMemberRanksFromRoleIds(
-              config,
-              [...participantMember.roles.cache.keys()]
-            );
-            currentMainRankKey = currentRanks.mainRankKey;
-          } catch (memberFetchError) {
-            console.warn(
-              `Automatic rank progression skipped for member ${participantId}: Discord member roles could not be verified.`,
-              memberFetchError.message
-            );
-          }
+          const currentMainRankKey = currentMainRankKeys[participantId] || null;
           const promotion = await evaluateAutomaticPromotion({
             userId: participantId,
             approvedReport: {
@@ -124,6 +135,9 @@ function registerAarReview(client, { config, permissionPolicy }) {
       const pointLines = (result.pointChanges || []).map(change =>
         `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} AAR Points)`
       );
+      const eligibilityLines = (result.eligiblePromotions || []).map(item =>
+        `<@${item.userId}> is eligible for **Battle-Brother promotion** after reaching 50 AAR Points and completing this approved Operations report on Lethal or Absolute difficulty. <@${config.roles.nco}> <@${config.roles.highOfficer}> — please review and handle the promotion using `/promotion`.`
+      );
       const reviewResult = decision === 'approved'
         ? [
             `**Decision:** APPROVED`,
@@ -131,7 +145,8 @@ function registerAarReview(client, { config, permissionPolicy }) {
             `**Reviewed:** <t:${Math.floor(Date.now() / 1000)}:F>`,
             `**AAR Points Awarded (old → new)**`,
             pointLines.join('\n') || 'No AAR Points were awarded.',
-            promotionText.trim()
+            promotionText.trim(),
+            ...eligibilityLines
           ].filter(Boolean).join('\n')
         : [
             `**Decision:** REJECTED`,
@@ -141,7 +156,6 @@ function registerAarReview(client, { config, permissionPolicy }) {
           ].join('\n');
 
       try {
-        const reviewData = await getAarReviewDataByMessageId(message.id);
         const evidence = reviewData?.evidence || [];
         if (
           evidence.length < 1 || evidence.length > 6 ||
@@ -160,7 +174,12 @@ function registerAarReview(client, { config, permissionPolicy }) {
           flags: MessageFlags.IsComponentsV2,
           components: [card],
           attachments: evidence.map(file => ({ id: file.id })),
-          allowedMentions: { parse: [] }
+          allowedMentions: {
+            parse: [],
+            roles: (result.eligiblePromotions || []).length > 0
+              ? [...new Set([config.roles.nco, config.roles.highOfficer].filter(Boolean).map(String))]
+              : []
+          }
         });
         await message.reactions.removeAll().catch(() => {});
       } catch (editError) {
