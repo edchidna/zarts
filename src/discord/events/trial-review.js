@@ -98,9 +98,18 @@ function registerTrialReview(client, { config, permissionPolicy }) {
 
       const decision = emoji === '✅' ? 'approved' : 'rejected';
       const brotherhoodMemberIds = parseIds(submission.brotherhood_member_ids_json);
+      const completerIdsForReview = parseIds(submission.completers_json);
       const brotherhoodMemberRoleStatuses = {};
+      const completerNeophyteRoleStatuses = {};
 
       if (decision === 'approved' && submission.trial_system === 'neophyte') {
+        for (const userId of completerIdsForReview) {
+          const completer = await message.guild.members.fetch(userId);
+          completerNeophyteRoleStatuses[userId] = Boolean(
+            config.rankRoles.neophyte &&
+            completer.roles.cache.has(config.rankRoles.neophyte)
+          );
+        }
         for (const userId of brotherhoodMemberIds) {
           const brotherhoodMember = await message.guild.members.fetch(userId);
           brotherhoodMemberRoleStatuses[userId] = Boolean(
@@ -116,7 +125,11 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         decision,
         roleIds: config.rankRoles,
         approverRankName: getSignerRank(reviewer, config),
-        brotherhoodMemberRoleStatuses
+        brotherhoodMemberRoleStatuses,
+        completerNeophyteRoleStatuses:
+          decision === 'approved' && submission.trial_system === 'neophyte'
+            ? completerNeophyteRoleStatuses
+            : null
       });
 
       if (result.status === 'self_review') {
