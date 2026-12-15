@@ -636,8 +636,13 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
 
     if (system === 'officer') {
       const eligibilityKey = trialKey.startsWith('khan_') ? 'khan' : trialKey;
-      const eligibility = await checkOfficerTrialEligibility(interaction.user.id, eligibilityKey);
       const submitterMember = await interaction.guild.members.fetch(interaction.user.id);
+      const eligibility = await checkOfficerTrialEligibility(
+        interaction.user.id,
+        eligibilityKey,
+        config.rankRoles,
+        [...submitterMember.roles.cache.keys()]
+      );
       const eligibilityBypass = permissionPolicy.canBypassAdvancedTrialEligibility(submitterMember);
       if (!eligibility.eligible && !eligibilityBypass) {
         throw new Error(`Not eligible. Current rank: ${eligibility.currentRank || 'none'}; required rank: ${eligibility.requiredRank}; current AAR Points: ${eligibility.currentPoints}; required AAR Points: ${eligibility.requiredPoints}.`);
@@ -875,8 +880,13 @@ function registerTrialInteractions(client, config, permissionPolicy) {
 
         if (interaction.customId === 'zarts_officer_trial_select') {
           const selection = interaction.values[0];
-          const eligibility = await checkOfficerTrialEligibility(interaction.user.id, selection);
           const submitterMember = await interaction.guild.members.fetch(interaction.user.id);
+          const eligibility = await checkOfficerTrialEligibility(
+            interaction.user.id,
+            selection,
+            config.rankRoles,
+            [...submitterMember.roles.cache.keys()]
+          );
           const eligibilityBypass = permissionPolicy.canBypassAdvancedTrialEligibility(submitterMember);
           if (!eligibility.eligible && !eligibilityBypass) {
             await interaction.reply({
@@ -920,7 +930,12 @@ function registerTrialInteractions(client, config, permissionPolicy) {
         if (interaction.customId === 'zarts_trial_officer_operation_select') {
           const operation = interaction.values[0];
           const submitterMember = await interaction.guild.members.fetch(interaction.user.id);
-          const eligibility = await checkOfficerTrialEligibility(interaction.user.id, 'sergeant');
+          const eligibility = await checkOfficerTrialEligibility(
+            interaction.user.id,
+            'sergeant',
+            config.rankRoles,
+            [...submitterMember.roles.cache.keys()]
+          );
           const eligibilityBypass = permissionPolicy.canBypassAdvancedTrialEligibility(submitterMember);
           if (!eligibility.eligible && !eligibilityBypass) {
             await interaction.reply({
