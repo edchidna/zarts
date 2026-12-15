@@ -88,7 +88,10 @@ test('confirmed White Scars channel and role IDs have safe defaults', () => {
     assert.equal(config.brotherhoodRoles.eagle, '1580228956467236935');
     assert.equal(config.brotherhoodRoles.windspeaker, '1579874768352575740');
     assert.equal(config.brotherhoodRoles.spearpoint, null);
-    assert.equal(config.auxiliaryAffiliationRoles.techmarines, null);
+    assert.equal(config.auxiliaryAffiliationRoles.techmarines, '1580238155926478981');
+    assert.equal(config.auxiliaryAffiliationRoles.chaplains, '1580238300537684129');
+    assert.equal(config.auxiliaryAffiliationRoles.stormseers, '1580238615924183070');
+    assert.equal(config.auxiliaryAffiliationRoles.emchis, '1580238773860704256');
     assert.ok(config.promotionDecreeTemplate.startsWith('**PROMOTION DECREE**'));
     assert.ok(config.promotionDecreeTemplate.includes('**Elevation to {{RANK}}**'));
     assert.ok(config.promotionDecreeTemplate.includes('{{SIGNER}} — *{{SIGNER_RANK}}*'));
