@@ -87,11 +87,20 @@ function registerAarReview(client, { config, permissionPolicy }) {
       const promotionResults = [];
       if (decision === 'approved') {
         for (const participantId of result.participantIds) {
-          const participantMember = await message.guild.members.fetch(participantId);
-          const currentRanks = resolveMemberRanksFromRoleIds(
-            config,
-            [...participantMember.roles.cache.keys()]
-          );
+          let currentMainRankKey = null;
+          try {
+            const participantMember = await message.guild.members.fetch(participantId);
+            const currentRanks = resolveMemberRanksFromRoleIds(
+              config,
+              [...participantMember.roles.cache.keys()]
+            );
+            currentMainRankKey = currentRanks.mainRankKey;
+          } catch (memberFetchError) {
+            console.warn(
+              `Automatic rank progression skipped for member ${participantId}: Discord member roles could not be verified.`,
+              memberFetchError.message
+            );
+          }
           const promotion = await evaluateAutomaticPromotion({
             userId: participantId,
             approvedReport: {
@@ -99,7 +108,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
               reportId: Number(report.id),
               reviewerId: user.id,
               rankRoleIds: config.rankRoles,
-              currentMainRankKey: currentRanks.mainRankKey
+              currentMainRankKey
             }
           });
           promotionResults.push(promotion);
