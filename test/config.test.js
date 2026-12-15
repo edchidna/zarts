@@ -92,6 +92,33 @@ test('confirmed White Scars channel and role IDs have safe defaults', () => {
     assert.equal(config.auxiliaryAffiliationRoles.chaplains, '1580238300537684129');
     assert.equal(config.auxiliaryAffiliationRoles.stormseers, '1580238615924183070');
     assert.equal(config.auxiliaryAffiliationRoles.emchis, '1580238773860704256');
+    assert.deepEqual(config.auxiliaryRoles.techmarines, {
+      masterOfTheForge: '1580239178405515408',
+      forgeLord: '1580239240988467412',
+      seniorTechmarine: '1580239299725762671',
+      techmarine: '1580239376615477248',
+      techAspirant: '1580239445200736367'
+    });
+    assert.deepEqual(config.auxiliaryRoles.stormseers, {
+      masterOfLore: '1580240005639569468',
+      highStormseer: '1580240068084502608',
+      seniorStormseer: '1580240155766423593',
+      stormseer: '1580240241615315036',
+      stormAspirant: '1580240292135833630'
+    });
+    assert.deepEqual(config.auxiliaryRoles.chaplains, {
+      voiceOfTheStorm: '1580240807812927648',
+      reclusiarch: '1580240906055852063',
+      seniorChaplain: '1580241056195420322',
+      chaplain: '1580241200936652861',
+      judiciar: '1580241255982698596'
+    });
+    assert.deepEqual(config.auxiliaryRoles.emchis, {
+      chiefEmchi: '1580241831583682590',
+      seniorEmchi: '1580241889699962940',
+      emchi: '1580242009816305725',
+      emchiAspirant: '1580242064476479579'
+    });
     assert.ok(config.promotionDecreeTemplate.startsWith('**PROMOTION DECREE**'));
     assert.ok(config.promotionDecreeTemplate.includes('**Elevation to {{RANK}}**'));
     assert.ok(config.promotionDecreeTemplate.includes('{{SIGNER}} — *{{SIGNER_RANK}}*'));
