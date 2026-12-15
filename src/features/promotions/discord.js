@@ -81,15 +81,62 @@ function getRankName(category, rankKey, departmentKey = null) {
   return ranks.find(rank => rank.key === rankKey)?.name || null;
 }
 
+function hasMemberRole(member, roleId) {
+  return Boolean(roleId && member?.roles?.cache?.has(roleId));
+}
+
+function getHighestOfficerRankName(member, config) {
+  return [...OFFICER_RANKS].reverse().find(rank =>
+    hasMemberRole(member, config.rankRoles?.[rank.roleConfigKey])
+  )?.name || null;
+}
+
+function getHighestAuxiliaryRankName(member, config) {
+  const matches = Object.entries(AUXILIARY_DEPARTMENTS).map(([departmentKey, ranks]) => {
+    const rank = ranks.find(item =>
+      hasMemberRole(member, config.auxiliaryRoles?.[departmentKey]?.[item.roleConfigKey])
+    );
+    return rank ? rank.name : null;
+  }).filter(Boolean);
+
+  // Auxiliary departments are separate; never invent precedence between departments.
+  return matches.length === 1 ? matches[0] : null;
+}
+
 function getSignerRank(member, config) {
-  const hierarchy = [
-    [config.roles.greatKhan, 'Great Khan'],
-    [config.roles.administrator, 'Administrator'],
-    [config.roles.highOfficer, 'High Officer'],
-    [config.roles.auxiliaryOfficer, 'Auxiliary Officer'],
-    [config.roles.nco, 'NCO']
+  const authorityHierarchy = [
+    {
+      roleId: config.roles?.greatKhan,
+      fallback: 'Great Khan',
+      resolve: () => 'Great Khan'
+    },
+    {
+      roleId: config.roles?.administrator,
+      fallback: 'Administrator',
+      resolve: () => 'Administrator'
+    },
+    {
+      roleId: config.roles?.highOfficer,
+      fallback: 'High Officer',
+      resolve: () => getHighestOfficerRankName(member, config)
+    },
+    {
+      roleId: config.roles?.auxiliaryOfficer,
+      fallback: 'Auxiliary Officer',
+      resolve: () => getHighestAuxiliaryRankName(member, config)
+    },
+    {
+      roleId: config.roles?.nco,
+      fallback: 'NCO',
+      resolve: () => [...OFFICER_RANKS].slice(0, 2).reverse().find(rank =>
+        hasMemberRole(member, config.rankRoles?.[rank.roleConfigKey])
+      )?.name || null
+    }
   ];
-  return hierarchy.find(([roleId]) => roleId && member.roles.cache.has(roleId))?.[1] || null;
+
+  const authority = authorityHierarchy.find(item => hasMemberRole(member, item.roleId));
+  if (!authority) return null;
+  return authority.resolve() || authority.fallback;
 }
 
 function filterChoices(choices, focusedValue) {
