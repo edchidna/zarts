@@ -21,8 +21,14 @@ async function syncRankRoleGrant({ guild, grant, testMode = false }) {
     if (grant.additional_role_id && !additionalRole) {
       throw new Error(`Additional promotion role ${grant.additional_role_id} no longer exists.`);
     }
+    const removalRole = grant.remove_role_id
+      ? await guild.roles.fetch(String(grant.remove_role_id))
+      : null;
+    if (grant.remove_role_id && !removalRole) {
+      throw new Error(`Promotion role to remove ${grant.remove_role_id} no longer exists.`);
+    }
 
-    // Add all required new roles before removing the previous rank role.
+    // Add all required new roles before removing previous rank or affiliation roles.
     if (!member.roles.cache.has(role.id)) {
       await member.roles.add(role, `Zarts rank progression: ${grant.rank_key}`);
     }
@@ -47,6 +53,13 @@ async function syncRankRoleGrant({ guild, grant, testMode = false }) {
       }
     }
 
+    if (removalRole && member.roles.cache.has(String(removalRole.id))) {
+      await member.roles.remove(
+        removalRole,
+        `Zarts promotion replaced previous affiliation: ${grant.rank_key}`
+      );
+    }
+
     // Verify the final Discord state with a fresh member fetch before recording success.
     const verifiedMember = await guild.members.fetch({
       user: String(grant.user_id),
@@ -58,14 +71,17 @@ async function syncRankRoleGrant({ guild, grant, testMode = false }) {
     const previousRoleStillPresent = grant.previous_role_id &&
       String(grant.previous_role_id) !== String(role.id) &&
       verifiedMember.roles.cache.has(String(grant.previous_role_id));
+    const removalRoleStillPresent = grant.remove_role_id &&
+      verifiedMember.roles.cache.has(String(grant.remove_role_id));
 
-    if (missingRankRole || missingAdditionalRole || previousRoleStillPresent) {
+    if (missingRankRole || missingAdditionalRole || previousRoleStillPresent || removalRoleStillPresent) {
       throw new Error(
         'Discord role verification failed: ' +
         [
           missingRankRole ? 'rank role is missing' : null,
           missingAdditionalRole ? 'affiliation role is missing' : null,
-          previousRoleStillPresent ? 'previous rank role is still present' : null
+          previousRoleStillPresent ? 'previous rank role is still present' : null,
+          removalRoleStillPresent ? 'previous affiliation role is still present' : null
         ].filter(Boolean).join('; ')
       );
     }
