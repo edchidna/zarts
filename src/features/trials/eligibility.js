@@ -2,7 +2,7 @@
 
 const { execute } = require('../../database/client');
 const { getMemberAarPoints } = require('../../database/repositories/points');
-const { AUXILIARY_DEPARTMENTS, resolveMemberRanksFromRoleIds } = require('../ranks/ranks');
+const { MAIN_RANKS, AUXILIARY_DEPARTMENTS, resolveMemberRanksFromRoleIds } = require('../ranks/ranks');
 
 const ADVANCED_TRIAL_RULES = Object.freeze({
   veteran: {
@@ -28,7 +28,7 @@ const ADVANCED_TRIAL_RULES = Object.freeze({
 const OFFICER_TRIAL_RULES = Object.freeze({
   sergeant: {
     requiredPoints: 250,
-    requiredMainRank: 'battle_brother',
+    requiredMainRanks: ['battle_brother', 'proven_warrior', 'veteran'],
     requiredOfficerRank: null,
     label: 'Sergeant'
   },
@@ -123,8 +123,20 @@ async function checkOfficerTrialEligibility(userId, trialKey, rankRoles = null, 
   const currentOfficerRank = currentRanks
     ? (currentRanks.officerRankKey || 'none')
     : (member.officer_rank_key || 'none');
-  const rankEligible = rule.requiredMainRank
-    ? currentMainRank === rule.requiredMainRank
+  const requiredMainRanks = rule.requiredMainRanks || (
+    rule.requiredMainRank ? [rule.requiredMainRank] : null
+  );
+  const roleIds = memberRoleIds instanceof Set
+    ? memberRoleIds
+    : new Set((memberRoleIds || []).map(String));
+  const rankEligible = requiredMainRanks
+    ? memberRoleIds === null
+      ? requiredMainRanks.includes(member.main_rank_key)
+      : requiredMainRanks.some(rankKey => {
+        const rank = MAIN_RANKS.find(item => item.key === rankKey);
+        const roleId = rank ? rankRoles?.[rank.roleConfigKey] : null;
+        return Boolean(roleId && roleIds.has(String(roleId)));
+      })
     : currentOfficerRank === rule.requiredOfficerRank;
 
   const eligible = rankEligible && member.points >= rule.requiredPoints;
@@ -132,8 +144,10 @@ async function checkOfficerTrialEligibility(userId, trialKey, rankRoles = null, 
     eligible,
     trialKey,
     trialName: rule.label,
-    requiredRank: rule.requiredMainRank || rule.requiredOfficerRank,
-    currentRank: rule.requiredMainRank ? currentMainRank : currentOfficerRank,
+    requiredRank: requiredMainRanks
+      ? requiredMainRanks.join(' / ')
+      : rule.requiredOfficerRank,
+    currentRank: requiredMainRanks ? currentMainRank : currentOfficerRank,
     requiredPoints: rule.requiredPoints,
     currentPoints: member.points,
     reason: eligible
@@ -268,7 +282,12 @@ async function checkPromotionEligibility(userId, targetRankKey, roleContext = nu
   };
 
   const officerRequirements = {
-    sergeant: { currentRank: 'none', requiredMainRank: 'battle_brother', points: 250, trialKeys: ['sergeant'] },
+    sergeant: {
+      currentRank: 'none',
+      requiredMainRanks: ['battle_brother', 'proven_warrior', 'veteran'],
+      points: 250,
+      trialKeys: ['sergeant']
+    },
     veteran_sergeant: { currentRank: 'sergeant', points: 500, trialKeys: ['veteran_sergeant'] },
     lieutenant: { currentRank: 'veteran_sergeant', points: 1000, trialKeys: ['lieutenant'] },
     khan: {
@@ -290,9 +309,11 @@ async function checkPromotionEligibility(userId, targetRankKey, roleContext = nu
     : rule.requiredMainRank
       ? mainRankKey
       : officerRankKey;
-  const rankEligible = rule.requiredMainRank
-    ? mainRankKey === rule.requiredMainRank
-    : currentRank === rule.currentRank;
+  const rankEligible = rule.requiredMainRanks
+    ? rule.requiredMainRanks.includes(mainRankKey)
+    : rule.requiredMainRank
+      ? mainRankKey === rule.requiredMainRank
+      : currentRank === rule.currentRank;
   const pointsEligible = member.points >= rule.points;
   const trialSystem = mainRule ? rule.trialSystem : 'officer';
   const completedKeys = await getTrialKeys(userId, trialSystem);
@@ -302,7 +323,9 @@ async function checkPromotionEligibility(userId, targetRankKey, roleContext = nu
     eligible: rankEligible && pointsEligible && trialsComplete,
     targetRankKey,
     currentRank,
-    requiredRank: rule.requiredMainRank || rule.currentRank,
+    requiredRank: rule.requiredMainRanks
+      ? rule.requiredMainRanks.join(' / ')
+      : rule.requiredMainRank || rule.currentRank,
     currentPoints: member.points,
     requiredPoints: rule.points,
     completedTrialKeys: [...completedKeys],
