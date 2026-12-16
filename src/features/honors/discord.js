@@ -50,12 +50,12 @@ async function handleHonorAutocomplete(interaction, permissionPolicy) {
   const canManageSettings = permissionPolicy.canManageHonorSettings(interaction.member);
 
   let allowed = [];
-  if (subcommand === 'give') {
-    if (isReclusiam) {
+  if (isReclusiam) {
+    if (subcommand === 'give') {
       allowed = (await listHonors()).filter(honor => honor.honor_key === 'honor_2');
-    } else if (canManageHonors) {
-      allowed = await listHonors();
     }
+  } else if (subcommand === 'give' && canManageHonors) {
+    allowed = await listHonors();
   } else if (['remove', 'history', 'list'].includes(subcommand) && canManageHonors) {
     allowed = await listHonors();
   } else if (['rename', 'layout'].includes(subcommand) && canManageSettings) {
