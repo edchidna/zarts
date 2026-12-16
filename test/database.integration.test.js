@@ -1530,7 +1530,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       `
     });
     assert.equal(Number(honorActorReferences.rows[0].old_refs || 0), 0);
-    assert.equal(Number(honorActorReferences.rows[0].awarded_refs), 3);
+    assert.equal(Number(honorActorReferences.rows[0].awarded_refs), 5);
     assert.equal(Number(honorActorReferences.rows[0].revoked_refs), 1);
 
     await deleteMemberData('submitter');
