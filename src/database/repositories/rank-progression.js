@@ -35,9 +35,12 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
     const previousRank = getRank(currentMainRankKey);
     const nextRank = getRank(nextRankKey);
     const roleId = approvedReport.rankRoleIds?.[nextRank.roleConfigKey] || null;
-    const previousRoleId = previousRank
-      ? approvedReport.rankRoleIds?.[previousRank.roleConfigKey] || null
-      : null;
+    // Proven Warrior is a Veteran Trial eligibility gate, not a replacement for Battle-Brother.
+    const previousRoleId = nextRankKey === 'proven_warrior'
+      ? null
+      : previousRank
+        ? approvedReport.rankRoleIds?.[previousRank.roleConfigKey] || null
+        : null;
     if (!roleId) {
       return {
         status: 'role_not_configured',
@@ -78,6 +81,7 @@ async function evaluateAutomaticPromotion({ userId, approvedReport }) {
           ON CONFLICT(user_id, rank_key) DO UPDATE SET
             role_id = excluded.role_id,
             previous_role_id = excluded.previous_role_id,
+            remove_role_id = NULL,
             grant_status = 'pending',
             last_error = NULL,
             updated_at = CURRENT_TIMESTAMP
