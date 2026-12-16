@@ -233,10 +233,16 @@ function buildTrialReviewCard({
       : `• <@${id}>`
   );
 
+  const completerHeading = trialSystem === 'advanced'
+    ? '### Trial Completers'
+    : `### Trial Completers (${completerIds.length})`;
+  const brotherhoodHeading = trialSystem === 'advanced'
+    ? '### Brotherhood Members'
+    : `### Brotherhood Members (${brotherhoodMemberIds.length})`;
   const sections = [
     `**Submission:** Trial #${submission.id}\n**Submitted by:** <@${submission.submitter_id}>\n**Trial Selection:** ${trialName}`,
-    `### Trial Completers (${completerIds.length})\n${completerLines.join('\n') || 'None'}`,
-    `### Brotherhood Members (${brotherhoodMemberIds.length})\n${brotherhoodLines.join('\n') || 'None'}`,
+    `${completerHeading}\n${completerLines.join('\n') || 'None'}`,
+    `${brotherhoodHeading}\n${brotherhoodLines.join('\n') || 'None'}`,
     `### Trial Details\n${detailLines.join('\n')}`
   ];
 
