@@ -304,11 +304,9 @@ async function checkPromotionEligibility(userId, targetRankKey, roleContext = nu
   }
 
   const rule = mainRule || officerRule;
-  const currentRank = mainRule
+  const currentRank = mainRule || rule.requiredMainRank || rule.requiredMainRanks
     ? mainRankKey
-    : rule.requiredMainRank
-      ? mainRankKey
-      : officerRankKey;
+    : officerRankKey;
   const rankEligible = rule.requiredMainRanks
     ? rule.requiredMainRanks.includes(mainRankKey)
     : rule.requiredMainRank
