@@ -260,9 +260,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
       textField(
         'trial_damage',
         bladeguard ? 'Ranged Damage Done' : 'Melee Damage Done',
-        bladeguard
-          ? 'Bladeguard Veteran requires zero ranged damage.'
-          : 'Sternguard Veteran requires zero melee damage.'
+        'Enter the damage done during the Operation. The reviewing officer will assess the result.'
       ),
       selectField('trial_gene_seed', 'Gene Seed', ['Yes', 'No']),
       selectField('trial_armoury_data', 'Armoury Data', ['0', '1', '2', '3']),
@@ -394,14 +392,11 @@ function buildTrialDetails(system, trialKey, fields, participantCount, operation
   }
 
   if (trialKey.startsWith('bladeguard_') || trialKey.startsWith('sternguard_')) {
-    const damage = parsePositiveInteger(
+    const damageDone = parsePositiveInteger(
       fields.getTextInputValue('trial_damage'),
-      'Damage taken',
+      'Damage done',
       0
     );
-    if (damage !== 0) {
-      throw new TypeError('This Trial requires zero damage of the specified type.');
-    }
     const geneSeed = getSelectValue(fields, 'trial_gene_seed');
     const armouryData = Number(getSelectValue(fields, 'trial_armoury_data'));
     if (!['Yes', 'No'].includes(geneSeed) || !Number.isInteger(armouryData) || armouryData < 0 || armouryData > 3) {
@@ -411,7 +406,7 @@ function buildTrialDetails(system, trialKey, fields, participantCount, operation
       operationType: trialKey.endsWith('_chaos') ? 'Chaos' : 'Tyranids',
       difficulty: 'Absolute',
       damageType: trialKey.startsWith('bladeguard_') ? 'ranged' : 'melee',
-      damageTaken: damage,
+      damageDone,
       geneSeed,
       armouryData
     };
