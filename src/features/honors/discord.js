@@ -109,7 +109,7 @@ function registerHonorCommands(client, permissionPolicy) {
 
         await interaction.deferReply({ flags: MessageFlags.Ephemeral });
 
-        const result = await giveHonor({
+        await giveHonor({
           honorKey,
           userId: target.id,
           actorUserId: interaction.user.id
@@ -141,7 +141,7 @@ function registerHonorCommands(client, permissionPolicy) {
         try {
           if (!interaction.channel?.send) throw new Error('The command channel cannot accept messages.');
           await interaction.channel.send({
-            content: `🐺 <@${target.id}>`,
+            content: `⚡ <@${target.id}>`,
             embeds: [embed],
             files,
             allowedMentions: { parse: [], users: [target.id] }
@@ -196,7 +196,7 @@ function registerHonorCommands(client, permissionPolicy) {
             .filter(award => award.honor_key === slot.honor_key)
             .map(award => `<@${award.user_id}>`);
           return `**${honorLabel(slot)}** — ${recipients.length ? recipients.join(', ') : 'No active awards'}`;
-        }).join('\n');
+        }).join('\\n');
 
         await interaction.reply({
           content: content || 'No Honor slots are configured.',
@@ -214,11 +214,11 @@ function registerHonorCommands(client, permissionPolicy) {
               const state = Number(item.active) === 1 ? 'Active' : `Revoked ${item.revoked_at || ''}`;
               const label = item.display_name?.trim() || item.honor_key;
               return `Award #${item.award_id} — **${label}** — ${state} — Awarded ${item.awarded_at}`;
-            }).join('\n')
+            }).join('\\n')
           : 'No Honor history found.';
 
         await interaction.reply({
-          content: `**Honor History — <@${target.id}>**\n${content}`,
+          content: `**Honor History — <@${target.id}>**\\n${content}`,
           flags: MessageFlags.Ephemeral,
           allowedMentions: { parse: [] }
         });
@@ -248,7 +248,7 @@ function registerHonorCommands(client, permissionPolicy) {
       console.error('Honor command failed:', error);
       if (interaction.deferred) {
         await interaction.editReply({
-          content: 'The Honor command could not be completed. If the award was saved, check the member’s Saga History before attempting it again.'
+          content: 'The Honor command could not be completed. If the award was saved, check the member’s Ordu History before attempting it again.'
         }).catch(() => {});
       } else if (!interaction.replied) {
         await interaction.reply({
