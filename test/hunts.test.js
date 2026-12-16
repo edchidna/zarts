@@ -29,6 +29,22 @@ test('all seven approved White Scars Hunts are configured with their reward role
   );
 });
 
+test('Hunt challenge names show only the approved names without Hunt numbering', () => {
+  assert.deepEqual(
+    HUNT_CHALLENGES.map(challenge => challenge.name),
+    [
+      'STORM OF BOLTS',
+      'DANCE OF BLADES',
+      'THE LAST RIDER',
+      'TEMPEST UNBOUND',
+      'THE GREAT SLAUGHTER',
+      'THE UNYIELDING HORDE',
+      'CRUCIBLE OF BLOOD'
+    ]
+  );
+  assert.equal(HUNT_CHALLENGES.some(challenge => /^Hunt\\s+\\d+/i.test(challenge.name)), false);
+});
+
 test('each Hunt uses its existing game-mode form structure', () => {
   for (const challenge of HUNT_CHALLENGES) {
     assert.equal(validateChallenge(challenge), true);
