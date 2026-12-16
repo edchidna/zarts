@@ -106,7 +106,6 @@ test('Advanced and Officer Trial modals serialize with the agreed fields', () =>
   const bladeguardFields = createTrialModal('advanced', 'bladeguard_chaos', 'chaos')
     .toJSON().components.map(item => item.component.custom_id);
   assert.deepEqual(bladeguardFields, [
-    'trial_damage',
     'trial_gene_seed',
     'trial_armoury_data',
     'trial_squad',
@@ -197,7 +196,7 @@ test('all review categories build Servitor-style Components V2 cards with inline
       trial_system: 'advanced',
       trial_key: 'bladeguard_chaos',
       submitter_id: 'applicant',
-      details_json: JSON.stringify({ operation: 'Vox Liberatis', damage: 0 }),
+      details_json: JSON.stringify({ operationType: 'Chaos', difficulty: 'Absolute', geneSeed: 'Yes', armouryData: 0 }),
       points_per_applicant: 10
     },
     completerIds: ['applicant'],
@@ -266,16 +265,14 @@ test('optional Hunt participants are not required in the modal', () => {
       name: 'Test Hunt',
       description: 'Test challenge for modal validation.',
       requirements: [],
-      rewardRoleEnv: envKey,
-      scoring: { type: 'fixed', points: 1 },
-      fields: [],
-      completerMin: 1,
-      completerMax: 1
+      mode: 'operations',
+      scoring: { type: 'operations', difficulty: 'Absolute' },
+      rewardRoleId: '12345678901234567'
     }).toJSON();
 
-    assert.equal(modal.components[1].component.custom_id, 'hunt_squad');
-    assert.equal(modal.components[1].component.required, false);
-    assert.equal(modal.components[1].component.min_values, 0);
+    assert.equal(modal.components[3].component.custom_id, 'hunt_squad');
+    assert.equal(modal.components[3].component.required, false);
+    assert.equal(modal.components[3].component.min_values, 0);
   } finally {
     if (previousValue === undefined) delete process.env[envKey];
     else process.env[envKey] = previousValue;

@@ -21,7 +21,7 @@ test('configuration warnings identify missing review channels and unconfigured c
   assert.ok(warnings.some(item => item.includes('Neophyte Trial panel channel is not configured')));
   assert.ok(warnings.some(item => item.includes('Spearpoint Brotherhood role is not configured')));
   assert.ok(warnings.some(item => item.includes('Promotion decree template is not configured')));
-  assert.ok(warnings.some(item => item.includes('Hunt challenge catalogue is empty')));
+  assert.equal(warnings.some(item => item.includes('Hunt challenge catalogue is empty')), false);
 });
 
 test('configuration warnings clear when required channel and auxiliary roles are supplied', () => {
