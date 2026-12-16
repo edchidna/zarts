@@ -349,6 +349,9 @@ function registerPromotionCommands(client, config, permissionPolicy) {
           departmentKey,
           eligibility.currentRank
         );
+      const removeRoleId = category === 'main' && rankKey === 'battle_brother'
+        ? config.brotherhoodRoles?.windspeaker || null
+        : null;
       const reason = interaction.options.getString('reason', false)?.trim() || null;
 
       const result = await promoteMember({
@@ -366,6 +369,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         roleId,
         previousRoleId,
         additionalRoleId,
+        removeRoleId,
         affiliationKey,
         affiliationName,
         rankName
@@ -407,7 +411,8 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         roleFailed =
           !refreshedTarget.roles.cache.has(roleId) ||
           !refreshedTarget.roles.cache.has(additionalRoleId) ||
-          Boolean(previousRoleId && refreshedTarget.roles.cache.has(previousRoleId));
+          Boolean(previousRoleId && refreshedTarget.roles.cache.has(previousRoleId)) ||
+          Boolean(removeRoleId && refreshedTarget.roles.cache.has(removeRoleId));
       } catch (error) {
         roleFailed = true;
         console.error('Could not verify both promotion roles after synchronization:', error);
