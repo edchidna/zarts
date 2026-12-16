@@ -493,6 +493,7 @@ module.exports = {
   getPromotionRoleId,
   getPreviousRoleId,
   getAuxiliaryBrotherhoodRemovalRoleId,
+  getAuxiliaryPromotionRemovalRoleId,
   handlePromotionAutocomplete,
   BROTHERHOODS,
   AUXILIARY_AFFILIATIONS
