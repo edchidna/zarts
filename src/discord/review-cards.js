@@ -127,7 +127,6 @@ function buildAarReviewCard({ report, participantIds, evidence, status = 'pendin
   const doubleAar = Boolean(details.doubleAarApplied ?? report.double_aar_applied);
   const multiplier = doubleAar ? 2 : 1;
   const addCommonTotal = () => {
-    missionLines.push(`**Double AAR:** ${doubleAar ? 'Active — base and resource points doubled' : 'Not active'}`);
     missionLines.push(`**Brotherhood Bonus:** +${formatPoints(brotherhoodBonus)}`);
     missionLines.push(`**${pointsLabel}:** ${formatPoints(report.points_per_participant)}`);
   };
@@ -161,7 +160,7 @@ function buildAarReviewCard({ report, participantIds, evidence, status = 'pendin
     missionLines.push(`**Waves Completed:** ${displayValue(details.wavesCompleted ?? details.waves)}`);
     missionLines.push(`**Waves Counted for Scoring:** ${countedWaves}`);
     missionLines.push(`**Base Points:** ${formatPoints(base)}`);
-    missionLines.push(`**Points After Double AAR:** ${formatPoints(base * multiplier)}`);
+    missionLines.push(`**Adjusted Base Points:** ${formatPoints(base * multiplier)}`);
     addCommonTotal();
   } else if (mode.toLowerCase() === 'pvp') {
     const base = PVP_RESULT_POINTS[details.result] || 0;
@@ -266,7 +265,7 @@ function buildHuntReviewCard({
   const detailLines = [
     `**Challenge:** ${challengeName}`,
     `**AAR Points:** ${formatPoints(submission.points_per_participant)} per participant`,
-    `**Double AAR:** ${Number(submission.double_aar_applied) === 1 ? 'Active at submission' : 'Not active'}`,
+
     ...Object.entries(details).map(([key, value]) => {
       const label = key.replace(/[A-Z]/g, letter => ` ${letter}`).replace(/^./, letter => letter.toUpperCase());
       return `**${label}:** ${displayValue(value)}`;
