@@ -134,7 +134,8 @@ function registerHonorCommands(client, permissionPolicy) {
         const icon = getHonorIconAttachment(honor);
         const files = [];
         if (icon) {
-          embed.setThumbnail(icon.thumbnail);
+          // Discord accepts attachment:// URLs in embeds, but the builder URL validator rejects them.
+          embed.data.thumbnail = { url: icon.thumbnail };
           files.push(icon.file);
         }
 
