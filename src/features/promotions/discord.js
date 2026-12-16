@@ -95,6 +95,11 @@ function getAuxiliaryBrotherhoodRemovalRoleId(member, config, departmentKey, ran
     .find(roleId => hasMemberRole(member, roleId)) || null;
 }
 
+function getAuxiliaryPromotionRemovalRoleId(member, config, departmentKey, rankKey, currentRank) {
+  if (currentRank === 'none') return config.rankRoles?.battleBrother || null;
+  return getAuxiliaryBrotherhoodRemovalRoleId(member, config, departmentKey, rankKey);
+}
+
 function getHighestOfficerRankName(member, config) {
   return [...OFFICER_RANKS].reverse().find(rank =>
     hasMemberRole(member, config.rankRoles?.[rank.roleConfigKey])
@@ -361,9 +366,13 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         );
       const removeRoleId = category === 'main' && rankKey === 'battle_brother'
         ? config.brotherhoodRoles?.windspeaker || null
-        : category === 'auxiliary'
-          ? getAuxiliaryBrotherhoodRemovalRoleId(target, config, departmentKey, rankKey)
-          : null;
+        : category === 'main' && rankKey === 'veteran'
+          ? config.rankRoles?.battleBrother || null
+          : category === 'auxiliary'
+            ? getAuxiliaryPromotionRemovalRoleId(
+              target, config, departmentKey, rankKey, eligibility.currentRank
+            )
+            : null;
       const reason = interaction.options.getString('reason', false)?.trim() || null;
 
       const result = await promoteMember({
