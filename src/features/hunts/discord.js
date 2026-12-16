@@ -54,7 +54,7 @@ function validateChallenge(challenge) {
   if (!challenge.name || !challenge.description || !Array.isArray(challenge.requirements)) {
     throw new TypeError(`Hunt ${challenge.key} requires a name, description and requirements.`);
   }
-  if (!/^\\d{17,20}$/.test(String(challenge.rewardRoleId || ''))) {
+  if (!/^\d{17,20}$/.test(String(challenge.rewardRoleId || ''))) {
     throw new TypeError(`Hunt ${challenge.key} requires a valid reward role ID.`);
   }
   if (!['operations', 'stratagems', 'siege', 'pvp'].includes(challenge.mode)) {
@@ -238,7 +238,7 @@ function buildHuntDetails(challenge, fields) {
 
   if (challenge.mode === 'siege') {
     const rawWaves = fields.getTextInputValue('hunt_waves_completed');
-    if (!/^\\d+$/.test(rawWaves)) throw new TypeError('Waves completed must be a positive whole number.');
+    if (!/^\d+$/.test(rawWaves)) throw new TypeError('Waves completed must be a positive whole number.');
     const wavesCompleted = Number(rawWaves);
     if (!Number.isSafeInteger(wavesCompleted) || wavesCompleted < 1) {
       throw new TypeError('Waves completed must be a positive whole number.');
