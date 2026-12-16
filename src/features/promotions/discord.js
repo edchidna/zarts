@@ -257,7 +257,7 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         return;
       }
 
-      const target = await interaction.guild.members.fetch(targetUser.id);
+      const target = await interaction.guild.members.fetch({ user: targetUser.id, force: true });
       const actor = await interaction.guild.members.fetch(interaction.user.id);
       const actorRankName = getSignerRank(actor, config);
       if (!actorRankName) {
