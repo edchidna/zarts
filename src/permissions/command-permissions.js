@@ -35,10 +35,16 @@ function isCommandAllowed(interaction, policy) {
 
   if (interaction.commandName === 'honor') {
     const subcommand = interaction.options.getSubcommand(false);
-    if (subcommand === 'give') {
-      if (policy.canManageHonorAwards(interaction.member)) return true;
-      return policy.canGivePuritySeal(interaction.member) &&
+
+    // Reclusiam membership is a strict permission cap, even if the member
+    // also holds a higher Chapter office: give Purity Seal only.
+    if (policy.canGivePuritySeal(interaction.member)) {
+      return subcommand === 'give' &&
         interaction.options.getString('honor') === 'honor_2';
+    }
+
+    if (subcommand === 'give') {
+      return policy.canManageHonorAwards(interaction.member);
     }
     if (['rename', 'layout'].includes(subcommand)) {
       return policy.canManageHonorSettings(interaction.member);
