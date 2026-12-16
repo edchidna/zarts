@@ -26,7 +26,10 @@ const trialEligibility = require('../src/features/trials/eligibility');
 const auditRepository = require('../src/database/repositories/audit');
 const promotionRepository = require('../src/database/repositories/promotions');
 const { syncPendingRankRoles } = require('../src/features/ranks/role-sync');
-const { getAuxiliaryBrotherhoodRemovalRoleId } = require('../src/features/promotions/discord');
+const {
+  getAuxiliaryBrotherhoodRemovalRoleId,
+  getAuxiliaryPromotionRemovalRoleId
+} = require('../src/features/promotions/discord');
 const { getSelectedUserList } = require('../src/features/trials/discord');
 const { ensureMemberFromDiscord } = require('../src/features/ranks/bootstrap');
 const {
@@ -368,10 +371,25 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(provenWarriorGrant.rows[0].remove_role_id, null);
 
     const auxiliaryBrotherhoodConfig = {
+      rankRoles: { battleBrother: 'battle-brother-role' },
       brotherhoodRoles: { firefist: 'firefist-role', eagle: 'eagle-role' }
     };
-    const eagleMember = { roles: { cache: { has: roleId => roleId === 'eagle-role' } } };
-    const firefistMember = { roles: { cache: { has: roleId => roleId === 'firefist-role' } } };
+    const eagleMember = { roles: { cache: { has: roleId => roleId === 'eagle-role' || roleId === 'battle-brother-role' } } };
+    const firefistMember = { roles: { cache: { has: roleId => roleId === 'firefist-role' || roleId === 'battle-brother-role' } } };
+    for (const [departmentKey, ranks] of Object.entries(require('../src/features/ranks/ranks').AUXILIARY_DEPARTMENTS)) {
+      assert.equal(
+        getAuxiliaryPromotionRemovalRoleId(eagleMember, auxiliaryBrotherhoodConfig, departmentKey, ranks.at(-1).key, 'none'),
+        'battle-brother-role'
+      );
+      assert.equal(
+        getAuxiliaryPromotionRemovalRoleId(eagleMember, auxiliaryBrotherhoodConfig, departmentKey, ranks[2].key, ranks.at(-1).key),
+        null
+      );
+      assert.equal(
+        getAuxiliaryPromotionRemovalRoleId(eagleMember, auxiliaryBrotherhoodConfig, departmentKey, ranks[0].key, ranks[1].key),
+        'eagle-role'
+      );
+    }
     for (const [departmentKey, ranks] of Object.entries(require('../src/features/ranks/ranks').AUXILIARY_DEPARTMENTS)) {
       assert.equal(
         getAuxiliaryBrotherhoodRemovalRoleId(eagleMember, auxiliaryBrotherhoodConfig, departmentKey, ranks[0].key),
@@ -903,6 +921,31 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       (await trialEligibility.checkOfficerTrialEligibility('officer-candidate', 'sergeant')).eligible,
       true
     );
+    const sergeantRoleConfig = {
+      battleBrother: 'role-battle-brother',
+      provenWarrior: 'role-proven-warrior',
+      veteran: 'role-veteran',
+      scout: 'role-scout'
+    };
+    for (const memberRoleIds of [
+      ['role-battle-brother'],
+      ['role-proven-warrior'],
+      ['role-veteran'],
+      ['role-battle-brother', 'role-proven-warrior']
+    ]) {
+      assert.equal(
+        (await trialEligibility.checkOfficerTrialEligibility(
+          'officer-candidate', 'sergeant', sergeantRoleConfig, memberRoleIds
+        )).eligible,
+        true
+      );
+    }
+    assert.equal(
+      (await trialEligibility.checkOfficerTrialEligibility(
+        'officer-candidate', 'sergeant', sergeantRoleConfig, ['role-scout']
+      )).eligible,
+      false
+    );
     await database.execute({
       sql: `
         INSERT INTO trial_progress (user_id, trial_system, trial_key, submission_id)
@@ -913,6 +956,21 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       (await trialEligibility.checkPromotionEligibility('officer-candidate', 'sergeant')).eligible,
       true
     );
+    for (const memberRoleIds of [
+      ['role-battle-brother'],
+      ['role-proven-warrior'],
+      ['role-veteran'],
+      ['role-battle-brother', 'role-proven-warrior']
+    ]) {
+      assert.equal(
+        (await trialEligibility.checkPromotionEligibility(
+          'officer-candidate',
+          'sergeant',
+          { rankRoles: sergeantRoleConfig, memberRoleIds }
+        )).eligible,
+        true
+      );
+    }
 
     await database.execute({
       sql: "UPDATE members SET main_rank_key = 'scout' WHERE user_id = 'wrong-sergeant-rank'"
