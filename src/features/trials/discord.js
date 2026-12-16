@@ -363,6 +363,11 @@ function getSelectValue(fields, customId) {
   return fields.getStringSelectValues(customId)?.[0] || null;
 }
 
+function getSelectedUserList(fields, customId) {
+  const selectedUsers = fields.getSelectedUsers(customId);
+  return selectedUsers ? [...selectedUsers.values()] : [];
+}
+
 function buildTrialDetails(system, trialKey, fields, participantCount, operationSelection = null) {
   if (system === 'neophyte') return {};
 
@@ -585,8 +590,8 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
     let brotherhoodMemberIds = [];
 
     if (system === 'neophyte') {
-      const selectedCompleters = [...interaction.fields.getSelectedUsers('trial_completers').values()];
-      const selectedBrotherhoodMembers = [...interaction.fields.getSelectedUsers('trial_brotherhood_members').values()];
+      const selectedCompleters = getSelectedUserList(interaction.fields, 'trial_completers');
+      const selectedBrotherhoodMembers = getSelectedUserList(interaction.fields, 'trial_brotherhood_members');
       if (selectedCompleters.some(user => user.bot) || selectedBrotherhoodMembers.some(user => user.bot)) {
         throw new Error('Bot accounts cannot be Trial participants.');
       }
@@ -613,7 +618,7 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
         throw new Error('The combined Trial squad cannot exceed three participants.');
       }
     } else if (!trialKey?.startsWith('khan_')) {
-      const squad = [...interaction.fields.getSelectedUsers('trial_squad').values()];
+      const squad = getSelectedUserList(interaction.fields, 'trial_squad');
       if (squad.some(user => user.bot)) throw new Error('Bot accounts cannot be Trial participants.');
       participantIds = [...new Set([interaction.user.id, ...squad.map(user => user.id)])];
     }
@@ -1007,5 +1012,6 @@ module.exports = {
   createNeophytePanel,
   createAdvancedPanel,
   createTrialModal,
+  getSelectedUserList,
   registerTrialInteractions
 };
