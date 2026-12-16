@@ -26,7 +26,7 @@ async function refreshLeaderboard(client, config) {
     '',
     formatLeaderboard(entries),
     '',
-    'Updated weekly on Wednesday at 12:00 WIB.'
+    `Last updated: <t:${Math.floor(Date.now() / 1000)}:F>`
   ].join('\n');
 
   const settingKey = 'leaderboard_message_id';
