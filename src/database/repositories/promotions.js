@@ -19,6 +19,7 @@ async function promoteMember({
   roleId = null,
   previousRoleId = null,
   additionalRoleId = null,
+  removeRoleId = null,
   departmentKey = null,
   affiliationKey = null,
   affiliationName = null,
@@ -126,17 +127,18 @@ async function promoteMember({
       await tx.execute({
         sql: `
           INSERT INTO rank_role_grants
-            (user_id, rank_key, role_id, previous_role_id, additional_role_id)
-          VALUES (?, ?, ?, ?, ?)
+            (user_id, rank_key, role_id, previous_role_id, additional_role_id, remove_role_id)
+          VALUES (?, ?, ?, ?, ?, ?)
           ON CONFLICT(user_id, rank_key) DO UPDATE SET
             role_id = excluded.role_id,
             previous_role_id = excluded.previous_role_id,
             additional_role_id = excluded.additional_role_id,
+            remove_role_id = excluded.remove_role_id,
             grant_status = 'pending',
             last_error = NULL,
             updated_at = CURRENT_TIMESTAMP
         `,
-        args: [userId, storedNew, roleId, previousRoleId, additionalRoleId]
+        args: [userId, storedNew, roleId, previousRoleId, additionalRoleId, removeRoleId]
       });
     }
 
@@ -155,6 +157,7 @@ async function promoteMember({
           reason,
           roleId,
           additionalRoleId,
+          removeRoleId,
           affiliationKey,
           affiliationName,
           actorRankName
@@ -171,6 +174,7 @@ async function promoteMember({
       roleId,
       previousRoleId: previousRoleId || null,
       additionalRoleId: additionalRoleId || null,
+      removeRoleId: removeRoleId || null,
       affiliationKey: affiliationKey || null,
       affiliationName: affiliationName || null,
       rankName: rankName || newRankKey.replaceAll('_', ' '),
