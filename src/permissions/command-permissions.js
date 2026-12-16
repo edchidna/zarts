@@ -33,6 +33,19 @@ function isCommandAllowed(interaction, policy) {
   if (key === 'public') return true;
   if (!interaction.member || !interaction.guild) return false;
 
+  if (interaction.commandName === 'honor') {
+    const subcommand = interaction.options.getSubcommand(false);
+    if (subcommand === 'give') {
+      if (policy.canManageHonorAwards(interaction.member)) return true;
+      return policy.canGivePuritySeal(interaction.member) &&
+        interaction.options.getString('honor') === 'honor_2';
+    }
+    if (['rename', 'layout'].includes(subcommand)) {
+      return policy.canManageHonorSettings(interaction.member);
+    }
+    return policy.canManageHonorAwards(interaction.member);
+  }
+
   const checks = {
     panels: policy.canManagePanels,
     promotion: policy.canPromote,
