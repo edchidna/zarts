@@ -54,7 +54,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     );
     await database.initializeDatabase({ url: 'file::memory:' });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022', '023', '024', '025', '026', '027', '028', '029']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022', '023', '024', '025', '026', '027', '028', '029', '030']);
 
     const escalationChannels = [];
     const escalationResult = await runPendingAarEscalation({
@@ -1267,9 +1267,9 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal((await doubleAar.stopDoubleAarEvent('reviewer')).status, 'not_active');
 
     const honorList = await honors.listHonors();
-    assert.equal(honorList.length, 10);
-    assert.equal(honorList[0].display_name, 'Honor 1');
-    assert.equal(honorList[9].display_name, 'Honor 10');
+    assert.equal(honorList.length, 5);
+    assert.equal(honorList[0].display_name, "Marksman's Honour");
+    assert.equal(honorList[4].display_name, 'Crux Terminatus');
     const firstHonor = await honors.giveHonor({
       honorKey: 'honor_1',
       userId: 'submitter',
@@ -1281,8 +1281,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       actorUserId: 'reviewer'
     });
     assert.equal(firstHonor.status, 'awarded');
-    assert.equal(secondHonor.status, 'already_active');
-    assert.equal(secondHonor.awardId, firstHonor.awardId);
+    assert.equal(secondHonor.status, 'awarded');
+    assert.notEqual(secondHonor.awardId, firstHonor.awardId);
     assert.equal((await honors.revokeHonor({
       awardId: firstHonor.awardId,
       userId: 'submitter',
@@ -1307,16 +1307,17 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       actorUserId: 'reviewer'
     });
     assert.equal(firstHonorTwo.status, 'awarded');
-    assert.equal(duplicateHonorTwo.status, 'already_active');
-    assert.equal(duplicateHonorTwo.awardId, firstHonorTwo.awardId);
+    assert.equal(duplicateHonorTwo.status, 'awarded');
+    assert.notEqual(duplicateHonorTwo.awardId, firstHonorTwo.awardId);
 
     const honorCardLayout = await honors.getMemberHonorDisplayLayout('submitter');
     assert.equal(honorCardLayout.layoutMode, 'fixed');
-    assert.equal(honorCardLayout.leftColumn[0].display_name, 'Honor 1');
-    assert.equal(honorCardLayout.leftColumn[0].count, 1);
-    assert.equal(honorCardLayout.leftColumn[1].display_name, 'Honor 2');
-    assert.equal(honorCardLayout.leftColumn[1].count, 1);
-    assert.equal((await honors.getMemberHonorHistory('submitter')).length, 3);
+    assert.equal(honorCardLayout.leftColumn[0].display_name, "Marksman's Honour");
+    assert.equal(honorCardLayout.leftColumn[0].count, 2);
+    assert.equal(honorCardLayout.leftColumn[1].display_name, 'Purity Seal');
+    assert.equal(honorCardLayout.leftColumn[1].count, 2);
+    assert.equal(await honors.getMemberActiveHonorCount('submitter'), 4);
+    assert.equal((await honors.getMemberHonorHistory('submitter')).length, 5);
 
     const promotion = await promotions.promoteMember({
       userId: 'submitter',
