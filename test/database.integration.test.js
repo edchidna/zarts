@@ -27,6 +27,7 @@ const auditRepository = require('../src/database/repositories/audit');
 const promotionRepository = require('../src/database/repositories/promotions');
 const { syncPendingRankRoles } = require('../src/features/ranks/role-sync');
 const { getAuxiliaryBrotherhoodRemovalRoleId } = require('../src/features/promotions/discord');
+const { getSelectedUserList } = require('../src/features/trials/discord');
 const { ensureMemberFromDiscord } = require('../src/features/ranks/bootstrap');
 const {
   syncPendingRoleActions
@@ -37,6 +38,16 @@ const { registerMemberLifecycle } = require('../src/discord/events/member-lifecy
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
   try {
+    assert.deepEqual(
+      getSelectedUserList({ getSelectedUsers: () => null }, 'trial_squad'),
+      []
+    );
+    assert.deepEqual(
+      getSelectedUserList({
+        getSelectedUsers: () => new Map([['member-1', { id: 'member-1' }]])
+      }, 'trial_squad'),
+      [{ id: 'member-1' }]
+    );
     await database.initializeDatabase({ url: 'file::memory:' });
     const applied = await runMigrations();
     assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022', '023', '024', '025', '026', '027', '028', '029']);
