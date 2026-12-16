@@ -33,6 +33,7 @@ async function listHonors() {
       FROM honors h
       LEFT JOIN honor_awards a
         ON a.honor_key = h.honor_key AND a.active = 1
+      WHERE h.display_order BETWEEN 1 AND 5
       GROUP BY h.honor_key, h.display_name, h.title, h.description,
                h.icon_url, h.display_order
       ORDER BY h.display_order ASC
@@ -46,63 +47,26 @@ async function giveHonor({ honorKey, userId, actorUserId }) {
     throw new TypeError('Honor, recipient and awarding officer are required.');
   }
 
-  try {
-    return await withTransaction(async tx => {
-      const existing = await tx.execute({
-        sql: `
-          SELECT id FROM honor_awards
-          WHERE honor_key = ? AND user_id = ? AND active = 1
-          ORDER BY awarded_at DESC, id DESC
-          LIMIT 1
-        `,
-        args: [honorKey, userId]
-      });
-      if (existing.rows.length > 0) {
-        return {
-          status: 'already_active',
-          awardId: Number(existing.rows[0].id)
-        };
-      }
-
-      const result = await tx.execute({
-        sql: `
-          INSERT INTO honor_awards (honor_key, user_id, awarded_by)
-          VALUES (?, ?, ?)
-        `,
-        args: [honorKey, userId, actorUserId]
-      });
-      const awardId = Number(result.lastInsertRowid);
-
-      await tx.execute({
-        sql: `
-          INSERT INTO audit_log (event_type, actor_user_id, target_user_id, details_json)
-          VALUES ('honor_awarded', ?, ?, ?)
-        `,
-        args: [actorUserId, userId, JSON.stringify({ honorKey, awardId })]
-      });
-
-      return { status: 'awarded', awardId };
-    });
-  } catch (error) {
-    // The partial unique index closes the race between concurrent awards.
-    if (!String(error.message).includes('honor_awards.user_id, honor_awards.honor_key')) {
-      throw error;
-    }
-    const existing = await execute({
+  return withTransaction(async tx => {
+    const result = await tx.execute({
       sql: `
-        SELECT id FROM honor_awards
-        WHERE honor_key = ? AND user_id = ? AND active = 1
-        ORDER BY awarded_at DESC, id DESC
-        LIMIT 1
+        INSERT INTO honor_awards (honor_key, user_id, awarded_by)
+        VALUES (?, ?, ?)
       `,
-      args: [honorKey, userId]
+      args: [honorKey, userId, actorUserId]
     });
-    if (existing.rows.length === 0) throw error;
-    return {
-      status: 'already_active',
-      awardId: Number(existing.rows[0].id)
-    };
-  }
+    const awardId = Number(result.lastInsertRowid);
+
+    await tx.execute({
+      sql: `
+        INSERT INTO audit_log (event_type, actor_user_id, target_user_id, details_json)
+        VALUES ('honor_awarded', ?, ?, ?)
+      `,
+      args: [actorUserId, userId, JSON.stringify({ honorKey, awardId })]
+    });
+
+    return { status: 'awarded', awardId };
+  });
 }
 
 async function revokeHonor({ awardId, honorKey, userId, actorUserId }) {
@@ -144,6 +108,14 @@ async function revokeHonor({ awardId, honorKey, userId, actorUserId }) {
     });
     return { status: 'revoked' };
   });
+}
+
+async function getMemberActiveHonorCount(userId) {
+  const result = await execute({
+    sql: 'SELECT COUNT(*) AS total FROM honor_awards WHERE user_id = ? AND active = 1',
+    args: [userId]
+  });
+  return Number(result.rows[0]?.total || 0);
 }
 
 async function getMemberHonorHistory(userId) {
@@ -262,6 +234,7 @@ module.exports = {
   giveHonor,
   revokeHonor,
   getMemberHonorHistory,
+  getMemberActiveHonorCount,
   getMemberHonorDisplayLayout,
   renameHonor,
   setHonorLayout
