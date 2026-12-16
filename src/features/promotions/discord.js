@@ -100,6 +100,17 @@ function getAuxiliaryPromotionRemovalRoleId(member, config, departmentKey, rankK
   return getAuxiliaryBrotherhoodRemovalRoleId(member, config, departmentKey, rankKey);
 }
 
+function getSergeantPromotionRoleChanges(member, config, currentMainRank) {
+  const previousRoleId = getPromotionRoleId(config, 'main', null, currentMainRank) ||
+    config.rankRoles?.battleBrother || null;
+  const battleBrotherRoleId = config.rankRoles?.battleBrother || null;
+  const removeRoleId = currentMainRank !== 'battle_brother' &&
+    hasMemberRole(member, battleBrotherRoleId)
+    ? battleBrotherRoleId
+    : null;
+  return { previousRoleId, removeRoleId };
+}
+
 function getHighestOfficerRankName(member, config) {
   return [...OFFICER_RANKS].reverse().find(rank =>
     hasMemberRole(member, config.rankRoles?.[rank.roleConfigKey])
@@ -356,23 +367,23 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         return;
       }
 
-      const previousRoleId = category === 'officer' && rankKey === 'sergeant'
-        ? config.rankRoles?.battleBrother || null
-        : getPreviousRoleId(
-          config,
-          category,
-          departmentKey,
-          eligibility.currentRank
-        );
-      const removeRoleId = category === 'main' && rankKey === 'battle_brother'
-        ? config.brotherhoodRoles?.windspeaker || null
-        : category === 'main' && rankKey === 'veteran'
-          ? config.rankRoles?.battleBrother || null
-          : category === 'auxiliary'
-            ? getAuxiliaryPromotionRemovalRoleId(
-              target, config, departmentKey, rankKey, eligibility.currentRank
-            )
-            : null;
+      const sergeantRoleChanges = category === 'officer' && rankKey === 'sergeant'
+        ? getSergeantPromotionRoleChanges(target, config, eligibility.currentRank)
+        : null;
+      const previousRoleId = sergeantRoleChanges
+        ? sergeantRoleChanges.previousRoleId
+        : getPreviousRoleId(config, category, departmentKey, eligibility.currentRank);
+      const removeRoleId = sergeantRoleChanges
+        ? sergeantRoleChanges.removeRoleId
+        : category === 'main' && rankKey === 'battle_brother'
+          ? config.brotherhoodRoles?.windspeaker || null
+          : category === 'main' && rankKey === 'veteran'
+            ? config.rankRoles?.battleBrother || null
+            : category === 'auxiliary'
+              ? getAuxiliaryPromotionRemovalRoleId(
+                target, config, departmentKey, rankKey, eligibility.currentRank
+              )
+              : null;
       const reason = interaction.options.getString('reason', false)?.trim() || null;
 
       const result = await promoteMember({
@@ -494,6 +505,7 @@ module.exports = {
   getPreviousRoleId,
   getAuxiliaryBrotherhoodRemovalRoleId,
   getAuxiliaryPromotionRemovalRoleId,
+  getSergeantPromotionRoleChanges,
   handlePromotionAutocomplete,
   BROTHERHOODS,
   AUXILIARY_AFFILIATIONS
