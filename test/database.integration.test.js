@@ -38,7 +38,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
   try {
     await database.initializeDatabase({ url: 'file::memory:' });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022', '023', '024', '025', '026', '027', '028']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022', '023', '024', '025', '026', '027', '028', '029']);
 
     const escalationChannels = [];
     const escalationResult = await runPendingAarEscalation({
@@ -1204,6 +1204,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       rankName: 'Battle-Brother',
       roleId: 'battle-brother-role',
       additionalRoleId: 'firefist-brotherhood-role',
+      removeRoleId: 'windspeaker-brotherhood-role',
       affiliationKey: 'firefist',
       affiliationName: 'Firefist Brotherhood',
       reason: 'integration test'
@@ -1217,10 +1218,11 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(promotionDecree.actor_rank_name, 'NCO');
     assert.equal(promotionDecree.status, 'pending_template');
     const promotionGrant = await database.execute({
-      sql: "SELECT additional_role_id FROM rank_role_grants WHERE user_id = 'submitter' AND rank_key = 'battle_brother'",
+      sql: "SELECT additional_role_id, remove_role_id FROM rank_role_grants WHERE user_id = 'submitter' AND rank_key = 'battle_brother'",
       args: []
     });
     assert.equal(promotionGrant.rows[0].additional_role_id, 'firefist-brotherhood-role');
+    assert.equal(promotionGrant.rows[0].remove_role_id, 'windspeaker-brotherhood-role');
 
     // Re-promoting to a rank with an old "granted" row must queue a fresh Discord role sync.
     await database.execute({
@@ -1239,6 +1241,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       rankName: 'Battle-Brother',
       roleId: 'battle-brother-role',
       additionalRoleId: 'firefist-brotherhood-role',
+      removeRoleId: 'windspeaker-brotherhood-role',
       affiliationKey: 'firefist',
       affiliationName: 'Firefist Brotherhood',
       reason: 're-promotion regression test'
@@ -1253,7 +1256,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       last_error: null
     });
 
-    const assignedRoles = new Set();
+    const assignedRoles = new Set(['windspeaker-brotherhood-role']);
     const discordMember = {
       user: { bot: false },
       roles: {
@@ -1280,6 +1283,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     ));
     assert.equal(assignedRoles.has('battle-brother-role'), true);
     assert.equal(assignedRoles.has('firefist-brotherhood-role'), true);
+    assert.equal(assignedRoles.has('windspeaker-brotherhood-role'), false);
     const verifiedGrant = await database.execute({
       sql: `SELECT grant_status, last_error FROM rank_role_grants
             WHERE user_id = 'submitter' AND rank_key = 'battle_brother'`
