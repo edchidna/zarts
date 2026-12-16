@@ -1,21 +1,20 @@
 'use strict';
 
 const OPERATIONS_DIFFICULTY_POINTS = Object.freeze({
-  Average: 1,
-  Substantial: 2,
-  Ruthless: 3,
-  Lethal: 4,
-  Absolute: 5
+  Substantial: 1,
+  Ruthless: 2,
+  Lethal: 3,
+  Absolute: 4
 });
 
 const STRATAGEMS_DIFFICULTY_POINTS = Object.freeze({
-  Substantial: 5,
-  Absolute: 6
+  Substantial: 4,
+  Absolute: 5
 });
 
 const SIEGE_DIFFICULTY_POINTS = Object.freeze({
   Substantial: 3,
-  Absolute: 5
+  Absolute: 4
 });
 
 const PVP_RESULT_POINTS = Object.freeze({

@@ -39,7 +39,7 @@ function getConfiguredChallenges() {
   return HUNT_CHALLENGES.filter(challenge => {
     try {
       validateChallenge(challenge);
-      return Boolean(process.env[challenge.rewardRoleEnv]);
+      return true;
     } catch (error) {
       console.error('Ignoring invalid Hunt challenge configuration:', error.message);
       return false;
@@ -54,36 +54,36 @@ function validateChallenge(challenge) {
   if (!challenge.name || !challenge.description || !Array.isArray(challenge.requirements)) {
     throw new TypeError(`Hunt ${challenge.key} requires a name, description and requirements.`);
   }
-  if (!challenge.rewardRoleEnv || !process.env[challenge.rewardRoleEnv]) {
-    throw new TypeError(`Hunt ${challenge.key} has no configured reward role.`);
+  if (!/^\\d{17,20}$/.test(String(challenge.rewardRoleId || ''))) {
+    throw new TypeError(`Hunt ${challenge.key} requires a valid reward role ID.`);
   }
-  if (!challenge.scoring || !['operations', 'stratagems', 'siege', 'pvp', 'fixed'].includes(challenge.scoring.type)) {
-    throw new TypeError(`Hunt ${challenge.key} requires a supported scoring configuration.`);
+  if (!['operations', 'stratagems', 'siege', 'pvp'].includes(challenge.mode)) {
+    throw new TypeError(`Hunt ${challenge.key} requires a supported game mode.`);
   }
-  if (!Array.isArray(challenge.fields) || challenge.fields.length > 2) {
-    throw new TypeError('Hunt forms support at most two challenge-specific fields in addition to the standard fields.');
+  if (!challenge.scoring || challenge.scoring.type !== challenge.mode) {
+    throw new TypeError(`Hunt ${challenge.key} requires scoring for its game mode.`);
   }
-  const completerMin = challenge.completerMin ?? 1;
-  const completerMax = challenge.completerMax ?? 3;
-  if (
-    !Number.isInteger(completerMin) ||
-    !Number.isInteger(completerMax) ||
-    completerMin < 1 ||
-    completerMax < completerMin ||
-    completerMax > 3
-  ) {
-    throw new TypeError('Hunt completer limits must be between one and three.');
+  if (challenge.mode !== 'pvp' && !challenge.scoring.difficulty) {
+    throw new TypeError(`Hunt ${challenge.key} requires a fixed game-mode difficulty.`);
   }
-  for (const field of challenge.fields) {
-    if (!/^[a-z0-9_]{2,32}$/.test(field.id) || !field.label) {
-      throw new TypeError('Every Hunt form field requires a valid ID and label.');
-    }
-    if (!['select', 'text', 'number'].includes(field.type)) {
-      throw new TypeError(`Unsupported Hunt form field type: ${field.type}`);
-    }
-    if (field.type === 'select' && (!Array.isArray(field.options) || field.options.length < 1 || field.options.length > 25)) {
-      throw new TypeError(`Hunt select field ${field.id} requires between one and 25 options.`);
-    }
+  if (challenge.solo && challenge.mode !== 'operations') {
+    throw new TypeError('Only an Operations Hunt can be configured as a true solo challenge.');
+  }
+  if (challenge.operationOptions && (
+    challenge.mode !== 'operations' ||
+    !Array.isArray(challenge.operationOptions) ||
+    challenge.operationOptions.length < 1 ||
+    challenge.operationOptions.some(value => typeof value !== 'string')
+  )) {
+    throw new TypeError('Hunt Operation options must be a non-empty Operations list.');
+  }
+  if (challenge.gameModeOptions && (
+    challenge.mode !== 'pvp' ||
+    !Array.isArray(challenge.gameModeOptions) ||
+    challenge.gameModeOptions.length < 1 ||
+    challenge.gameModeOptions.some(value => typeof value !== 'string')
+  )) {
+    throw new TypeError('Hunt PVP game-mode options must be a non-empty list.');
   }
   return true;
 }
@@ -106,74 +106,93 @@ function createHuntMenu() {
   return new ActionRowBuilder().addComponents(menu);
 }
 
-function createHuntModal(challenge) {
-  validateChallenge(challenge);
-  const components = [];
+function huntSelectField(customId, label, values) {
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId(customId)
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(values.map(value => ({ label: value, value })));
+  return new LabelBuilder().setLabel(label).setStringSelectMenuComponent(menu);
+}
 
-  const completers = new UserSelectMenuBuilder()
-    .setCustomId('hunt_completers')
-    .setPlaceholder('Select challenge completers')
-    .setMinValues(challenge.completerMin || 1)
-    .setMaxValues(challenge.completerMax || 3);
-  components.push(
-    new LabelBuilder()
-      .setLabel('Challenge Completers')
-      .setDescription('Select the members who personally completed the Hunt challenge.')
-      .setUserSelectMenuComponent(completers)
-  );
+function huntTextField(customId, label, description, placeholder = 'Enter a positive whole number') {
+  const input = new TextInputBuilder()
+    .setCustomId(customId)
+    .setStyle(TextInputStyle.Short)
+    .setMinLength(1)
+    .setMaxLength(16)
+    .setPlaceholder(placeholder)
+    .setRequired(true);
+  return new LabelBuilder()
+    .setLabel(label)
+    .setDescription(description)
+    .setTextInputComponent(input);
+}
 
+function huntSquadField() {
   const squad = new UserSelectMenuBuilder()
     .setCustomId('hunt_squad')
-    .setPlaceholder('Select additional squad members')
+    .setPlaceholder('Select up to 2 Brotherhood Members')
     .setMinValues(0)
     .setMaxValues(2)
     .setRequired(false);
-  components.push(
-    new LabelBuilder()
-      .setLabel('Additional Participants')
-      .setDescription('You are included automatically. Total squad size cannot exceed three.')
-      .setUserSelectMenuComponent(squad)
-  );
+  return new LabelBuilder()
+    .setLabel('Brotherhood Members')
+    .setDescription('You are automatically included. Select up to 2 Brotherhood Members.')
+    .setUserSelectMenuComponent(squad);
+}
 
-  for (const field of challenge.fields) {
-    if (field.type === 'select') {
-      const menu = new StringSelectMenuBuilder()
-        .setCustomId(`hunt_field_${field.id}`)
-        .setPlaceholder(field.label)
-        .setMinValues(1)
-        .setMaxValues(1)
-        .addOptions(field.options.map(option =>
-          typeof option === 'string'
-            ? { label: option, value: option }
-            : option
-        ));
-      const label = new LabelBuilder().setLabel(field.label).setStringSelectMenuComponent(menu);
-      if (field.description) label.setDescription(field.description);
-      components.push(label);
-    } else {
-      const input = new TextInputBuilder()
-        .setCustomId(`hunt_field_${field.id}`)
-        .setStyle(TextInputStyle.Short)
-        .setMinLength(1)
-        .setMaxLength(100)
-        .setPlaceholder(field.placeholder || field.label)
-        .setRequired(field.required !== false);
-      const label = new LabelBuilder().setLabel(field.label).setTextInputComponent(input);
-      if (field.description) label.setDescription(field.description);
-      components.push(label);
-    }
-  }
-
+function huntEvidenceField() {
   const evidence = new FileUploadBuilder()
     .setCustomId('hunt_evidence')
     .setMinValues(1)
     .setMaxValues(6);
-  components.push(
-    new LabelBuilder()
-      .setLabel('Evidence Files')
-      .setDescription('Upload 1–6 proof files. Maximum 10 MB per file.')
-      .setFileUploadComponent(evidence)
-  );
+  return new LabelBuilder()
+    .setLabel('Evidence Files')
+    .setDescription('Upload 1–6 proof files. Maximum 10 MB per file.')
+    .setFileUploadComponent(evidence);
+}
+
+function createHuntModal(challenge) {
+  validateChallenge(challenge);
+  const components = [];
+
+  if (challenge.mode === 'operations') {
+    components.push(
+      huntSelectField(
+        'hunt_operation',
+        'Operation',
+        challenge.operationOptions || [
+          'Inferno', 'Decapitation', 'Vox Liberatis', 'Reliquary',
+          'Fall of Atreus', 'Ballistic Engine', 'Termination', 'Obelisk',
+          'Exfiltration', 'Vortex', 'Reclamation', 'Disruption',
+          'Purgation', 'Other / Not Listed'
+        ]
+      ),
+      huntSelectField('hunt_gene_seed', 'Gene Seed', ['Yes', 'No']),
+      huntSelectField('hunt_armoury_data', 'Armoury Data', ['0', '1', '2', '3'])
+    );
+  } else if (challenge.mode === 'stratagems') {
+    components.push(
+      huntSelectField('hunt_gene_seed', 'Gene Seed', ['Yes', 'No']),
+      huntSelectField('hunt_armoury_data', 'Armoury Data', ['0', '1', '2', '3'])
+    );
+  } else if (challenge.mode === 'siege') {
+    components.push(
+      huntTextField('hunt_waves_completed', 'Waves Completed', 'Enter the total number of Siege waves completed.')
+    );
+  } else if (challenge.mode === 'pvp') {
+    components.push(
+      huntSelectField('hunt_game_mode', 'PVP Game Mode', challenge.gameModeOptions || [
+        'Capture and Control', 'Seize Ground', 'Annihilation', 'Helbrute Onslaught'
+      ]),
+      huntSelectField('hunt_result', 'Match Result', ['Victory', 'Defeat'])
+    );
+  }
+
+  // A true solo Hunt has no Brotherhood Member selector at all.
+  if (!challenge.solo) components.push(huntSquadField());
+  components.push(huntEvidenceField());
 
   if (components.length > 5) {
     throw new RangeError('Hunt modal exceeds Discord’s five-component limit.');
@@ -186,21 +205,60 @@ function createHuntModal(challenge) {
   return modal;
 }
 
-function readHuntField(fields, field) {
-  const id = `hunt_field_${field.id}`;
-  if (field.type === 'select') {
-    return fields.getStringSelectValues(id)?.[0] || null;
-  }
-  const value = fields.getTextInputValue(id);
-  if (field.type === 'number') {
-    if (!/^\d+$/.test(value)) throw new TypeError(`${field.label} must be a whole number.`);
-    const number = Number(value);
-    if (!Number.isSafeInteger(number) || number < (field.min ?? 0) || number > (field.max ?? Number.MAX_SAFE_INTEGER)) {
-      throw new TypeError(`${field.label} is outside the allowed range.`);
+function getHuntSelectValue(fields, customId) {
+  return fields.getStringSelectValues(customId)?.[0] || null;
+}
+
+function buildHuntDetails(challenge, fields) {
+  if (challenge.mode === 'operations') {
+    const operation = getHuntSelectValue(fields, 'hunt_operation');
+    const geneSeed = getHuntSelectValue(fields, 'hunt_gene_seed');
+    const armouryData = Number(getHuntSelectValue(fields, 'hunt_armoury_data'));
+    const allowedOperations = challenge.operationOptions || [
+      'Inferno', 'Decapitation', 'Vox Liberatis', 'Reliquary',
+      'Fall of Atreus', 'Ballistic Engine', 'Termination', 'Obelisk',
+      'Exfiltration', 'Vortex', 'Reclamation', 'Disruption',
+      'Purgation', 'Other / Not Listed'
+    ];
+    if (!allowedOperations.includes(operation)) throw new TypeError('Select a valid Operation for this Hunt.');
+    if (!['Yes', 'No'].includes(geneSeed) || !Number.isInteger(armouryData) || armouryData < 0 || armouryData > 3) {
+      throw new TypeError('Complete the Gene Seed and Armoury Data fields.');
     }
-    return number;
+    return { operation, geneSeed, armouryData };
   }
-  return value;
+
+  if (challenge.mode === 'stratagems') {
+    const geneSeed = getHuntSelectValue(fields, 'hunt_gene_seed');
+    const armouryData = Number(getHuntSelectValue(fields, 'hunt_armoury_data'));
+    if (!['Yes', 'No'].includes(geneSeed) || !Number.isInteger(armouryData) || armouryData < 0 || armouryData > 3) {
+      throw new TypeError('Complete the Gene Seed and Armoury Data fields.');
+    }
+    return { geneSeed, armouryData };
+  }
+
+  if (challenge.mode === 'siege') {
+    const rawWaves = fields.getTextInputValue('hunt_waves_completed');
+    if (!/^\\d+$/.test(rawWaves)) throw new TypeError('Waves completed must be a positive whole number.');
+    const wavesCompleted = Number(rawWaves);
+    if (!Number.isSafeInteger(wavesCompleted) || wavesCompleted < 1) {
+      throw new TypeError('Waves completed must be a positive whole number.');
+    }
+    return { wavesCompleted };
+  }
+
+  if (challenge.mode === 'pvp') {
+    const gameMode = getHuntSelectValue(fields, 'hunt_game_mode');
+    const result = getHuntSelectValue(fields, 'hunt_result');
+    const allowedModes = challenge.gameModeOptions || [
+      'Capture and Control', 'Seize Ground', 'Annihilation', 'Helbrute Onslaught'
+    ];
+    if (!allowedModes.includes(gameMode) || !['Victory', 'Defeat'].includes(result)) {
+      throw new TypeError('Select a valid PVP game mode and match result.');
+    }
+    return { gameMode, result };
+  }
+
+  throw new TypeError('Unsupported Hunt game mode.');
 }
 
 function calculateHuntPoints(challenge, details, participantCount, doubleAar) {
@@ -213,8 +271,8 @@ function calculateHuntPoints(challenge, details, participantCount, doubleAar) {
   if (scoring.type === 'operations') {
     return calculateOperationsPoints({
       difficulty: scoring.difficulty,
-      geneSeed: details[scoring.geneSeedField || 'geneSeed'],
-      armouryData: Number(details[scoring.armouryDataField || 'armouryData']),
+      geneSeed: details.geneSeed,
+      armouryData: Number(details.armouryData),
       participantCount,
       doubleAar
     });
@@ -222,8 +280,8 @@ function calculateHuntPoints(challenge, details, participantCount, doubleAar) {
   if (scoring.type === 'stratagems') {
     return calculateStratagemsPoints({
       difficulty: scoring.difficulty,
-      geneSeed: details[scoring.geneSeedField || 'geneSeed'],
-      armouryData: Number(details[scoring.armouryDataField || 'armouryData']),
+      geneSeed: details.geneSeed,
+      armouryData: Number(details.armouryData),
       participantCount,
       doubleAar
     });
@@ -231,15 +289,15 @@ function calculateHuntPoints(challenge, details, participantCount, doubleAar) {
   if (scoring.type === 'siege') {
     return calculateSiegePoints({
       difficulty: scoring.difficulty,
-      wavesCompleted: Number(details[scoring.wavesField || 'wavesCompleted']),
+      wavesCompleted: Number(details.wavesCompleted),
       participantCount,
       doubleAar
     });
   }
   if (scoring.type === 'pvp') {
     return calculatePvpPoints({
-      gameMode: details[scoring.gameModeField || 'gameMode'],
-      result: details[scoring.resultField || 'result'],
+      gameMode: details.gameMode,
+      result: details.result,
       participantCount,
       doubleAar
     });
@@ -253,24 +311,25 @@ async function submitHunt(interaction, config, challenge) {
 
   try {
     validateChallenge(challenge);
-    const completers = [...interaction.fields.getSelectedUsers('hunt_completers').values()];
-    const supporters = [...interaction.fields.getSelectedUsers('hunt_squad').values()];
-    if (completers.some(user => user.bot) || supporters.some(user => user.bot)) {
+    const selectedSquad = challenge.solo
+      ? []
+      : [...(interaction.fields.getSelectedUsers('hunt_squad')?.values() || [])];
+    if (selectedSquad.some(user => user.bot)) {
       throw new Error('Bot accounts cannot participate in Hunts.');
     }
+    if (selectedSquad.some(user => user.id === interaction.user.id)) {
+      throw new Error('You are automatically included; do not select yourself again.');
+    }
 
-    const completerIds = [...new Set(completers.map(user => user.id))];
     const participantIds = [...new Set([
       interaction.user.id,
-      ...completerIds,
-      ...supporters.map(user => user.id)
+      ...selectedSquad.map(user => user.id)
     ])];
-    if (completerIds.length < (challenge.completerMin || 1) || completerIds.length > (challenge.completerMax || 3)) {
-      throw new Error('Select the required number of challenge completers.');
-    }
     if (participantIds.length > 3) {
       throw new Error('A Hunt squad cannot exceed three unique participants.');
     }
+    // Every selected squad member is recorded as a challenge completer.
+    const completerIds = [...participantIds];
 
     const guildMembers = [];
     for (const userId of participantIds) {
@@ -280,10 +339,7 @@ async function submitHunt(interaction, config, challenge) {
       await ensureMemberFromDiscord(member, config);
     }
 
-    const details = {};
-    for (const field of challenge.fields) {
-      details[field.id] = readHuntField(interaction.fields, field);
-    }
+    const details = buildHuntDetails(challenge, interaction.fields);
 
     const doubleAarApplied = await captureDoubleAarEligibility();
     const pointsPerParticipant = calculateHuntPoints(
@@ -305,7 +361,7 @@ async function submitHunt(interaction, config, challenge) {
       details,
       pointsPerParticipant,
       doubleAarApplied,
-      rewardRoleId: process.env[challenge.rewardRoleEnv],
+      rewardRoleId: challenge.rewardRoleId,
       evidence: preparedFiles.map(file => ({
         fileName: file.name,
         fileUrl: file.originalUrl,
@@ -328,7 +384,7 @@ async function submitHunt(interaction, config, challenge) {
         points_per_participant: pointsPerParticipant,
         double_aar_applied: doubleAarApplied ? 1 : 0,
         safety_flag: result.safetyFlag,
-        reward_role_id: process.env[challenge.rewardRoleEnv]
+        reward_role_id: challenge.rewardRoleId
       },
       challenge,
       participantIds,
@@ -444,5 +500,6 @@ module.exports = {
   createHuntMenu,
   createHuntModal,
   calculateHuntPoints,
+  buildHuntDetails,
   registerHuntInteractions
 };

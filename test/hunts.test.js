@@ -2,81 +2,83 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { HUNT_CHALLENGES, getHuntChallenge } = require('../src/features/hunts/catalogue');
 const {
   getConfiguredChallenges,
   validateChallenge,
   createHuntModal,
-  calculateHuntPoints
+  calculateHuntPoints,
+  buildHuntDetails
 } = require('../src/features/hunts/discord');
 
-test('the White Scars Hunt catalogue remains empty until challenge content is approved', () => {
-  assert.deepEqual(getConfiguredChallenges(), []);
+test('all seven approved White Scars Hunts are configured with their reward roles', () => {
+  assert.equal(HUNT_CHALLENGES.length, 7);
+  assert.equal(getConfiguredChallenges().length, 7);
+  assert.equal(getHuntChallenge('the_last_rider').solo, true);
+  assert.deepEqual(
+    HUNT_CHALLENGES.map(challenge => challenge.rewardRoleId),
+    [
+      '1582029880433049762',
+      '1582029988520136878',
+      '1582031953505550477',
+      '1582032693313409105',
+      '1582035649131843725',
+      '1582036491390165235',
+      '1582036984296382504'
+    ]
+  );
 });
 
-test('configurable Hunt challenge forms validate and serialize', () => {
-  process.env.TEST_HUNT_REWARD_ROLE_ID = 'test-role';
-  try {
-    const challenge = {
-      key: 'white_scars_test',
-      name: 'White Scars Test Challenge',
-      description: 'A test-only challenge definition.',
-      requirements: ['Absolute difficulty'],
-      rewardRoleEnv: 'TEST_HUNT_REWARD_ROLE_ID',
-      scoring: {
-        type: 'operations',
-        difficulty: 'Absolute',
-        geneSeedField: 'gene_seed',
-        armouryDataField: 'armoury_data'
-      },
-      fields: [
-        {
-          id: 'gene_seed',
-          label: 'Gene Seed',
-          type: 'select',
-          options: ['Yes', 'No']
-        },
-        {
-          id: 'armoury_data',
-          label: 'Armoury Data',
-          type: 'select',
-          options: ['0', '1', '2', '3']
-        }
-      ]
-    };
-
+test('each Hunt uses its existing game-mode form structure', () => {
+  for (const challenge of HUNT_CHALLENGES) {
     assert.equal(validateChallenge(challenge), true);
     assert.doesNotThrow(() => createHuntModal(challenge).toJSON());
-    assert.equal(
-      calculateHuntPoints(
-        challenge,
-        { gene_seed: 'Yes', armoury_data: '2' },
-        2,
-        true
-      ),
-      15
-    );
-  } finally {
-    delete process.env.TEST_HUNT_REWARD_ROLE_ID;
+  }
+  const lastRider = createHuntModal(getHuntChallenge('the_last_rider')).toJSON();
+  const lastRiderCustomIds = JSON.stringify(lastRider);
+  assert.equal(lastRiderCustomIds.includes('hunt_squad'), false);
+  assert.equal(lastRiderCustomIds.includes('hunt_operation'), true);
+  const pvpHunt = JSON.stringify(createHuntModal(getHuntChallenge('the_great_slaughter')).toJSON());
+  assert.equal(pvpHunt.includes('Helbrute Onslaught'), false);
+});
+
+test('Hunt challenge descriptions do not create combined-damage or kill form fields', () => {
+  for (const key of ['storm_of_bolts', 'dance_of_blades', 'the_great_slaughter']) {
+    const modal = JSON.stringify(createHuntModal(getHuntChallenge(key)).toJSON());
+    assert.equal(modal.includes('Damage'), false);
+    assert.equal(modal.includes('Kills'), false);
   }
 });
 
-test('Hunt form validation rejects more than two challenge-specific fields', () => {
-  process.env.TEST_HUNT_REWARD_ROLE_ID = 'test-role';
-  try {
-    assert.throws(() => validateChallenge({
-      key: 'too_many_fields',
-      name: 'Too Many Fields',
-      description: 'Invalid test definition.',
-      requirements: [],
-      rewardRoleEnv: 'TEST_HUNT_REWARD_ROLE_ID',
-      scoring: { type: 'fixed', points: 5 },
-      fields: [
-        { id: 'one', label: 'One', type: 'text' },
-        { id: 'two', label: 'Two', type: 'text' },
-        { id: 'three', label: 'Three', type: 'text' }
-      ]
-    }), /at most two/);
-  } finally {
-    delete process.env.TEST_HUNT_REWARD_ROLE_ID;
-  }
+test('Hunt scoring uses the approved game-mode point values and Double AAR rules', () => {
+  const operations = getHuntChallenge('storm_of_bolts');
+  assert.equal(calculateHuntPoints(operations, {
+    geneSeed: 'Yes',
+    armouryData: 2
+  }, 2, true), 13);
+
+  const stratagems = getHuntChallenge('tempest_unbound');
+  assert.equal(calculateHuntPoints(stratagems, {
+    geneSeed: 'No',
+    armouryData: 0
+  }, 1, false), 5);
+
+  const siege = getHuntChallenge('the_unyielding_horde');
+  assert.equal(calculateHuntPoints(siege, { wavesCompleted: 30 }, 1, false), 18);
+
+  const absoluteSiege = getHuntChallenge('crucible_of_blood');
+  assert.equal(calculateHuntPoints(absoluteSiege, { wavesCompleted: 25 }, 1, false), 20);
+
+  const pvp = getHuntChallenge('the_great_slaughter');
+  assert.equal(calculateHuntPoints(pvp, {
+    gameMode: 'Annihilation',
+    result: 'Victory'
+  }, 1, false), 3);
+});
+
+test('Last Rider only permits its four approved solo Operations', () => {
+  const challenge = getHuntChallenge('the_last_rider');
+  assert.deepEqual(challenge.operationOptions, [
+    'Decapitation', 'Vortex', 'Reclamation', 'Exfiltration'
+  ]);
 });
