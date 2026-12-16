@@ -75,7 +75,9 @@ function createPermissionPolicy(config) {
     canViewOtherHonorHistory: member =>
       hasAnyRole(member, highOfficerAndAbove),
     canManageHonorSettings: member =>
-      hasAnyRole(member, highOfficerAndAbove),
+      hasAnyRole(member, adminAndGreatKhan),
+    canGivePuritySeal: member =>
+      hasRole(member, config.auxiliaryAffiliationRoles?.chaplains),
     canReviewAar: canReviewTrial,
     canReviewHuntSafety: member =>
       hasAnyRole(member, huntReviewRoles),
