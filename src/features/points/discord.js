@@ -96,7 +96,6 @@ function registerAarPointCommands(client, config, permissionPolicy) {
           '**New total:** ' + formatPoints(result.total),
           '**Reason:** ' + reason
         ].join('\n'),
-        flags: MessageFlags.Ephemeral,
         allowedMentions: { parse: [] }
       });
 
