@@ -209,6 +209,19 @@ function createOfficerOperationMenu() {
   return new ActionRowBuilder().addComponents(menu);
 }
 
+function createKhanStratagemMenu(availableStratagems) {
+  const menu = new StringSelectMenuBuilder()
+    .setCustomId('zarts_trial_khan_select')
+    .setPlaceholder('Choose an available Khan Trial map')
+    .setMinValues(1)
+    .setMaxValues(1)
+    .addOptions(availableStratagems.map(item => ({
+      label: item.label,
+      value: item.value
+    })));
+  return new ActionRowBuilder().addComponents(menu);
+}
+
 function createOperationTypeMenu(trialCategory) {
   const menu = new StringSelectMenuBuilder()
     .setCustomId(`zarts_trial_operation:${trialCategory}`)
@@ -246,7 +259,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
     components.push(
       textField(
         'trial_damage',
-        bladeguard ? 'Ranged Damage Taken' : 'Melee Damage Taken',
+        bladeguard ? 'Ranged Damage Done' : 'Melee Damage Done',
         bladeguard
           ? 'Bladeguard Veteran requires zero ranged damage.'
           : 'Sternguard Veteran requires zero melee damage.'
@@ -955,19 +968,63 @@ function registerTrialInteractions(client, config, permissionPolicy) {
 
           if (selection === 'khan') {
             const keys = await getTrialKeys(interaction.user.id, 'officer');
-            const outstanding = KHAN_STRATAGEMS.find(item => !keys.has(item.value));
-            if (!outstanding) {
+            const availableStratagems = KHAN_STRATAGEMS.filter(item => !keys.has(item.value));
+            if (availableStratagems.length === 0) {
               await interaction.reply({
                 content: 'All four Khan Stratagem Trials have already been approved.' + eligibilityNote,
                 flags: MessageFlags.Ephemeral
               });
               return;
             }
-            await interaction.showModal(createTrialModal('officer', outstanding.value, null, eligibilityBypass));
+            await interaction.reply({
+              content: '**Khan Trial** — choose one of the available maps.' + eligibilityNote,
+              components: [createKhanStratagemMenu(availableStratagems)],
+              flags: MessageFlags.Ephemeral
+            });
             return;
           }
 
           await interaction.showModal(createTrialModal('officer', selection, null, eligibilityBypass));
+          return;
+        }
+
+        if (interaction.customId === 'zarts_trial_khan_select') {
+          const trialKey = interaction.values[0];
+          if (!KHAN_STRATAGEMS.some(item => item.value === trialKey)) {
+            await interaction.reply({
+              content: 'Choose a valid Khan Trial map.',
+              flags: MessageFlags.Ephemeral
+            });
+            return;
+          }
+          const approvedKeys = await getTrialKeys(interaction.user.id, 'officer');
+          if (approvedKeys.has(trialKey)) {
+            await interaction.reply({
+              content: 'That Khan Trial map has already been approved and is no longer available.',
+              flags: MessageFlags.Ephemeral
+            });
+            return;
+          }
+
+          const submitterMember = await interaction.guild.members.fetch(interaction.user.id);
+          const eligibility = await checkOfficerTrialEligibility(
+            interaction.user.id,
+            'khan',
+            config.rankRoles,
+            [...submitterMember.roles.cache.keys()]
+          );
+          const eligibilityBypass = permissionPolicy.canBypassAdvancedTrialEligibility(submitterMember);
+          if (!eligibility.eligible && !eligibilityBypass) {
+            await interaction.reply({
+              content: 'Not eligible for Khan. Current rank: ' + eligibility.currentRank +
+                '; required rank: ' + eligibility.requiredRank +
+                '; current AAR Points: ' + eligibility.currentPoints +
+                '; required AAR Points: ' + eligibility.requiredPoints + '.',
+              flags: MessageFlags.Ephemeral
+            });
+            return;
+          }
+          await interaction.showModal(createTrialModal('officer', trialKey, null, eligibilityBypass));
           return;
         }
 
@@ -1012,6 +1069,7 @@ module.exports = {
   createNeophytePanel,
   createAdvancedPanel,
   createTrialModal,
+  createKhanStratagemMenu,
   getSelectedUserList,
   registerTrialInteractions
 };
