@@ -26,6 +26,7 @@ const trialEligibility = require('../src/features/trials/eligibility');
 const auditRepository = require('../src/database/repositories/audit');
 const promotionRepository = require('../src/database/repositories/promotions');
 const { syncPendingRankRoles } = require('../src/features/ranks/role-sync');
+const { getAuxiliaryBrotherhoodRemovalRoleId } = require('../src/features/promotions/discord');
 const { ensureMemberFromDiscord } = require('../src/features/ranks/bootstrap');
 const {
   syncPendingRoleActions
@@ -348,6 +349,36 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       sql: `SELECT main_rank_key FROM members WHERE user_id = 'discord-rank-promotion-test'`
     });
     assert.equal(discordConfirmedRank.rows[0].main_rank_key, 'proven_warrior');
+    const provenWarriorGrant = await database.execute({
+      sql: `SELECT previous_role_id, remove_role_id FROM rank_role_grants
+            WHERE user_id = 'discord-rank-promotion-test' AND rank_key = 'proven_warrior'`
+    });
+    assert.equal(provenWarriorGrant.rows[0].previous_role_id, null);
+    assert.equal(provenWarriorGrant.rows[0].remove_role_id, null);
+
+    const auxiliaryBrotherhoodConfig = {
+      brotherhoodRoles: { firefist: 'firefist-role', eagle: 'eagle-role' }
+    };
+    const eagleMember = { roles: { cache: { has: roleId => roleId === 'eagle-role' } } };
+    const firefistMember = { roles: { cache: { has: roleId => roleId === 'firefist-role' } } };
+    for (const [departmentKey, ranks] of Object.entries(require('../src/features/ranks/ranks').AUXILIARY_DEPARTMENTS)) {
+      assert.equal(
+        getAuxiliaryBrotherhoodRemovalRoleId(eagleMember, auxiliaryBrotherhoodConfig, departmentKey, ranks[0].key),
+        'eagle-role'
+      );
+      assert.equal(
+        getAuxiliaryBrotherhoodRemovalRoleId(eagleMember, auxiliaryBrotherhoodConfig, departmentKey, ranks[1].key),
+        'eagle-role'
+      );
+      assert.equal(
+        getAuxiliaryBrotherhoodRemovalRoleId(eagleMember, auxiliaryBrotherhoodConfig, departmentKey, ranks[2].key),
+        null
+      );
+      assert.equal(
+        getAuxiliaryBrotherhoodRemovalRoleId(firefistMember, auxiliaryBrotherhoodConfig, departmentKey, ranks[0].key),
+        'firefist-role'
+      );
+    }
 
     const addedPoints = await adjustAarPoints({
       userId: 'points-adjustment-test',
