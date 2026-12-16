@@ -28,7 +28,8 @@ const promotionRepository = require('../src/database/repositories/promotions');
 const { syncPendingRankRoles } = require('../src/features/ranks/role-sync');
 const {
   getAuxiliaryBrotherhoodRemovalRoleId,
-  getAuxiliaryPromotionRemovalRoleId
+  getAuxiliaryPromotionRemovalRoleId,
+  getSergeantPromotionRoleChanges
 } = require('../src/features/promotions/discord');
 const { getSelectedUserList } = require('../src/features/trials/discord');
 const { ensureMemberFromDiscord } = require('../src/features/ranks/bootstrap');
@@ -927,6 +928,27 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       veteran: 'role-veteran',
       scout: 'role-scout'
     };
+    const sergeantVeteranMember = {
+      roles: { cache: { has: roleId => ['role-veteran', 'role-battle-brother'].includes(roleId) } }
+    };
+    assert.deepEqual(
+      getSergeantPromotionRoleChanges(sergeantVeteranMember, { rankRoles: sergeantRoleConfig }, 'veteran'),
+      { previousRoleId: 'role-veteran', removeRoleId: 'role-battle-brother' }
+    );
+    const sergeantProvenWarriorMember = {
+      roles: { cache: { has: roleId => ['role-proven-warrior', 'role-battle-brother'].includes(roleId) } }
+    };
+    assert.deepEqual(
+      getSergeantPromotionRoleChanges(sergeantProvenWarriorMember, { rankRoles: sergeantRoleConfig }, 'proven_warrior'),
+      { previousRoleId: 'role-proven-warrior', removeRoleId: 'role-battle-brother' }
+    );
+    const sergeantBattleBrotherMember = {
+      roles: { cache: { has: roleId => roleId === 'role-battle-brother' } }
+    };
+    assert.deepEqual(
+      getSergeantPromotionRoleChanges(sergeantBattleBrotherMember, { rankRoles: sergeantRoleConfig }, 'battle_brother'),
+      { previousRoleId: 'role-battle-brother', removeRoleId: null }
+    );
     for (const memberRoleIds of [
       ['role-battle-brother'],
       ['role-proven-warrior'],
