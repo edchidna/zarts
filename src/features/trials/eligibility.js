@@ -152,7 +152,7 @@ async function checkOfficerTrialEligibility(userId, trialKey, rankRoles = null, 
     currentPoints: member.points,
     reason: eligible
       ? null
-      : `Requires ${rule.requiredMainRank || rule.requiredOfficerRank} rank and ${rule.requiredPoints} AAR Points.`
+      : `Requires ${requiredMainRanks ? requiredMainRanks.join(' / ') : rule.requiredOfficerRank} rank and ${rule.requiredPoints} AAR Points.`
   };
 }
 
