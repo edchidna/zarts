@@ -42,7 +42,7 @@ test('Hunt challenge names show only the approved names without Hunt numbering',
       'CRUCIBLE OF BLOOD'
     ]
   );
-  assert.equal(HUNT_CHALLENGES.some(challenge => /^Hunt\\s+\\d+/i.test(challenge.name)), false);
+  assert.equal(HUNT_CHALLENGES.some(challenge => /^Hunt\s+\d+/i.test(challenge.name)), false);
 });
 
 test('each Hunt uses its existing game-mode form structure', () => {
