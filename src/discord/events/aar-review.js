@@ -127,8 +127,10 @@ function registerAarReview(client, { config, permissionPolicy }) {
         }
       }
 
-      const promotionText = promotionResults.some(item => item.status === 'promoted')
-        ? '\n**Rank progression:** An automatic Chapter rank progression was recorded.'
+      const promotionText = promotionResults.some(item =>
+        item.status === 'promoted' && item.newRankKey === 'proven_warrior'
+      )
+        ? '\n**Rank progression:** Eligible to undertake the Veteran Trial.'
         : '';
       const pointLines = (result.pointChanges || []).map(change =>
         `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} AAR Points)`
