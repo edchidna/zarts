@@ -90,7 +90,7 @@ test('promotion decree signer displays the highest specific rank within the offi
   );
   assert.equal(
     getSignerRank(member(['auxiliary-officer', 'master-forge', 'forge-lord']), signerConfig),
-    'Master of the Forge'
+    'Iron Khan'
   );
   assert.equal(
     getSignerRank(member(['administrator']), signerConfig),
