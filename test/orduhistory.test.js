@@ -164,7 +164,7 @@ test('OrduHistory recognizes the confirmed Great Khan and rank roles', () => {
     auxiliary_rank_key: 'forge_lord'
   }, member, config), {
     rankLine1: 'Great Khan',
-    rankLine2: 'Master of the Forge'
+    rankLine2: 'Iron Khan'
   });
 });
 
