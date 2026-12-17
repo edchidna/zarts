@@ -425,7 +425,9 @@ async function submitHunt(interaction, config, challenge) {
     await message.react('❌');
 
     if (result.safetyFlag) {
-      await sendPendingHuntSafetyAlerts(interaction.client, config);
+      await sendPendingHuntSafetyAlerts(interaction.client, config).catch(error => {
+        console.error('Hunt submission was saved, but its NCO safety alert could not be sent:', error);
+      });
     }
 
     await interaction.editReply({
