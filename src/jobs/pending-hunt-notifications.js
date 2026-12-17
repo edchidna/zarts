@@ -44,8 +44,8 @@ function buildHuntSafetyEmbed(alert, config) {
     )
     .addFields(
       { name: 'Challenge', value: challenge?.name || String(alert.challenge_key), inline: true },
-      { name: 'Current Submission', value: `#${alert.submission_id} — <@${alert.submitter_id}>\n[Open current review](${currentLink.startsWith('https://') ? currentLink : 'https://discord.com'})`, inline: true },
-      { name: 'Previous Submission', value: `#${alert.previous_submission_id}\n[Open previous review](${previousLink.startsWith('https://') ? previousLink : 'https://discord.com'})`, inline: true },
+      { name: 'Current Submission', value: `#${alert.submission_id} — <@${alert.submitter_id}>${alert.review_message_id ? `\n[Open current review](${currentLink})` : ''}`, inline: true },
+      { name: 'Previous Submission', value: `#${alert.previous_submission_id}${metadata.previousReviewMessageId ? `\n[Open previous review](${previousLink})` : ''}`, inline: true },
       { name: 'Matched Participants', value: matched },
       { name: 'Squad Comparison', value: metadata.sameSquad ? 'Exact same squad' : 'Partial participant overlap', inline: true },
       { name: 'Previous Completers', value: (metadata.previousCompleters || []).map(id => `<@${id}>`).join(', ') || 'Not recorded', inline: true },
