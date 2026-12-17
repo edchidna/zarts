@@ -53,6 +53,82 @@ async function markAarEscalationError(reportId, error) {
   });
 }
 
+async function getDueHuntEscalations() {
+  await execute({
+    sql: `
+      INSERT OR IGNORE INTO hunt_escalations (submission_id)
+      SELECT id
+      FROM hunt_submissions
+      WHERE status IN ('pending', 'flagged')
+        AND submitted_at <= datetime('now', '-1 hour')
+    `
+  });
+
+  const result = await execute({
+    sql: `
+      SELECT e.submission_id, h.submitter_id, h.review_message_id,
+             h.challenge_key, h.submitted_at, h.status
+      FROM hunt_escalations e
+      INNER JOIN hunt_submissions h ON h.id = e.submission_id
+      WHERE e.status = 'pending' AND h.status IN ('pending', 'flagged')
+      ORDER BY h.submitted_at ASC, e.submission_id ASC
+    `
+  });
+  return result.rows;
+}
+
+async function markHuntEscalationSent(submissionId, messageId) {
+  await execute({
+    sql: `
+      UPDATE hunt_escalations
+      SET status = 'sent', message_id = ?, sent_at = CURRENT_TIMESTAMP,
+          last_error = NULL
+      WHERE submission_id = ? AND status = 'pending'
+    `,
+    args: [messageId, submissionId]
+  });
+}
+
+async function markHuntEscalationError(submissionId, error) {
+  await execute({
+    sql: 'UPDATE hunt_escalations SET last_error = ? WHERE submission_id = ? AND status = ?',
+    args: [String(error).slice(0, 1000), submissionId, 'pending']
+  });
+}
+
+async function getPendingHuntSafetyAlerts() {
+  const result = await execute({
+    sql: `
+      SELECT a.submission_id, a.previous_submission_id, a.metadata_json,
+             h.challenge_key, h.submitter_id, h.review_message_id, h.status
+      FROM hunt_safety_alerts a
+      INNER JOIN hunt_submissions h ON h.id = a.submission_id
+      WHERE a.status = 'pending'
+      ORDER BY a.created_at ASC, a.submission_id ASC
+    `
+  });
+  return result.rows;
+}
+
+async function markHuntSafetyAlertSent(submissionId, messageId) {
+  await execute({
+    sql: `
+      UPDATE hunt_safety_alerts
+      SET status = 'sent', message_id = ?, sent_at = CURRENT_TIMESTAMP,
+          last_error = NULL
+      WHERE submission_id = ? AND status = 'pending'
+    `,
+    args: [messageId, submissionId]
+  });
+}
+
+async function markHuntSafetyAlertError(submissionId, error) {
+  await execute({
+    sql: 'UPDATE hunt_safety_alerts SET last_error = ? WHERE submission_id = ? AND status = ?',
+    args: [String(error).slice(0, 1000), submissionId, 'pending']
+  });
+}
+
 async function initializeSchedulerJob(jobKey, nextRunAt) {
   await execute({
     sql: `
@@ -116,6 +192,12 @@ module.exports = {
   getDueAarEscalations,
   markAarEscalationSent,
   markAarEscalationError,
+  getDueHuntEscalations,
+  markHuntEscalationSent,
+  markHuntEscalationError,
+  getPendingHuntSafetyAlerts,
+  markHuntSafetyAlertSent,
+  markHuntSafetyAlertError,
   getSchedulerJob,
   initializeSchedulerJob,
   setSchedulerJobRunning,
