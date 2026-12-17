@@ -38,6 +38,7 @@ const {
 } = require('../src/features/ranks/role-actions');
 const { queueRoleAction } = require('../src/database/repositories/role-actions');
 const { runPendingAarEscalation } = require('../src/jobs/pending-aar-escalation');
+const { getDueHuntEscalations, markHuntEscalationSent } = require('../src/database/repositories/scheduler');
 const { registerMemberLifecycle } = require('../src/discord/events/member-lifecycle');
 
 test('local libSQL migrations, AAR approval and member departure cleanup', async () => {
@@ -54,7 +55,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     );
     await database.initializeDatabase({ url: 'file::memory:' });
     const applied = await runMigrations();
-    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022', '023', '024', '025', '026', '027', '028', '029', '030', '031', '032']);
+    assert.deepEqual(applied, ['001', '002', '003', '004', '005', '006', '007', '008', '009', '010', '011', '012', '014', '015', '016', '017', '018', '019', '020', '021', '022', '023', '024', '025', '026', '027', '028', '029', '030', '031', '032', '033']);
 
     const escalationChannels = [];
     const escalationResult = await runPendingAarEscalation({
@@ -694,6 +695,15 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       }]
     });
     assert.equal(hunt.status, 'pending');
+    await database.execute({
+      sql: "UPDATE hunt_submissions SET submitted_at = datetime('now', '-2 hours') WHERE id = ?",
+      args: [hunt.submissionId]
+    });
+    const dueHunts = await getDueHuntEscalations();
+    assert.equal(dueHunts.some(item => Number(item.submission_id) === hunt.submissionId), true);
+    await markHuntEscalationSent(hunt.submissionId, 'hunt-escalation-message');
+    const sentHunts = await getDueHuntEscalations();
+    assert.equal(sentHunts.some(item => Number(item.submission_id) === hunt.submissionId), false);
     assert.equal((await hunts.reviewHuntSubmission({
       submissionId: hunt.submissionId,
       reviewerId: 'hunt-completer',
@@ -766,6 +776,34 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     });
     assert.equal(duplicateHunt.status, 'flagged');
     assert.deepEqual(duplicateHunt.duplicateIds, [hunt.submissionId]);
+    assert.equal(duplicateHunt.duplicateMatch.sameSquad, true);
+    assert.deepEqual(duplicateHunt.safetyMetadata.matchedMemberIds.sort(), ['hunt-completer', 'hunt-submitter']);
+    const safetyAlertRecord = await database.execute({
+      sql: 'SELECT previous_submission_id, status FROM hunt_safety_alerts WHERE submission_id = ?',
+      args: [duplicateHunt.submissionId]
+    });
+    assert.equal(Number(safetyAlertRecord.rows[0].previous_submission_id), hunt.submissionId);
+    assert.equal(safetyAlertRecord.rows[0].status, 'pending');
+
+    await ensureMember('hunt-other-member', 'guild-1', '2026-01-01T00:00:00.000Z');
+    const participantOnlyOverlap = await hunts.createHuntSubmission({
+      challengeKey: 'white_scars_test_challenge',
+      submitterId: 'hunt-other-member',
+      reviewChannelId: 'hunt-review-channel',
+      completerIds: ['hunt-other-member'],
+      participantIds: ['hunt-submitter'],
+      details: { testField: 'participant-only overlap' },
+      pointsPerParticipant: 7,
+      rewardRoleId: 'test-reward-role',
+      evidence: [{
+        fileName: 'hunt-proof-3.png',
+        fileUrl: 'https://example.invalid/hunt-proof-3.png',
+        fileSize: 100
+      }]
+    });
+    assert.equal(participantOnlyOverlap.status, 'flagged');
+    assert.equal(participantOnlyOverlap.duplicateMatch.sameSquad, false);
+    assert.deepEqual(participantOnlyOverlap.safetyMetadata.matchedMemberIds, ['hunt-submitter']);
 
     const duplicateHuntReview = await hunts.reviewHuntSubmission({
       submissionId: duplicateHunt.submissionId,
