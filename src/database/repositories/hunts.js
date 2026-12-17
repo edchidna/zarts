@@ -34,23 +34,74 @@ async function createHuntSubmission(input) {
   }
 
   return withTransaction(async tx => {
-    const duplicateResult = await tx.execute({
+    const priorResult = await tx.execute({
       sql: `
-        SELECT DISTINCT hs.id
-        FROM hunt_submissions hs
-        INNER JOIN hunt_participants hp
-          ON hp.submission_id = hs.id AND hp.is_completer = 1
-        WHERE hs.challenge_key = ?
-          AND hs.status IN ('pending', 'flagged', 'approved')
-          AND hp.user_id IN (${completerIds.map(() => '?').join(',')})
+        SELECT id, challenge_key, submitter_id, participants_json,
+               completers_json, details_json, review_message_id, submitted_at
+        FROM hunt_submissions
+        WHERE challenge_key = ?
+          AND status IN ('pending', 'flagged', 'approved')
+        ORDER BY id DESC
       `,
-      args: [input.challengeKey, ...completerIds]
+      args: [input.challengeKey]
     });
 
-    const duplicateIds = duplicateResult.rows.map(row => Number(row.id));
-    const safetyFlag = duplicateIds.length
-      ? `Completer overlap with prior submission(s): ${duplicateIds.join(', ')}`
+    const currentSquad = [...participantIds].sort();
+    const matches = [];
+    for (const prior of priorResult.rows) {
+      let priorParticipants;
+      let priorCompleters;
+      let priorDetails;
+      try {
+        priorParticipants = normalizeIds(JSON.parse(prior.participants_json || '[]'), 'Prior participants');
+        priorCompleters = normalizeIds(JSON.parse(prior.completers_json || '[]'), 'Prior completers');
+        priorDetails = JSON.parse(prior.details_json || '{}');
+      } catch (error) {
+        console.warn(`Skipping malformed participant data for prior Hunt #${prior.id}:`, error.message);
+        continue;
+      }
+      if (priorParticipants.length === 0) continue;
+      const priorSquad = [...priorParticipants].sort();
+      const matchedMemberIds = currentSquad.filter(userId => priorParticipants.includes(userId));
+      if (matchedMemberIds.length === 0) continue;
+      const sameSquad = currentSquad.length === priorSquad.length &&
+        currentSquad.every((userId, index) => userId === priorSquad[index]);
+      matches.push({
+        submissionId: Number(prior.id),
+        challengeKey: String(prior.challenge_key),
+        participants: priorParticipants,
+        completers: priorCompleters,
+        details: priorDetails,
+        reviewMessageId: prior.review_message_id || null,
+        submittedAt: prior.submitted_at || null,
+        matchedMemberIds,
+        sameSquad
+      });
+    }
+
+    matches.sort((a, b) =>
+      Number(b.sameSquad) - Number(a.sameSquad) ||
+      b.matchedMemberIds.length - a.matchedMemberIds.length ||
+      b.submissionId - a.submissionId
+    );
+    const duplicateIds = matches.map(match => match.submissionId);
+    const duplicateMatch = matches[0] || null;
+    const safetyFlag = duplicateMatch
+      ? `Participant overlap with prior Hunt #${duplicateMatch.submissionId}${duplicateMatch.sameSquad ? ' (exact squad match)' : ''}.`
       : null;
+    const safetyMetadata = duplicateMatch ? {
+      previousSubmissionId: duplicateMatch.submissionId,
+      previousChallengeKey: duplicateMatch.challengeKey,
+      previousParticipants: duplicateMatch.participants,
+      previousCompleters: duplicateMatch.completers,
+      previousDetails: duplicateMatch.details,
+      previousReviewMessageId: duplicateMatch.reviewMessageId,
+      previousSubmittedAt: duplicateMatch.submittedAt,
+      matchedMemberIds: duplicateMatch.matchedMemberIds,
+      sameSquad: duplicateMatch.sameSquad,
+      currentParticipants: participantIds,
+      currentCompleters: completerIds
+    } : null;
 
     const inserted = await tx.execute({
       sql: `
@@ -74,6 +125,19 @@ async function createHuntSubmission(input) {
       ]
     });
     const submissionId = Number(inserted.lastInsertRowid);
+
+    await tx.execute({
+      sql: 'INSERT INTO hunt_escalations (submission_id) VALUES (?)',
+      args: [submissionId]
+    });
+    if (safetyMetadata) {
+      await tx.execute({
+        sql: `INSERT INTO hunt_safety_alerts
+          (submission_id, previous_submission_id, metadata_json)
+          VALUES (?, ?, ?)`,
+        args: [submissionId, safetyMetadata.previousSubmissionId, JSON.stringify(safetyMetadata)]
+      });
+    }
 
     for (const userId of participantIds) {
       await tx.execute({
@@ -105,7 +169,7 @@ async function createHuntSubmission(input) {
       });
     }
 
-    return { submissionId, status: safetyFlag ? 'flagged' : 'pending', duplicateIds, safetyFlag };
+    return { submissionId, status: safetyFlag ? 'flagged' : 'pending', duplicateIds, duplicateMatch, safetyFlag, safetyMetadata };
   });
 }
 
