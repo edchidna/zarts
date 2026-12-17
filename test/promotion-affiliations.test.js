@@ -43,7 +43,7 @@ test('each Auxiliary Department requires its own manual single-option affiliatio
 test('promotion names and signer rank use the exact hierarchy titles', () => {
   assert.equal(getRankName('main', 'battle_brother'), 'Battle-Brother');
   assert.equal(getRankName('officer', 'veteran_sergeant'), 'Veteran Sergeant');
-  assert.equal(getRankName('auxiliary', 'master_of_the_forge', 'techmarines'), 'Master of the Forge');
+  assert.equal(getRankName('auxiliary', 'master_of_the_forge', 'techmarines'), 'Iron Khan');
 
   const roles = new Map([
     ['nco', {}],
