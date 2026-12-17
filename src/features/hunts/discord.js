@@ -33,7 +33,7 @@ const {
 const { prepareEvidenceFiles } = require('../aar/evidence');
 const { buildHuntReviewCard } = require('../../discord/review-cards');
 const { fetchReviewEvidenceAttachments } = require('../../discord/review-evidence');
-const { sendPendingHuntSafetyAlerts } = require('../../jobs/pending-hunt-notifications');
+const { notifySchedulerWakeup } = require('../../jobs/scheduler-wakeup');
 
 function getConfiguredChallenges() {
   return HUNT_CHALLENGES.filter(challenge => {
@@ -308,6 +308,7 @@ function calculateHuntPoints(challenge, details, participantCount, doubleAar) {
 async function submitHunt(interaction, config, challenge) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   let message = null;
+  let savedSubmissionId = null;
 
   try {
     validateChallenge(challenge);
@@ -369,6 +370,7 @@ async function submitHunt(interaction, config, challenge) {
         fileSize: file.size
       }))
     });
+    savedSubmissionId = result.submissionId;
 
     const reviewChannel = await interaction.guild.channels.fetch(reviewChannelId);
     if (!reviewChannel?.isTextBased() || !reviewChannel.isSendable()) {
@@ -424,12 +426,6 @@ async function submitHunt(interaction, config, challenge) {
     await message.react('✅');
     await message.react('❌');
 
-    if (result.safetyFlag) {
-      await sendPendingHuntSafetyAlerts(interaction.client, config).catch(error => {
-        console.error('Hunt submission was saved, but its NCO safety alert could not be sent:', error);
-      });
-    }
-
     await interaction.editReply({
       content: `Hunt submission #${result.submissionId} has been sent for review.${result.safetyFlag ? ' It was also flagged for manual safety review.' : ''}`
     });
@@ -438,6 +434,8 @@ async function submitHunt(interaction, config, challenge) {
     await interaction.editReply({
       content: `Your Hunt submission could not be completed: ${error.message}`
     });
+  } finally {
+    if (savedSubmissionId) notifySchedulerWakeup();
   }
 }
 

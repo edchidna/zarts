@@ -71,10 +71,10 @@ function getBrotherhoodDisplayName(member, config) {
     .map(([, label]) => label);
 
   const auxiliaryLabels = [
-    ['techmarines', 'Brotherhood of the Forge'],
-    ['chaplains', 'Reclusiam of the Storm'],
-    ['stormseers', 'Brotherhood of the Storm'],
-    ['emchis', 'Apothecarion of the Khan']
+    ['techmarines', 'Mechanicus'],
+    ['chaplains', 'Reclusiam'],
+    ['stormseers', 'Librarius'],
+    ['emchis', 'Apothecarion']
   ];
   const auxiliaryAffiliations = auxiliaryLabels
     .filter(([key]) => config.auxiliaryAffiliationRoles?.[key] && member.roles.cache.has(config.auxiliaryAffiliationRoles[key]))

@@ -10,6 +10,7 @@ const { recordAuditEvent } = require('../../database/repositories/audit');
 const { reconcileApprovedHuntReward } = require('../../features/hunts/rewards');
 const { getHuntChallenge } = require('../../features/hunts/catalogue');
 const { buildHuntReviewCard } = require('../review-cards');
+const { notifySchedulerWakeup } = require('../../jobs/scheduler-wakeup');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -64,6 +65,7 @@ function registerHuntReview(client, { config, permissionPolicy }) {
         reviewerId: user.id,
         decision
       });
+      if (['approved', 'rejected'].includes(result.status)) notifySchedulerWakeup();
 
       if (result.status === 'self_review') {
         await removeReaction(reaction, user.id);

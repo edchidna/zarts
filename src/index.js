@@ -38,6 +38,7 @@ const { registerDoubleAarCommands } = require('./features/double-aar/discord');
 const { registerHonorCommands } = require('./features/honors/discord');
 const { registerOrduHistoryCommand } = require('./features/orduhistory/discord');
 const { createScheduler } = require('./jobs/scheduler');
+const { setSchedulerWakeup } = require('./jobs/scheduler-wakeup');
 const { buildHelpEmbed } = require('./features/help/discord');
 
 let client;
@@ -66,6 +67,9 @@ async function start() {
       Partials.User
     ]
   });
+
+  scheduler = createScheduler(client, config);
+  setSchedulerWakeup(scheduler.wake);
 
   if (!config.testMode) registerMemberLifecycle(client, config);
   if (!config.testMode) registerAuxiliaryRoleSync(client, config);
@@ -133,7 +137,6 @@ async function start() {
         reconciliation.status + '. Jobs requiring a complete member list will retry safely.'
       );
     }
-    scheduler = createScheduler(client, config);
     scheduler.start();
   } else {
     console.warn('[Zarts test mode] Member reconciliation, role recovery, decree recovery and scheduled jobs are disabled.');

@@ -12,6 +12,7 @@ const { syncPendingRankRoles } = require('../../features/ranks/role-sync');
 const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 const { buildAarReviewCard } = require('../review-cards');
 const { resolveMemberRanksFromRoleIds } = require('../../features/ranks/ranks');
+const { notifySchedulerWakeup } = require('../../jobs/scheduler-wakeup');
 
 async function removeReaction(reaction, userId) {
   try {
@@ -88,6 +89,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
         decision,
         currentMainRankKeys
       });
+      if (['approved', 'rejected'].includes(result.status)) notifySchedulerWakeup();
 
       if (result.status === 'self_review') {
         await removeReaction(reaction, user.id);

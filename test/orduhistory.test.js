@@ -100,7 +100,7 @@ test('OrduHistory displays selected main and auxiliary affiliations without cate
   };
   assert.equal(
     getBrotherhoodDisplayName(member, config),
-    'Firefist Brotherhood / Brotherhood of the Forge'
+    'Firefist Brotherhood / Mechanicus'
   );
   assert.equal(
     getBrotherhoodDisplayName({ roles: { cache: new Map() } }, config),
@@ -166,4 +166,30 @@ test('OrduHistory recognizes the confirmed Great Khan and rank roles', () => {
     rankLine1: 'Great Khan',
     rankLine2: 'Master of the Forge'
   });
+});
+
+
+test('OrduHistory displays the four renamed auxiliary departments', () => {
+  const member = {
+    roles: {
+      cache: new Map([
+        ['mechanicus-role', { id: 'mechanicus-role' }],
+        ['reclusiam-role', { id: 'reclusiam-role' }],
+        ['librarius-role', { id: 'librarius-role' }],
+        ['apothecarion-role', { id: 'apothecarion-role' }]
+      ])
+    }
+  };
+  const config = {
+    auxiliaryAffiliationRoles: {
+      techmarines: 'mechanicus-role',
+      chaplains: 'reclusiam-role',
+      stormseers: 'librarius-role',
+      emchis: 'apothecarion-role'
+    }
+  };
+  assert.equal(
+    getBrotherhoodDisplayName(member, config),
+    'Mechanicus / Reclusiam / Librarius / Apothecarion'
+  );
 });

@@ -38,6 +38,7 @@ const {
 const { prepareEvidenceFiles } = require('./evidence');
 const { buildAarReviewCard } = require('../../discord/review-cards');
 const { fetchReviewEvidenceAttachments } = require('../../discord/review-evidence');
+const { notifySchedulerWakeup } = require('../../jobs/scheduler-wakeup');
 
 const OPERATIONS = [
   'Inferno',
@@ -394,6 +395,8 @@ async function submitAar(interaction, mode, difficulty, config) {
         ? `AAR #${reportId} was saved as pending, but evidence/review setup did not finish. An officer will need to investigate before it can be reviewed.`
         : `Your AAR could not be submitted: ${error.message}`
     });
+  } finally {
+    if (reportId) notifySchedulerWakeup();
   }
 }
 

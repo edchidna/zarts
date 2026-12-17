@@ -130,6 +130,10 @@ async function createHuntSubmission(input) {
       sql: 'INSERT INTO hunt_escalations (submission_id) VALUES (?)',
       args: [submissionId]
     });
+    await tx.execute({
+      sql: "INSERT INTO pending_report_escalations (report_type, report_id, due_at) SELECT 'hunt', id, datetime(submitted_at, '+1 hour') FROM hunt_submissions WHERE id = ?",
+      args: [submissionId]
+    });
     if (safetyMetadata) {
       await tx.execute({
         sql: `INSERT INTO hunt_safety_alerts
@@ -302,6 +306,15 @@ async function reviewHuntSubmission({ submissionId, reviewerId, decision, reject
       ]
     });
     if (Number(updated.rowsAffected || 0) !== 1) return { status: 'already_reviewed' };
+
+    await tx.execute({
+      sql: "DELETE FROM pending_report_escalations WHERE report_type = 'hunt' AND report_id = ? AND status = 'pending'",
+      args: [Number(submissionId)]
+    });
+    await tx.execute({
+      sql: "DELETE FROM hunt_escalations WHERE submission_id = ? AND status = 'pending'",
+      args: [Number(submissionId)]
+    });
 
     if (decision === 'approved') {
       for (const participant of participants) {

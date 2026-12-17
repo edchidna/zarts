@@ -12,10 +12,10 @@ const REQUIRED_CHANNELS = Object.freeze([
 ]);
 
 const REQUIRED_AUXILIARY_ROLE_PATHS = Object.freeze([
-  ['auxiliaryAffiliationRoles.techmarines', 'Brotherhood of the Forge affiliation'],
-  ['auxiliaryAffiliationRoles.chaplains', 'Reclusiam of the Storm affiliation'],
-  ['auxiliaryAffiliationRoles.stormseers', 'Brotherhood of the Storm affiliation'],
-  ['auxiliaryAffiliationRoles.emchis', 'Apothecarion of the Khan affiliation']
+  ['auxiliaryAffiliationRoles.techmarines', 'Mechanicus affiliation'],
+  ['auxiliaryAffiliationRoles.chaplains', 'Reclusiam affiliation'],
+  ['auxiliaryAffiliationRoles.stormseers', 'Librarius affiliation'],
+  ['auxiliaryAffiliationRoles.emchis', 'Apothecarion affiliation']
 ]);
 
 function readPath(object, path) {

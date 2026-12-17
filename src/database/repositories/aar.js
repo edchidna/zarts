@@ -48,6 +48,15 @@ async function createAarReport(input) {
     });
     const reportId = Number(inserted.lastInsertRowid);
 
+    await tx.execute({
+      sql: 'INSERT INTO aar_escalations (report_id) VALUES (?)',
+      args: [reportId]
+    });
+    await tx.execute({
+      sql: "INSERT INTO pending_report_escalations (report_type, report_id, due_at) SELECT 'aar', id, datetime(submitted_at, '+1 hour') FROM aar_reports WHERE id = ?",
+      args: [reportId]
+    });
+
     for (const userId of participants) {
       await tx.execute({
         sql: `INSERT INTO aar_participants (report_id, user_id, is_submitter)
@@ -201,6 +210,15 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
     if (Number(updated.rowsAffected || 0) !== 1) {
       return { status: 'already_reviewed' };
     }
+
+    await tx.execute({
+      sql: "DELETE FROM pending_report_escalations WHERE report_type = 'aar' AND report_id = ? AND status = 'pending'",
+      args: [Number(reportId)]
+    });
+    await tx.execute({
+      sql: "DELETE FROM aar_escalations WHERE report_id = ? AND status = 'pending'",
+      args: [Number(reportId)]
+    });
 
     const pointChanges = [];
     const eligiblePromotions = [];

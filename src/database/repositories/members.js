@@ -198,6 +198,11 @@ async function deleteMemberDataInTransaction(tx, userId) {
     args: [userId, userId]
   });
 
+  await tx.execute({
+    sql: "DELETE FROM pending_report_escalations WHERE (report_type = 'aar' AND report_id IN (SELECT id FROM aar_reports WHERE submitter_id = ?)) OR (report_type = 'hunt' AND report_id IN (SELECT id FROM hunt_submissions WHERE submitter_id = ?))",
+    args: [userId, userId]
+  });
+
   const result = await tx.execute({
     sql: 'DELETE FROM members WHERE user_id = ?',
     args: [userId]

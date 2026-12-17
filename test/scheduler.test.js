@@ -10,7 +10,7 @@ const {
   parseDatabaseTimestamp
 } = require('../src/jobs/scheduler');
 
-test('hourly job aligns to the next hour', () => {
+test('the retained next-hour helper aligns to the next hour', () => {
   assert.equal(
     nextHourlyRun(new Date('2026-12-13T10:23:45.000Z')).toISOString(),
     '2026-12-13T11:00:00.000Z'

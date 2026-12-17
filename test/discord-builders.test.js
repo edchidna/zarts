@@ -2,6 +2,7 @@
 
 const test = require('node:test');
 const assert = require('node:assert/strict');
+const { ButtonStyle } = require('discord.js');
 const { buildCommands } = require('../src/deploy-commands');
 const {
   createPanel,
@@ -283,6 +284,9 @@ test('AAR panel and all submission modals serialize successfully', () => {
   const panel = createPanel();
   assert.doesNotThrow(() => panel.embeds[0].toJSON());
   assert.doesNotThrow(() => panel.components[0].toJSON());
+  const panelRow = panel.components[0].toJSON();
+  assert.equal(panelRow.components[4].label, 'Hunts');
+  assert.equal(panelRow.components[4].style, ButtonStyle.Danger);
 
   for (const [mode, difficulty] of [
     ['operations', 'Absolute'],

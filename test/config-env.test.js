@@ -10,7 +10,11 @@ test('loadConfig accepts valid numeric Discord application and guild IDs', () =>
     'CLIENT_ID',
     'GUILD_ID',
     'TURSO_DATABASE_URL',
-    'TURSO_AUTH_TOKEN'
+    'TURSO_AUTH_TOKEN',
+    'MECHANICUS_ROLE_ID',
+    'RECLUSIAM_ROLE_ID',
+    'LIBRARIUS_ROLE_ID',
+    'APOTHECARION_ROLE_ID'
   ];
   const previous = Object.fromEntries(names.map(name => [name, process.env[name]]));
 
@@ -20,10 +24,18 @@ test('loadConfig accepts valid numeric Discord application and guild IDs', () =>
     process.env.GUILD_ID = '23456789012345678';
     process.env.TURSO_DATABASE_URL = 'file::memory:';
     delete process.env.TURSO_AUTH_TOKEN;
+    process.env.MECHANICUS_ROLE_ID = '1580238155926478981';
+    process.env.RECLUSIAM_ROLE_ID = '1580238300537684129';
+    process.env.LIBRARIUS_ROLE_ID = '1580238615924183070';
+    process.env.APOTHECARION_ROLE_ID = '1580238773860704256';
 
     const config = loadConfig();
     assert.equal(config.discord.clientId, '12345678901234567');
     assert.equal(config.discord.guildId, '23456789012345678');
+    assert.equal(config.auxiliaryAffiliationRoles.techmarines, '1580238155926478981');
+    assert.equal(config.auxiliaryAffiliationRoles.chaplains, '1580238300537684129');
+    assert.equal(config.auxiliaryAffiliationRoles.stormseers, '1580238615924183070');
+    assert.equal(config.auxiliaryAffiliationRoles.emchis, '1580238773860704256');
   } finally {
     for (const name of names) {
       if (previous[name] === undefined) delete process.env[name];
