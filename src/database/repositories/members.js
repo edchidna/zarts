@@ -103,8 +103,8 @@ function removeUserFromJson(value, userId) {
   return value;
 }
 
-async function scrubJsonColumn(tx, table, column, userId) {
-  const result = await tx.execute(`SELECT id, ${column} AS payload FROM ${table}`);
+async function scrubJsonColumn(tx, table, column, userId, keyColumn = 'id') {
+  const result = await tx.execute(`SELECT ${keyColumn} AS row_key, ${column} AS payload FROM ${table}`);
   for (const row of result.rows) {
     if (typeof row.payload !== 'string') continue;
     let parsed;
@@ -116,8 +116,8 @@ async function scrubJsonColumn(tx, table, column, userId) {
     const cleaned = removeUserFromJson(parsed, userId);
     if (JSON.stringify(cleaned) === JSON.stringify(parsed)) continue;
     await tx.execute({
-      sql: `UPDATE ${table} SET ${column} = ? WHERE id = ?`,
-      args: [JSON.stringify(cleaned), row.id]
+      sql: `UPDATE ${table} SET ${column} = ? WHERE ${keyColumn} = ?`,
+      args: [JSON.stringify(cleaned), row.row_key]
     });
   }
 }
@@ -134,6 +134,7 @@ async function deleteMemberDataInTransaction(tx, userId) {
   await scrubJsonColumn(tx, 'hunt_submissions', 'completers_json', userId);
   await scrubJsonColumn(tx, 'hunt_submissions', 'participants_json', userId);
   await scrubJsonColumn(tx, 'hunt_submissions', 'details_json', userId);
+  await scrubJsonColumn(tx, 'hunt_safety_alerts', 'metadata_json', userId, 'submission_id');
   await scrubJsonColumn(tx, 'trial_submissions', 'completers_json', userId);
   await scrubJsonColumn(tx, 'trial_submissions', 'participants_json', userId);
   await scrubJsonColumn(tx, 'trial_submissions', 'details_json', userId);
