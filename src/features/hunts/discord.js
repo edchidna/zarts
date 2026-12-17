@@ -33,7 +33,7 @@ const {
 const { prepareEvidenceFiles } = require('../aar/evidence');
 const { buildHuntReviewCard } = require('../../discord/review-cards');
 const { fetchReviewEvidenceAttachments } = require('../../discord/review-evidence');
-const { alertNco } = require('./rewards');
+const { sendPendingHuntSafetyAlerts } = require('../../jobs/pending-hunt-notifications');
 
 function getConfiguredChallenges() {
   return HUNT_CHALLENGES.filter(challenge => {
@@ -425,11 +425,7 @@ async function submitHunt(interaction, config, challenge) {
     await message.react('❌');
 
     if (result.safetyFlag) {
-      await alertNco(
-        interaction.client,
-        config,
-        `HUNT SAFETY FLAG — Submission #${result.submissionId}\nChallenge: ${challenge.name}\nCompleter overlap: ${result.duplicateIds.join(', ')}\nThis is an automatic flag for manual review, not a finding of fraud.\nReview: https://discord.com/channels/${interaction.guild.id}/${reviewChannelId}/${message.id}`
-      );
+      await sendPendingHuntSafetyAlerts(interaction.client, config);
     }
 
     await interaction.editReply({
