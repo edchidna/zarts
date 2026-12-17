@@ -115,7 +115,7 @@ function createPanel() {
     new ButtonBuilder().setCustomId('zarts_aar_stratagems').setLabel('Stratagems').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('zarts_aar_siege').setLabel('Siege').setStyle(ButtonStyle.Primary),
     new ButtonBuilder().setCustomId('zarts_aar_pvp').setLabel('PVP').setStyle(ButtonStyle.Primary),
-    new ButtonBuilder().setCustomId('zarts_aar_hunts').setLabel('Hunts').setStyle(ButtonStyle.Secondary)
+    new ButtonBuilder().setCustomId('zarts_aar_hunts').setLabel('Hunts').setStyle(ButtonStyle.Danger)
   );
 
   return { embeds: [embed], components: [row] };
