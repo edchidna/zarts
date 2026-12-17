@@ -78,7 +78,7 @@ function loadConfig() {
       reportOverview: readOptionalId('REPORT_OVERVIEW_CHANNEL_ID') || '1579904228086915182',
       aarReview: readOptionalId('REPORT_OVERVIEW_CHANNEL_ID') || '1579904228086915182',
       leaderboard: readOptionalId('LEADERBOARD_CHANNEL_ID') || '1579913126353309837',
-      huntReview: readOptionalId('HUNT_REVIEW_CHANNEL_ID'),
+      huntReview: readOptionalId('HUNT_REVIEW_CHANNEL_ID') || readOptionalId('HUNT_OVERVIEW_CHANNEL_ID') || '1579904468990955580',
       huntOverview: readOptionalId('HUNT_OVERVIEW_CHANNEL_ID') || '1579904468990955580',
       ncoReview: readOptionalId('NCO_REVIEW_CHANNEL_ID') || '1581296602000261220',
       neophyteTrialPanel: readOptionalId('NEOPHYTE_TRIAL_PANEL_CHANNEL_ID'),
