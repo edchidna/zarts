@@ -14,7 +14,9 @@ test('loadConfig accepts valid numeric Discord application and guild IDs', () =>
     'MECHANICUS_ROLE_ID',
     'RECLUSIAM_ROLE_ID',
     'LIBRARIUS_ROLE_ID',
-    'APOTHECARION_ROLE_ID'
+    'APOTHECARION_ROLE_ID',
+    'IRON_KHAN_ROLE_ID',
+    'CHIEF_STORMSEER_ROLE_ID'
   ];
   const previous = Object.fromEntries(names.map(name => [name, process.env[name]]));
 
@@ -28,6 +30,8 @@ test('loadConfig accepts valid numeric Discord application and guild IDs', () =>
     process.env.RECLUSIAM_ROLE_ID = '1580238300537684129';
     process.env.LIBRARIUS_ROLE_ID = '1580238615924183070';
     process.env.APOTHECARION_ROLE_ID = '1580238773860704256';
+    process.env.IRON_KHAN_ROLE_ID = '1580239178405515408';
+    process.env.CHIEF_STORMSEER_ROLE_ID = '1580240005639569468';
 
     const config = loadConfig();
     assert.equal(config.discord.clientId, '12345678901234567');
@@ -36,6 +40,8 @@ test('loadConfig accepts valid numeric Discord application and guild IDs', () =>
     assert.equal(config.auxiliaryAffiliationRoles.chaplains, '1580238300537684129');
     assert.equal(config.auxiliaryAffiliationRoles.stormseers, '1580238615924183070');
     assert.equal(config.auxiliaryAffiliationRoles.emchis, '1580238773860704256');
+    assert.equal(config.auxiliaryRoles.techmarines.masterOfTheForge, '1580239178405515408');
+    assert.equal(config.auxiliaryRoles.stormseers.masterOfLore, '1580240005639569468');
   } finally {
     for (const name of names) {
       if (previous[name] === undefined) delete process.env[name];

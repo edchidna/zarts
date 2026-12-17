@@ -121,7 +121,7 @@ test('OrduHistory renders the White Scars card design as a PNG attachment', asyn
   const card = await createOrduHistoryCard({
     displayName: 'White Scars Test Member',
     rankLine1: 'Lieutenant',
-    rankLine2: 'Master of the Forge',
+    rankLine2: 'Iron Khan',
     brotherhoodName: 'Windspeaker Brotherhood',
     avatarUrl: 'data:image/png;base64,' + avatar.toString('base64'),
     aarPoints: 125.5,

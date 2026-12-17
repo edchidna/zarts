@@ -20,7 +20,7 @@ const OFFICER_RANKS = Object.freeze([
 // Each department is ordered from highest rank to lowest rank.
 const AUXILIARY_DEPARTMENTS = Object.freeze({
   techmarines: [
-    { key: 'master_of_the_forge', name: 'Master of the Forge', roleConfigKey: 'masterOfTheForge' },
+    { key: 'master_of_the_forge', name: 'Iron Khan', roleConfigKey: 'masterOfTheForge' },
     { key: 'forge_lord', name: 'Forge Lord', roleConfigKey: 'forgeLord' },
     { key: 'senior_techmarine', name: 'Senior Techmarine', roleConfigKey: 'seniorTechmarine' },
     { key: 'techmarine', name: 'Techmarine', roleConfigKey: 'techmarine' },
@@ -34,7 +34,7 @@ const AUXILIARY_DEPARTMENTS = Object.freeze({
     { key: 'judiciar', name: 'Judiciar', roleConfigKey: 'judiciar' }
   ],
   stormseers: [
-    { key: 'master_of_lore', name: 'Master of Lore', roleConfigKey: 'masterOfLore' },
+    { key: 'master_of_lore', name: 'Chief Stormseer', roleConfigKey: 'masterOfLore' },
     { key: 'high_stormseer', name: 'High Stormseer', roleConfigKey: 'highStormseer' },
     { key: 'senior_stormseer', name: 'Senior Stormseer', roleConfigKey: 'seniorStormseer' },
     { key: 'stormseer', name: 'Stormseer', roleConfigKey: 'stormseer' },

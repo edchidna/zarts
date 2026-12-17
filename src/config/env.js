@@ -125,7 +125,7 @@ function loadConfig() {
     }),
     auxiliaryRoles: Object.freeze({
       techmarines: Object.freeze({
-        masterOfTheForge: readOptionalId('MASTER_OF_THE_FORGE_ROLE_ID') || '1580239178405515408',
+        masterOfTheForge: readOptionalId('IRON_KHAN_ROLE_ID') || readOptionalId('MASTER_OF_THE_FORGE_ROLE_ID') || readOptionalId('MASTER_OF_THE_FORGE') || '1580239178405515408',
         forgeLord: readOptionalId('FORGE_LORD_ROLE_ID') || '1580239240988467412',
         seniorTechmarine: readOptionalId('SENIOR_TECHMARINE_ROLE_ID') || '1580239299725762671',
         techmarine: readOptionalId('TECHMARINE_ROLE_ID') || '1580239376615477248',
@@ -139,7 +139,7 @@ function loadConfig() {
         judiciar: readOptionalId('JUDICIAR_ROLE_ID') || '1580241255982698596'
       }),
       stormseers: Object.freeze({
-        masterOfLore: readOptionalId('MASTER_OF_LORE_ROLE_ID') || '1580240005639569468',
+        masterOfLore: readOptionalId('CHIEF_STORMSEER_ROLE_ID') || readOptionalId('MASTER_OF_LORE_ROLE_ID') || readOptionalId('MASTER_OF_LORE_ID') || '1580240005639569468',
         highStormseer: readOptionalId('HIGH_STORMSEER_ROLE_ID') || '1580240068084502608',
         seniorStormseer: readOptionalId('SENIOR_STORMSEER_ROLE_ID') || '1580240155766423593',
         stormseer: readOptionalId('STORMSEER_ROLE_ID') || '1580240241615315036',
