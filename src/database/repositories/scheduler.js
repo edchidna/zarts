@@ -100,7 +100,7 @@ async function getPendingHuntSafetyAlerts() {
   const result = await execute({
     sql: `
       SELECT a.submission_id, a.previous_submission_id, a.metadata_json,
-             h.challenge_key, h.submitter_id, h.review_message_id, h.status
+             h.challenge_key, h.submitter_id, h.review_message_id, h.details_json AS current_details_json, h.status
       FROM hunt_safety_alerts a
       INNER JOIN hunt_submissions h ON h.id = a.submission_id
       WHERE a.status = 'pending'
