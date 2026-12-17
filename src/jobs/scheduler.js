@@ -8,6 +8,7 @@ const {
   setSchedulerJobFailed
 } = require('../database/repositories/scheduler');
 const { runPendingAarEscalation } = require('./pending-aar-escalation');
+const { runPendingHuntNotifications } = require('./pending-hunt-notifications');
 const { refreshLeaderboard } = require('../features/leaderboard/refresh');
 const { runAuditCleanupReminder } = require('./audit-reminder');
 
@@ -75,6 +76,11 @@ function createJobDefinitions(client, config) {
       initialRun: () => new Date(),
       nextRun: nextHourlyRun,
       run: () => runPendingAarEscalation(client, config)
+    },
+    pending_hunt_notifications: {
+      initialRun: () => new Date(),
+      nextRun: nextHourlyRun,
+      run: () => runPendingHuntNotifications(client, config)
     },
     leaderboard_weekly: {
       initialRun: () => new Date(),
