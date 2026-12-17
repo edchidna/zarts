@@ -10,6 +10,8 @@ const {
   MessageFlags
 } = require('discord.js');
 
+const keep_alive = require('./keep_alive.js');
+
 const { loadConfig } = require('./config/env');
 const { logConfigurationWarnings } = require('./config/validate');
 const database = require('./database/client');
