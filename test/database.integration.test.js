@@ -1518,6 +1518,14 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(Number(retainedSharedProgress.rows[0].count), 1);
 
     await deleteMemberData('hunt-submitter');
+    const scrubbedHuntSafetyMetadata = await database.execute({
+      sql: 'SELECT metadata_json FROM hunt_safety_alerts WHERE submission_id = ?',
+      args: [participantOnlyOverlap.submissionId]
+    });
+    assert.equal(
+      JSON.stringify(JSON.parse(scrubbedHuntSafetyMetadata.rows[0].metadata_json)).includes('hunt-submitter'),
+      false
+    );
     assert.deepEqual(
       await getMemberResourceTotals('hunt-completer'),
       { geneSeed: 1, armouryData: 2 }
