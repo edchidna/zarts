@@ -387,9 +387,9 @@ async function submitHunt(interaction, config, challenge, workflow) {
     }
 
     const completerIds = [...new Set(workflow.completerIds || [])];
-    const selectedAdditionalMembers = challenge.solo
-      ? []
-      : [...(interaction.fields.getSelectedUsers('hunt_squad')?.values() || [])];
+    const selectedAdditionalMembers = workflow.maxAdditionalParticipants > 0
+      ? [...(interaction.fields.getSelectedUsers('hunt_squad')?.values() || [])]
+      : [];
     if (selectedAdditionalMembers.some(user => user.bot)) {
       throw new Error('Bot accounts cannot participate in Hunts.');
     }
@@ -559,10 +559,10 @@ function registerHuntInteractions(client, config) {
 
         await interaction.reply({
           content:
-            `**${challenge.name} — Challenge Completers**\\n\\n` +
+            `**${challenge.name} — Challenge Completers**\n\n` +
             (challenge.solo
-              ? 'Select yourself only. The Last Rider must have exactly one Challenge Completer: the submitter.\\n'
-              : 'Select everyone who completed this challenge. You are automatically included as a participant, whether or not you completed it.\\n') +
+              ? 'Select yourself only. The Last Rider must have exactly one Challenge Completer: the submitter.\n'
+              : 'Select everyone who completed this challenge. You are automatically included as a participant, whether or not you completed it.\n') +
             'Every Challenge Completer is also a participant. Maximum: 3 unique participants total, including you.',
           components: [createHuntCompleterSelector(challenge)],
           flags: MessageFlags.Ephemeral
@@ -624,6 +624,9 @@ function registerHuntInteractions(client, config) {
 
         workflow.completerIds = completerIds;
         workflow.participantIds = participantIds;
+        workflow.maxAdditionalParticipants = challenge.solo
+          ? 0
+          : Math.min(2, 3 - participantIds.length);
         await interaction.showModal(createHuntModal(challenge, workflow));
         return;
       }
