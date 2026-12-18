@@ -564,7 +564,7 @@ function registerHuntInteractions(client, config) {
             `**${challenge.name} — Challenge Completers**\n\n` +
             (challenge.solo
               ? 'Select yourself only. The Last Rider must have exactly one Challenge Completer: the submitter.\n'
-              : 'Select everyone who completed this challenge. If you completed it, select yourself too. You are automatically included as a participant either way.\\n') +
+              : 'Select everyone who completed this challenge. If you completed it, select yourself too. You are automatically included as a participant either way.\n') +
             'Every Challenge Completer is also a participant. Maximum: 3 unique participants total, including you.',
           components: [createHuntCompleterSelector(challenge, workflow.workflowId)],
           flags: MessageFlags.Ephemeral
