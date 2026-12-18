@@ -129,14 +129,25 @@ test('Hunt challenge completers are selected in a separate user selector', () =>
 
   const soloSelector = createHuntCompleterSelector(getHuntChallenge('the_last_rider')).toJSON();
   assert.equal(soloSelector.components[0].max_values, 1);
+
+  const sessionSelector = createHuntCompleterSelector(
+    getHuntChallenge('storm_of_bolts'),
+    'session-token'
+  ).toJSON();
+  assert.equal(sessionSelector.components[0].custom_id, 'zarts_hunt_completers:session-token');
 });
 
 test('Hunt modal keeps additional participants separate and respects remaining squad capacity', () => {
   const challenge = getHuntChallenge('storm_of_bolts');
   const modalWithTwoBaseParticipants = JSON.stringify(createHuntModal(challenge, {
     submitterId: 'submitter',
-    completerIds: ['submitter', 'completer']
+    completerIds: ['submitter', 'completer'],
+    workflowId: 'session-token'
   }).toJSON());
+  assert.equal(
+    JSON.parse(modalWithTwoBaseParticipants).custom_id,
+    'zarts_hunt_submit:storm_of_bolts:session-token'
+  );
   assert.equal(modalWithTwoBaseParticipants.includes('zarts_hunt_completers'), false);
   assert.equal(modalWithTwoBaseParticipants.includes('hunt_squad'), true);
   assert.equal(modalWithTwoBaseParticipants.includes('Additional Brotherhood Members'), true);
