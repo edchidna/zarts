@@ -1,5 +1,6 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { registerInteractionHandler } = require('../../discord/interaction-router');
 
 const {
@@ -108,9 +109,9 @@ function createHuntMenu() {
   return new ActionRowBuilder().addComponents(menu);
 }
 
-function createHuntCompleterSelector(challenge) {
+function createHuntCompleterSelector(challenge, workflowId = null) {
   const completers = new UserSelectMenuBuilder()
-    .setCustomId('zarts_hunt_completers')
+    .setCustomId(workflowId ? `zarts_hunt_completers:${workflowId}` : 'zarts_hunt_completers')
     .setPlaceholder('Select challenge completers')
     .setMinValues(1)
     .setMaxValues(challenge.solo ? 1 : 3);
@@ -223,7 +224,7 @@ function createHuntModal(challenge, workflow = {}) {
   }
 
   const modal = new ModalBuilder()
-    .setCustomId(`zarts_hunt_submit:${challenge.key}`)
+    .setCustomId(`zarts_hunt_submit:${challenge.key}${workflow.workflowId ? `:${workflow.workflowId}` : ''}`)
     .setTitle(`${challenge.name.slice(0, 35)} Submission`);
   modal.addLabelComponents(...components);
   return modal;
@@ -544,6 +545,7 @@ function registerHuntInteractions(client, config) {
 
         const workflow = {
           challengeKey: challenge.key,
+          workflowId: randomUUID(),
           challenge,
           submitterId: interaction.user.id,
           completerIds: [],
@@ -562,17 +564,18 @@ function registerHuntInteractions(client, config) {
             `**${challenge.name} — Challenge Completers**\n\n` +
             (challenge.solo
               ? 'Select yourself only. The Last Rider must have exactly one Challenge Completer: the submitter.\n'
-              : 'Select everyone who completed this challenge. You are automatically included as a participant, whether or not you completed it.\n') +
+              : 'Select everyone who completed this challenge. If you completed it, select yourself too. You are automatically included as a participant either way.\\n') +
             'Every Challenge Completer is also a participant. Maximum: 3 unique participants total, including you.',
-          components: [createHuntCompleterSelector(challenge)],
+          components: [createHuntCompleterSelector(challenge, workflow.workflowId)],
           flags: MessageFlags.Ephemeral
         });
         return;
       }
 
-      if (interaction.isUserSelectMenu() && interaction.customId === 'zarts_hunt_completers') {
+      if (interaction.isUserSelectMenu() && interaction.customId.startsWith('zarts_hunt_completers:')) {
+        const workflowId = interaction.customId.split(':')[1];
         const workflow = pendingHuntWorkflows.get(interaction.user.id);
-        if (!workflow || workflow.submitterId !== interaction.user.id) {
+        if (!workflow || workflow.submitterId !== interaction.user.id || workflow.workflowId !== workflowId) {
           await interaction.reply({
             content: 'Your Hunt submission session has expired. Please start the challenge again.',
             flags: MessageFlags.Ephemeral
@@ -632,7 +635,7 @@ function registerHuntInteractions(client, config) {
       }
 
       if (interaction.isModalSubmit() && interaction.customId.startsWith('zarts_hunt_submit:')) {
-        const challengeKey = interaction.customId.split(':')[1];
+        const [, challengeKey, workflowId] = interaction.customId.split(':');
         const challenge = getConfiguredChallenges().find(item => item.key === challengeKey);
         if (!challenge) {
           await interaction.reply({ content: 'That Hunt challenge is no longer configured.', flags: MessageFlags.Ephemeral });
@@ -642,7 +645,8 @@ function registerHuntInteractions(client, config) {
         if (
           !workflow ||
           workflow.submitterId !== interaction.user.id ||
-          workflow.challengeKey !== challenge.key
+          workflow.challengeKey !== challenge.key ||
+          workflow.workflowId !== workflowId
         ) {
           await interaction.reply({
             content: 'Your Hunt submission session has expired. Please start the challenge again.',
