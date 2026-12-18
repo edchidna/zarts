@@ -435,8 +435,9 @@ function registerPromotionCommands(client, config, permissionPolicy) {
           : 'auxiliary:' + departmentKey + ':' + rankKey;
       const roleResult = roleResults.find(item => item.rankKey === storedRankKey);
       let roleFailed = !roleResult || roleResult.status !== 'granted';
+      let refreshedTarget = null;
       try {
-        const refreshedTarget = await interaction.guild.members.fetch({
+        refreshedTarget = await interaction.guild.members.fetch({
           user: target.id,
           force: true
         });
@@ -448,6 +449,15 @@ function registerPromotionCommands(client, config, permissionPolicy) {
       } catch (error) {
         roleFailed = true;
         console.error('Could not verify both promotion roles after synchronization:', error);
+      }
+
+      let nicknameResult = { status: 'not_attempted' };
+      if (!roleFailed && refreshedTarget) {
+        const { updatePromotionNickname } = require('./nickname');
+        nicknameResult = await updatePromotionNickname(refreshedTarget, config);
+        if (nicknameResult.status === 'failed') {
+          console.error('Promotion succeeded, but the member nickname could not be updated:', nicknameResult.error);
+        }
       }
 
       // Publish the approved decree even if Discord role assignment failed.
@@ -464,6 +474,21 @@ function registerPromotionCommands(client, config, permissionPolicy) {
         roleFailed
           ? '**Role assignment:** one or more role changes failed. The decree was still processed; manually assign the missing role if the retry does not succeed.'
           : '**Role assignment:** completed.',
+        nicknameResult.status === 'updated'
+          ? '**Nickname:** updated to `' + nicknameResult.nickname + '`.'
+          : nicknameResult.status === 'unchanged'
+            ? '**Nickname:** already correct.'
+            : nicknameResult.status === 'multiple_front_titles'
+              ? '**Nickname:** not changed because multiple front-title roles are present. An officer must resolve this manually.'
+              : nicknameResult.status === 'too_long'
+                ? '**Nickname:** not changed because the formatted name exceeds Discord\'s 32-character limit. Please shorten the personal name or update it manually.'
+                : nicknameResult.status === 'empty_name'
+                  ? '**Nickname:** not changed because no personal name remained after removing existing titles.'
+                  : nicknameResult.status === 'failed'
+                    ? '**Nickname:** could not be updated. The promotion succeeded; please update the nickname manually.'
+                    : nicknameResult.status === 'not_attempted'
+                      ? '**Nickname:** not changed because the promotion role changes could not be verified.'
+                      : '**Nickname:** not changed because the member display name could not be read.',
         decreeResult.status === 'published'
           ? '**Promotion decree:** published in <#' + config.channels.promotion + '>.'
           : decreeResult.status === 'not_created'
