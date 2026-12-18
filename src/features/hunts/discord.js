@@ -1,5 +1,6 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { registerInteractionHandler } = require('../../discord/interaction-router');
 
 const {
@@ -34,6 +35,8 @@ const { prepareEvidenceFiles } = require('../aar/evidence');
 const { buildHuntReviewCard } = require('../../discord/review-cards');
 const { fetchReviewEvidenceAttachments } = require('../../discord/review-evidence');
 const { notifySchedulerWakeup } = require('../../jobs/scheduler-wakeup');
+
+const pendingHuntWorkflows = new Map();
 
 function getConfiguredChallenges() {
   return HUNT_CHALLENGES.filter(challenge => {
@@ -106,6 +109,16 @@ function createHuntMenu() {
   return new ActionRowBuilder().addComponents(menu);
 }
 
+function createHuntCompleterSelector(challenge, workflowId = null) {
+  const completers = new UserSelectMenuBuilder()
+    .setCustomId(workflowId ? `zarts_hunt_completers:${workflowId}` : 'zarts_hunt_completers')
+    .setPlaceholder('Select challenge completers')
+    .setMinValues(1)
+    .setMaxValues(challenge.solo ? 1 : 3);
+
+  return new ActionRowBuilder().addComponents(completers);
+}
+
 function huntSelectField(customId, label, values) {
   const menu = new StringSelectMenuBuilder()
     .setCustomId(customId)
@@ -129,16 +142,18 @@ function huntTextField(customId, label, description, placeholder = 'Enter a posi
     .setTextInputComponent(input);
 }
 
-function huntSquadField() {
+function huntSquadField(maxAdditionalParticipants) {
   const squad = new UserSelectMenuBuilder()
     .setCustomId('hunt_squad')
-    .setPlaceholder('Select up to 2 Brotherhood Members')
+    .setPlaceholder('Select additional Brotherhood Members')
     .setMinValues(0)
-    .setMaxValues(2)
+    .setMaxValues(maxAdditionalParticipants)
     .setRequired(false);
   return new LabelBuilder()
-    .setLabel('Brotherhood Members')
-    .setDescription('You are automatically included. Select up to 2 Brotherhood Members.')
+    .setLabel('Additional Brotherhood Members')
+    .setDescription(
+      `You and all Challenge Completers are already included. Select up to ${maxAdditionalParticipants} additional member(s).`
+    )
     .setUserSelectMenuComponent(squad);
 }
 
@@ -153,7 +168,7 @@ function huntEvidenceField() {
     .setFileUploadComponent(evidence);
 }
 
-function createHuntModal(challenge) {
+function createHuntModal(challenge, workflow = {}) {
   validateChallenge(challenge);
   const components = [];
 
@@ -190,8 +205,20 @@ function createHuntModal(challenge) {
     );
   }
 
-  // A true solo Hunt has no Brotherhood Member selector at all.
-  if (!challenge.solo) components.push(huntSquadField());
+  // The submitter and Challenge Completers are already participants.
+  // Only the remaining squad capacity is available for additional members.
+  const baseParticipants = new Set([
+    workflow.submitterId || '__hunt_submitter__',
+    ...(workflow.completerIds || [])
+  ]);
+  const maxAdditionalParticipants = Number.isInteger(workflow.maxAdditionalParticipants)
+    ? workflow.maxAdditionalParticipants
+    : Math.min(2, Math.max(0, 3 - baseParticipants.size));
+
+  // A true solo Hunt, or a full three-person squad, has no extra-member field.
+  if (!challenge.solo && maxAdditionalParticipants > 0) {
+    components.push(huntSquadField(maxAdditionalParticipants));
+  }
   components.push(huntEvidenceField());
 
   if (components.length > 5) {
@@ -199,7 +226,7 @@ function createHuntModal(challenge) {
   }
 
   const modal = new ModalBuilder()
-    .setCustomId(`zarts_hunt_submit:${challenge.key}`)
+    .setCustomId(`zarts_hunt_submit:${challenge.key}${workflow.workflowId ? `:${workflow.workflowId}` : ''}`)
     .setTitle(`${challenge.name.slice(0, 35)} Submission`);
   modal.addLabelComponents(...components);
   return modal;
@@ -261,6 +288,46 @@ function buildHuntDetails(challenge, fields) {
   throw new TypeError('Unsupported Hunt game mode.');
 }
 
+function buildHuntParticipantIds(submitterId, completerIds, additionalParticipantIds, challenge) {
+  if (typeof submitterId !== 'string' || !submitterId) {
+    throw new TypeError('The Hunt submitter could not be identified. Please start again.');
+  }
+
+  const uniqueIds = (ids, label) => {
+    if (!Array.isArray(ids) || ids.some(id => typeof id !== 'string' || !id)) {
+      throw new TypeError(`${label} contains an invalid member selection.`);
+    }
+    return [...new Set(ids)];
+  };
+
+  const completers = uniqueIds(completerIds, 'Challenge Completers');
+  const additional = uniqueIds(additionalParticipantIds, 'Additional participants');
+
+  if (completers.length < 1 || completers.length > 3) {
+    throw new RangeError('Select between 1 and 3 Challenge Completers.');
+  }
+  if (additional.length > 2) {
+    throw new RangeError('Select no more than 2 additional Brotherhood Members.');
+  }
+  if (challenge.solo && (completers.length !== 1 || completers[0] !== submitterId)) {
+    throw new TypeError('The Last Rider is a solo challenge. You must be the only Challenge Completer.');
+  }
+
+  const participants = new Set([submitterId, ...completers]);
+  if (additional.some(id => participants.has(id))) {
+    throw new TypeError(
+      'The submitter and Challenge Completers are already included. Select only additional Brotherhood Members.'
+    );
+  }
+  for (const id of additional) participants.add(id);
+
+  if (participants.size > 3) {
+    throw new RangeError('A Hunt squad cannot exceed three unique participants, including the submitter.');
+  }
+
+  return [...participants];
+}
+
 function calculateHuntPoints(challenge, details, participantCount, doubleAar) {
   const scoring = challenge.scoring;
   if (scoring.type === 'fixed') {
@@ -305,32 +372,36 @@ function calculateHuntPoints(challenge, details, participantCount, doubleAar) {
   throw new TypeError('Unsupported Hunt scoring configuration.');
 }
 
-async function submitHunt(interaction, config, challenge) {
+async function submitHunt(interaction, config, challenge, workflow) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   let message = null;
   let savedSubmissionId = null;
 
   try {
     validateChallenge(challenge);
-    const selectedSquad = challenge.solo
-      ? []
-      : [...(interaction.fields.getSelectedUsers('hunt_squad')?.values() || [])];
-    if (selectedSquad.some(user => user.bot)) {
-      throw new Error('Bot accounts cannot participate in Hunts.');
-    }
-    if (selectedSquad.some(user => user.id === interaction.user.id)) {
-      throw new Error('You are automatically included; do not select yourself again.');
+    if (
+      !workflow ||
+      workflow.submitterId !== interaction.user.id ||
+      workflow.challengeKey !== challenge.key
+    ) {
+      throw new Error('Your Hunt submission session has expired. Please start the challenge again.');
     }
 
-    const participantIds = [...new Set([
-      interaction.user.id,
-      ...selectedSquad.map(user => user.id)
-    ])];
-    if (participantIds.length > 3) {
-      throw new Error('A Hunt squad cannot exceed three unique participants.');
+    const completerIds = [...new Set(workflow.completerIds || [])];
+    const selectedAdditionalMembers = workflow.maxAdditionalParticipants > 0
+      ? [...(interaction.fields.getSelectedUsers('hunt_squad')?.values() || [])]
+      : [];
+    if (selectedAdditionalMembers.some(user => user.bot)) {
+      throw new Error('Bot accounts cannot participate in Hunts.');
     }
-    // Every selected squad member is recorded as a challenge completer.
-    const completerIds = [...participantIds];
+
+    const additionalParticipantIds = selectedAdditionalMembers.map(user => user.id);
+    const participantIds = buildHuntParticipantIds(
+      interaction.user.id,
+      completerIds,
+      additionalParticipantIds,
+      challenge
+    );
 
     const guildMembers = [];
     for (const userId of participantIds) {
@@ -465,18 +536,130 @@ function registerHuntInteractions(client, config) {
           await interaction.reply({ content: 'That Hunt challenge is no longer configured.', flags: MessageFlags.Ephemeral });
           return;
         }
-        await interaction.showModal(createHuntModal(challenge));
+
+        const previousWorkflow = pendingHuntWorkflows.get(interaction.user.id);
+        if (previousWorkflow?.expirationTimer) clearTimeout(previousWorkflow.expirationTimer);
+
+        const workflow = {
+          workflowId: randomUUID(),
+          challengeKey: challenge.key,
+          challenge,
+          submitterId: interaction.user.id,
+          completerIds: [],
+          expirationTimer: null
+        };
+        workflow.expirationTimer = setTimeout(() => {
+          if (pendingHuntWorkflows.get(interaction.user.id) === workflow) {
+            pendingHuntWorkflows.delete(interaction.user.id);
+          }
+        }, 15 * 60 * 1000);
+        workflow.expirationTimer.unref?.();
+        pendingHuntWorkflows.set(interaction.user.id, workflow);
+
+        await interaction.reply({
+          content:
+            `**${challenge.name} — Challenge Completers**\n\n` +
+            (challenge.solo
+              ? 'Select yourself only. The Last Rider must have exactly one Challenge Completer: the submitter.\n'
+              : 'Select everyone who completed this challenge. If you completed it, select yourself too. You are automatically included as a participant either way.\n') +
+            'Every Challenge Completer is also a participant. Maximum: 3 unique participants total, including you.',
+          components: [createHuntCompleterSelector(challenge, workflow.workflowId)],
+          flags: MessageFlags.Ephemeral
+        });
+        return;
+      }
+
+      if (interaction.isUserSelectMenu() && interaction.customId.startsWith('zarts_hunt_completers:')) {
+        const workflowId = interaction.customId.split(':')[1];
+        const workflow = pendingHuntWorkflows.get(interaction.user.id);
+        if (!workflow || workflow.submitterId !== interaction.user.id || workflow.workflowId !== workflowId) {
+          await interaction.reply({
+            content: 'Your Hunt submission session has expired. Please start the challenge again.',
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+
+        const challenge = getConfiguredChallenges().find(item => item.key === workflow.challengeKey);
+        if (!challenge) {
+          if (workflow.expirationTimer) clearTimeout(workflow.expirationTimer);
+          pendingHuntWorkflows.delete(interaction.user.id);
+          await interaction.reply({
+            content: 'That Hunt challenge is no longer configured. Please start again.',
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+
+        const completerIds = [...new Set(interaction.values)];
+        let participantIds;
+        try {
+          participantIds = buildHuntParticipantIds(
+            interaction.user.id,
+            completerIds,
+            [],
+            challenge
+          );
+        } catch (error) {
+          await interaction.reply({ content: error.message, flags: MessageFlags.Ephemeral });
+          return;
+        }
+
+        try {
+          const completerMembers = await Promise.all(
+            completerIds.map(userId => interaction.guild.members.fetch(userId))
+          );
+          if (completerMembers.some(member => !member || member.user.bot)) {
+            throw new Error('Bot accounts cannot be Challenge Completers.');
+          }
+        } catch (error) {
+          await interaction.reply({
+            content: error.message.includes('Bot accounts')
+              ? error.message
+              : 'Every Challenge Completer must be an active human member of this server.',
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+
+        workflow.completerIds = completerIds;
+        workflow.participantIds = participantIds;
+        workflow.maxAdditionalParticipants = challenge.solo
+          ? 0
+          : Math.min(2, 3 - participantIds.length);
+        await interaction.showModal(createHuntModal(challenge, workflow));
         return;
       }
 
       if (interaction.isModalSubmit() && interaction.customId.startsWith('zarts_hunt_submit:')) {
-        const challengeKey = interaction.customId.split(':')[1];
+        const [, challengeKey, workflowId] = interaction.customId.split(':');
         const challenge = getConfiguredChallenges().find(item => item.key === challengeKey);
         if (!challenge) {
           await interaction.reply({ content: 'That Hunt challenge is no longer configured.', flags: MessageFlags.Ephemeral });
           return;
         }
-        await submitHunt(interaction, config, challenge);
+        const workflow = pendingHuntWorkflows.get(interaction.user.id);
+        if (
+          !workflow ||
+          workflow.submitterId !== interaction.user.id ||
+          workflow.challengeKey !== challenge.key ||
+          workflow.workflowId !== workflowId
+        ) {
+          await interaction.reply({
+            content: 'Your Hunt submission session has expired. Please start the challenge again.',
+            flags: MessageFlags.Ephemeral
+          });
+          return;
+        }
+
+        try {
+          await submitHunt(interaction, config, challenge, workflow);
+        } finally {
+          if (workflow.expirationTimer) clearTimeout(workflow.expirationTimer);
+          if (pendingHuntWorkflows.get(interaction.user.id) === workflow) {
+            pendingHuntWorkflows.delete(interaction.user.id);
+          }
+        }
       }
     } catch (error) {
       console.error('Hunt interaction failed:', error);
@@ -494,7 +677,9 @@ module.exports = {
   getConfiguredChallenges,
   validateChallenge,
   createHuntMenu,
+  createHuntCompleterSelector,
   createHuntModal,
+  buildHuntParticipantIds,
   calculateHuntPoints,
   buildHuntDetails,
   registerHuntInteractions
