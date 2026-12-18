@@ -99,7 +99,7 @@ async function buildOrduHistoryCardForMember(member, config) {
     displayName: member.displayName || member.user.username,
     ...ranks,
     brotherhoodName: getBrotherhoodDisplayName(member, config),
-    avatarUrl: member.user.displayAvatarURL({ extension: 'png', size: 256 }),
+    avatarUrl: member.displayAvatarURL({ extension: 'png', size: 256 }),
     aarPoints: points,
     geneSeedTotal: resources.geneSeed,
     armouryDataTotal: resources.armouryData,
