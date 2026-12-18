@@ -6,7 +6,9 @@ const { HUNT_CHALLENGES, getHuntChallenge } = require('../src/features/hunts/cat
 const {
   getConfiguredChallenges,
   validateChallenge,
+  createHuntCompleterSelector,
   createHuntModal,
+  buildHuntParticipantIds,
   calculateHuntPoints,
   buildHuntDetails
 } = require('../src/features/hunts/discord');
@@ -97,4 +99,107 @@ test('Last Rider only permits its four approved solo Operations', () => {
   assert.deepEqual(challenge.operationOptions, [
     'Decapitation', 'Vortex', 'Reclamation', 'Exfiltration'
   ]);
+});
+
+
+test('Storm of Bolts and Dance of Blades use their updated damage targets', () => {
+  assert.equal(
+    getHuntChallenge('storm_of_bolts').description,
+    'Absolute Difficulty, score a combined ranged damage of 50,000.'
+  );
+  assert.deepEqual(
+    getHuntChallenge('storm_of_bolts').requirements,
+    ['Absolute Operations. Combined ranged damage target: 50,000.']
+  );
+  assert.equal(
+    getHuntChallenge('dance_of_blades').description,
+    'Absolute Difficulty, score a combined melee damage of 35,000.'
+  );
+  assert.deepEqual(
+    getHuntChallenge('dance_of_blades').requirements,
+    ['Absolute Operations. Combined melee damage target: 35,000.']
+  );
+});
+
+test('Hunt challenge completers are selected in a separate user selector', () => {
+  const selector = createHuntCompleterSelector(getHuntChallenge('storm_of_bolts')).toJSON();
+  assert.equal(selector.components[0].custom_id, 'zarts_hunt_completers');
+  assert.equal(selector.components[0].min_values, 1);
+  assert.equal(selector.components[0].max_values, 3);
+
+  const soloSelector = createHuntCompleterSelector(getHuntChallenge('the_last_rider')).toJSON();
+  assert.equal(soloSelector.components[0].max_values, 1);
+});
+
+test('Hunt modal keeps additional participants separate and respects remaining squad capacity', () => {
+  const challenge = getHuntChallenge('storm_of_bolts');
+  const modalWithTwoBaseParticipants = JSON.stringify(createHuntModal(challenge, {
+    submitterId: 'submitter',
+    completerIds: ['submitter', 'completer']
+  }).toJSON());
+  assert.equal(modalWithTwoBaseParticipants.includes('zarts_hunt_completers'), false);
+  assert.equal(modalWithTwoBaseParticipants.includes('hunt_squad'), true);
+  assert.equal(modalWithTwoBaseParticipants.includes('Additional Brotherhood Members'), true);
+  assert.equal(modalWithTwoBaseParticipants.includes('"max_values":1'), true);
+
+  const fullSquadModal = JSON.stringify(createHuntModal(challenge, {
+    submitterId: 'submitter',
+    completerIds: ['completer-one', 'completer-two']
+  }).toJSON());
+  assert.equal(fullSquadModal.includes('hunt_squad'), false);
+
+  const soloModal = JSON.stringify(createHuntModal(getHuntChallenge('the_last_rider'), {
+    submitterId: 'submitter',
+    completerIds: ['submitter']
+  }).toJSON());
+  assert.equal(soloModal.includes('hunt_squad'), false);
+});
+
+test('Hunt completers and additional participants remain distinct in the squad', () => {
+  assert.deepEqual(
+    buildHuntParticipantIds(
+      'submitter',
+      ['submitter', 'completer'],
+      ['additional'],
+      getHuntChallenge('storm_of_bolts')
+    ),
+    ['submitter', 'completer', 'additional']
+  );
+
+  assert.throws(
+    () => buildHuntParticipantIds(
+      'submitter',
+      ['completer-one', 'completer-two'],
+      ['completer-one'],
+      getHuntChallenge('storm_of_bolts')
+    ),
+    /already included/
+  );
+  assert.throws(
+    () => buildHuntParticipantIds(
+      'submitter',
+      ['completer-one', 'completer-two'],
+      ['additional'],
+      getHuntChallenge('storm_of_bolts')
+    ),
+    /cannot exceed three/
+  );
+  assert.throws(
+    () => buildHuntParticipantIds(
+      'submitter',
+      ['another-member'],
+      [],
+      getHuntChallenge('the_last_rider')
+    ),
+    /solo challenge/
+  );
+  assert.deepEqual(
+    buildHuntParticipantIds(
+      'submitter',
+      ['submitter'],
+      [],
+      getHuntChallenge('the_last_rider')
+    ),
+    ['submitter']
+  );
 });
