@@ -5,8 +5,8 @@ const HUNT_CHALLENGES = Object.freeze([
   {
     key: 'storm_of_bolts',
     name: 'STORM OF BOLTS',
-    description: 'Absolute Difficulty, score a combined ranged damage of 30,000.',
-    requirements: ['Absolute Operations. Combined ranged damage target: 30,000.'],
+    description: 'Absolute Difficulty, score a combined ranged damage of 50,000.',
+    requirements: ['Absolute Operations. Combined ranged damage target: 50,000.'],
     mode: 'operations',
     scoring: { type: 'operations', difficulty: 'Absolute' },
     rewardRoleId: '1582029880433049762'
@@ -14,8 +14,8 @@ const HUNT_CHALLENGES = Object.freeze([
   {
     key: 'dance_of_blades',
     name: 'DANCE OF BLADES',
-    description: 'Absolute Difficulty, score a combined melee damage of 25,000.',
-    requirements: ['Absolute Operations. Combined melee damage target: 25,000.'],
+    description: 'Absolute Difficulty, score a combined melee damage of 35,000.',
+    requirements: ['Absolute Operations. Combined melee damage target: 35,000.'],
     mode: 'operations',
     scoring: { type: 'operations', difficulty: 'Absolute' },
     rewardRoleId: '1582029988520136878'
