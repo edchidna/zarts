@@ -244,7 +244,7 @@ function registerTrialReview(client, { config, permissionPolicy }) {
                 ? ' • **Scout nickname updated**'
                 : nicknameStatus?.status === 'unchanged'
                   ? ' • **Scout nickname already correct**'
-                  : nicknameStatus?.status === 'roles_unverified'
+                  : nicknameStatus === 'roles_unverified'
                     ? ' • Scout nickname pending role verification'
                     : nicknameStatus
                       ? ' • Scout nickname could not be updated; check bot logs'
