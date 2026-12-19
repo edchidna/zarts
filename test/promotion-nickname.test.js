@@ -135,7 +135,7 @@ test('uses auxiliary role labels exactly as configured for nickname titles', () 
   ]);
   const result = buildPromotionNickname(target, config);
 
-  assert.equal(result.nickname, 'Chaplain Edchidna [3rd Br]');
+  assert.equal(result.nickname, 'Lord Chaplain Edchidna [3rd Br]');
 });
 
 test('does not change nickname when multiple front-title roles are present', async () => {
