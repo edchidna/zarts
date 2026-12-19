@@ -163,7 +163,6 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         }
       }
 
-      const graduationNicknameStatuses = {};
       if (result.graduatedUserIds?.length) {
         for (const userId of result.graduatedUserIds) {
           try {
@@ -182,7 +181,6 @@ function registerTrialReview(client, { config, permissionPolicy }) {
               !graduatedMember.roles.cache.has(config.rankRoles.neophyte);
 
             if (!graduationRolesVerified) {
-              graduationNicknameStatuses[userId] = 'roles_unverified';
               console.warn(
                 `Neophyte graduation completed for ${userId}, but the final Discord role state was not verified; nickname update skipped.`
               );
@@ -190,25 +188,20 @@ function registerTrialReview(client, { config, permissionPolicy }) {
             }
 
             try {
-              graduationNicknameStatuses[userId] = await updatePromotionNickname(
-                graduatedMember,
-                config
-              );
-              if (graduationNicknameStatuses[userId].status === 'failed') {
+              const nicknameResult = await updatePromotionNickname(graduatedMember, config);
+              if (nicknameResult.status === 'failed') {
                 console.error(
                   `Neophyte graduation succeeded for ${userId}, but the Scout nickname could not be updated:`,
-                  graduationNicknameStatuses[userId].error
+                  nicknameResult.error
                 );
               }
             } catch (error) {
-              graduationNicknameStatuses[userId] = { status: 'failed', error };
               console.error(
                 `Neophyte graduation succeeded for ${userId}, but the Scout nickname update failed:`,
                 error
               );
             }
           } catch (error) {
-            graduationNicknameStatuses[userId] = 'roles_unverified';
             console.error(
               `Could not verify graduation roles for ${userId}; nickname update skipped:`,
               error
@@ -237,19 +230,7 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         if (submission.trial_system === 'neophyte') {
           const progressionLines = completerIds.map(userId => {
             const graduated = (result.graduatedUserIds || []).includes(userId);
-            const nicknameStatus = graduationNicknameStatuses[userId];
-            const nicknameNote = !graduated
-              ? ''
-              : nicknameStatus?.status === 'updated'
-                ? ' • **Scout nickname updated**'
-                : nicknameStatus?.status === 'unchanged'
-                  ? ' • **Scout nickname already correct**'
-                  : nicknameStatus === 'roles_unverified'
-                    ? ' • Scout nickname pending role verification'
-                    : nicknameStatus
-                      ? ' • Scout nickname could not be updated; check bot logs'
-                      : '';
-            return `<@${userId}>: **${completerProgress[userId]}/3 Trials completed**${graduated ? ' • **GRADUATED**' : ''}${nicknameNote}`;
+            return `<@${userId}>: **${completerProgress[userId]}/3 Trials completed**${graduated ? ' • **GRADUATED**' : ''}`;
           });
           resultSections.push(
             `**Trial Progression Awarded**\n${progressionLines.join('\n')}`
