@@ -22,7 +22,7 @@ const FRONT_TITLES = Object.freeze([
   { department: 'chaplains', role: 'voiceOfTheStorm', label: 'Voice of the Storm' },
   { department: 'chaplains', role: 'reclusiarch', label: 'Reclusiarch' },
   { department: 'chaplains', role: 'seniorChaplain', label: 'Senior : Chaplain' },
-  { department: 'chaplains', role: 'chaplain', label: 'Chaplain' },
+  { department: 'chaplains', role: 'chaplain', label: 'Lord Chaplain' },
   { department: 'chaplains', role: 'judiciar', label: 'Judiciar' },
   { department: 'emchis', role: 'chiefEmchi', label: 'Chief Emchi' },
   { department: 'emchis', role: 'seniorEmchi', label: 'Senior Emchi' },
