@@ -19,6 +19,7 @@ const {
 } = require('../ranks/ranks');
 const { syncPendingRankRoles } = require('../ranks/role-sync');
 const { publishPromotionDecree } = require('./decree');
+const { updatePromotionNickname } = require('./nickname');
 const { denyInteraction } = require('../../permissions/denial');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
 
@@ -453,8 +454,11 @@ function registerPromotionCommands(client, config, permissionPolicy) {
 
       let nicknameResult = { status: 'not_attempted' };
       if (!roleFailed && refreshedTarget) {
-        const { updatePromotionNickname } = require('./nickname');
-        nicknameResult = await updatePromotionNickname(refreshedTarget, config);
+        try {
+          nicknameResult = await updatePromotionNickname(refreshedTarget, config);
+        } catch (error) {
+          nicknameResult = { status: 'failed', error };
+        }
         if (nicknameResult.status === 'failed') {
           console.error('Promotion succeeded, but the member nickname could not be updated:', nicknameResult.error);
         }

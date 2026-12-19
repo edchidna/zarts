@@ -10,6 +10,7 @@ const { recordAuditEvent } = require('../../database/repositories/audit');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 const { publishPendingGraduationDecrees } = require('../../features/neophyte-trials/decree');
 const { getSignerRank } = require('../../features/promotions/discord');
+const { updatePromotionNickname } = require('../../features/promotions/nickname');
 const { getTrialKeys } = require('../../features/trials/eligibility');
 const { buildTrialReviewCard, formatPoints } = require('../review-cards');
 const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
@@ -164,7 +165,48 @@ function registerTrialReview(client, { config, permissionPolicy }) {
 
       if (result.graduatedUserIds?.length) {
         for (const userId of result.graduatedUserIds) {
-          await syncPendingRoleActions(client, message.guild.id, userId);
+          try {
+            await syncPendingRoleActions(client, message.guild.id, userId);
+
+            // Only apply the Scout nickname after Discord confirms the complete
+            // graduation role state, including removal of the Neophyte role.
+            const graduatedMember = await message.guild.members.fetch({
+              user: userId,
+              force: true
+            });
+            const graduationRolesVerified =
+              Boolean(config.rankRoles.scout && graduatedMember.roles.cache.has(config.rankRoles.scout)) &&
+              Boolean(config.rankRoles.whiteScars && graduatedMember.roles.cache.has(config.rankRoles.whiteScars)) &&
+              Boolean(config.rankRoles.windspeaker && graduatedMember.roles.cache.has(config.rankRoles.windspeaker)) &&
+              !graduatedMember.roles.cache.has(config.rankRoles.neophyte);
+
+            if (!graduationRolesVerified) {
+              console.warn(
+                `Neophyte graduation completed for ${userId}, but the final Discord role state was not verified; nickname update skipped.`
+              );
+              continue;
+            }
+
+            try {
+              const nicknameResult = await updatePromotionNickname(graduatedMember, config);
+              if (nicknameResult.status === 'failed') {
+                console.error(
+                  `Neophyte graduation succeeded for ${userId}, but the Scout nickname could not be updated:`,
+                  nicknameResult.error
+                );
+              }
+            } catch (error) {
+              console.error(
+                `Neophyte graduation succeeded for ${userId}, but the Scout nickname update failed:`,
+                error
+              );
+            }
+          } catch (error) {
+            console.error(
+              `Could not verify graduation roles for ${userId}; nickname update skipped:`,
+              error
+            );
+          }
         }
         await publishPendingGraduationDecrees(client, config);
       }
