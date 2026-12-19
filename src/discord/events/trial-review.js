@@ -10,6 +10,7 @@ const { recordAuditEvent } = require('../../database/repositories/audit');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 const { publishPendingGraduationDecrees } = require('../../features/neophyte-trials/decree');
 const { getSignerRank } = require('../../features/promotions/discord');
+const { updatePromotionNickname } = require('../../features/promotions/nickname');
 const { getTrialKeys } = require('../../features/trials/eligibility');
 const { buildTrialReviewCard, formatPoints } = require('../review-cards');
 const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
@@ -162,9 +163,57 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         }
       }
 
+      const graduationNicknameStatuses = {};
       if (result.graduatedUserIds?.length) {
         for (const userId of result.graduatedUserIds) {
-          await syncPendingRoleActions(client, message.guild.id, userId);
+          try {
+            await syncPendingRoleActions(client, message.guild.id, userId);
+
+            // Only apply the Scout nickname after Discord confirms the complete
+            // graduation role state, including removal of the Neophyte role.
+            const graduatedMember = await message.guild.members.fetch({
+              user: userId,
+              force: true
+            });
+            const graduationRolesVerified =
+              Boolean(config.rankRoles.scout && graduatedMember.roles.cache.has(config.rankRoles.scout)) &&
+              Boolean(config.rankRoles.whiteScars && graduatedMember.roles.cache.has(config.rankRoles.whiteScars)) &&
+              Boolean(config.rankRoles.windspeaker && graduatedMember.roles.cache.has(config.rankRoles.windspeaker)) &&
+              !graduatedMember.roles.cache.has(config.rankRoles.neophyte);
+
+            if (!graduationRolesVerified) {
+              graduationNicknameStatuses[userId] = 'roles_unverified';
+              console.warn(
+                `Neophyte graduation completed for ${userId}, but the final Discord role state was not verified; nickname update skipped.`
+              );
+              continue;
+            }
+
+            try {
+              graduationNicknameStatuses[userId] = await updatePromotionNickname(
+                graduatedMember,
+                config
+              );
+              if (graduationNicknameStatuses[userId].status === 'failed') {
+                console.error(
+                  `Neophyte graduation succeeded for ${userId}, but the Scout nickname could not be updated:`,
+                  graduationNicknameStatuses[userId].error
+                );
+              }
+            } catch (error) {
+              graduationNicknameStatuses[userId] = { status: 'failed', error };
+              console.error(
+                `Neophyte graduation succeeded for ${userId}, but the Scout nickname update failed:`,
+                error
+              );
+            }
+          } catch (error) {
+            graduationNicknameStatuses[userId] = 'roles_unverified';
+            console.error(
+              `Could not verify graduation roles for ${userId}; nickname update skipped:`,
+              error
+            );
+          }
         }
         await publishPendingGraduationDecrees(client, config);
       }
@@ -188,7 +237,19 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         if (submission.trial_system === 'neophyte') {
           const progressionLines = completerIds.map(userId => {
             const graduated = (result.graduatedUserIds || []).includes(userId);
-            return `<@${userId}>: **${completerProgress[userId]}/3 Trials completed**${graduated ? ' • **GRADUATED**' : ''}`;
+            const nicknameStatus = graduationNicknameStatuses[userId];
+            const nicknameNote = !graduated
+              ? ''
+              : nicknameStatus?.status === 'updated'
+                ? ' • **Scout nickname updated**'
+                : nicknameStatus?.status === 'unchanged'
+                  ? ' • **Scout nickname already correct**'
+                  : nicknameStatus?.status === 'roles_unverified'
+                    ? ' • Scout nickname pending role verification'
+                    : nicknameStatus
+                      ? ' • Scout nickname could not be updated; check bot logs'
+                      : '';
+            return `<@${userId}>: **${completerProgress[userId]}/3 Trials completed**${graduated ? ' • **GRADUATED**' : ''}${nicknameNote}`;
           });
           resultSections.push(
             `**Trial Progression Awarded**\n${progressionLines.join('\n')}`
