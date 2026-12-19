@@ -109,6 +109,17 @@ test('replaces the previous front title without changing the personal name or la
   assert.equal(result.nickname, 'Vet.Sgt. Captain Ed [2nd Br.]');
 });
 
+test('builds the Scout front title after Neophyte graduation', () => {
+  const target = member('Brother Edchidna [10th Br.]', [
+    'scout',
+    'tenth-brotherhood'
+  ]);
+  const result = buildPromotionNickname(target, config);
+
+  assert.equal(result.nickname, 'Scout Edchidna [10th Br.]');
+  assert.equal(result.status, 'ready');
+});
+
 test('Khan remains a last title and can appear with a Brotherhood suffix', () => {
   const target = member('Edchidna Khan [1st Br.]', ['khan', 'first-brotherhood']);
   const result = buildPromotionNickname(target, config);
