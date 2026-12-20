@@ -686,6 +686,34 @@ async function finalizeNeophyteTrialApproval({
       });
     }
 
+    const auditResult = await tx.execute({
+      sql: `
+        SELECT id, details_json
+        FROM audit_log
+        WHERE event_type = 'trial_approved'
+          AND actor_user_id = ?
+          AND json_extract(details_json, '$.submissionId') = ?
+        ORDER BY id DESC
+        LIMIT 1
+      `,
+      args: [reviewerId, Number(submissionId)]
+    });
+    if (auditResult.rows[0]) {
+      let details = {};
+      try {
+        details = JSON.parse(auditResult.rows[0].details_json || '{}');
+      } catch {
+        details = {};
+      }
+      await tx.execute({
+        sql: 'UPDATE audit_log SET details_json = ? WHERE id = ?',
+        args: [
+          JSON.stringify({ ...details, graduatedUserIds, pointChanges }),
+          Number(auditResult.rows[0].id)
+        ]
+      });
+    }
+
     return { status: 'finalized', graduatedUserIds, pointChanges };
   });
 }
