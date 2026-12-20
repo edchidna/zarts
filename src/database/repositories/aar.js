@@ -264,11 +264,13 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
       ['Lethal', 'Absolute'].includes(report.difficulty)
     ) {
       for (const userId of participantIds) {
+        if (currentMainRankKeys[userId] !== 'scout') continue;
+
         const memberResult = await tx.execute({
           sql: "SELECT user_id FROM members WHERE user_id = ? AND membership_status = 'active'",
           args: [userId]
         });
-        if (memberResult.rows.length === 0 || currentMainRankKeys[userId] !== 'scout') continue;
+        if (memberResult.rows.length === 0) continue;
 
         const previousPoints = pointChanges.find(change => change.userId === userId)?.previousTotal || 0;
         if (previousPoints < 50) continue;
