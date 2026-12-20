@@ -4,7 +4,8 @@ const { Events, MessageFlags } = require('discord.js');
 const {
   getAarReportByReviewMessageId,
   getAarReviewDataByMessageId,
-  reviewAarReport
+  reviewAarReport,
+  recordAarPromotionEligibility
 } = require('../../database/repositories/aar');
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { evaluateAutomaticPromotion } = require('../../database/repositories/rank-progression');
@@ -13,6 +14,24 @@ const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 const { buildAarReviewCard } = require('../review-cards');
 const { resolveMemberRanksFromRoleIds } = require('../../features/ranks/ranks');
 const { notifySchedulerWakeup } = require('../../jobs/scheduler-wakeup');
+
+const processingAarReviews = new Map();
+
+async function acquireReviewLock(messageId) {
+  const previous = processingAarReviews.get(messageId);
+  if (previous) await previous;
+
+  let release;
+  const lock = new Promise(resolve => { release = resolve; });
+  processingAarReviews.set(messageId, lock);
+
+  return () => {
+    if (processingAarReviews.get(messageId) === lock) {
+      processingAarReviews.delete(messageId);
+    }
+    release();
+  };
+}
 
 async function removeReaction(reaction, userId) {
   try {
@@ -31,15 +50,22 @@ function registerAarReview(client, { config, permissionPolicy }) {
   client.on(Events.MessageReactionAdd, async (reaction, user) => {
     if (user.bot) return;
 
+    let message = null;
+    let releaseLock = null;
+    let decisionSaved = false;
+
     try {
       if (reaction.partial) reaction = await reaction.fetch();
-      if (reaction.message?.partial) await reaction.message.fetch();
-
-      const message = reaction.message;
+      message = reaction.message;
+      if (message?.partial) message = await message.fetch();
       if (!message?.guild || message.channelId !== config.channels.aarReview) return;
 
       const emoji = reaction.emoji.name;
       if (!['✅', '❌'].includes(emoji)) return;
+
+      // Serialize reactions for one review card without removing a valid officer's
+      // reaction while the first decision is being committed.
+      releaseLock = await acquireReviewLock(message.id);
 
       const member = await message.guild.members.fetch(user.id);
       if (!permissionPolicy.canReviewAar(member)) {
@@ -55,18 +81,48 @@ function registerAarReview(client, { config, permissionPolicy }) {
         return;
       }
 
+      // This lookup only maps the Discord review card to its database ID.
+      // Participant validation and the pending-state check happen atomically
+      // inside reviewAarReport().
       const report = await getAarReportByReviewMessageId(message.id);
-      if (!report || report.status !== 'pending') {
+      if (!report) {
         await removeReaction(reaction, user.id);
         return;
       }
 
       const decision = emoji === '✅' ? 'approved' : 'rejected';
-      const reviewData = await getAarReviewDataByMessageId(message.id);
-      const currentMainRankKeys = {};
+      const result = await reviewAarReport({
+        reportId: Number(report.id),
+        reviewerId: user.id,
+        decision
+      });
 
+      if (!['approved', 'rejected'].includes(result.status)) {
+        if (result.status === 'self_review') {
+          await removeReaction(reaction, user.id);
+          await recordAuditEvent({
+            eventType: 'aar_self_review_blocked',
+            actorUserId: user.id,
+            actorTag: user.tag,
+            commandName: 'aar_review_reaction',
+            details: { reportId: Number(report.id) }
+          });
+        } else if (result.status === 'already_reviewed') {
+          await message.reactions.removeAll().catch(() => {});
+        } else {
+          await removeReaction(reaction, user.id);
+        }
+        return;
+      }
+
+      decisionSaved = true;
+      notifySchedulerWakeup();
+
+      // Everything below this point is follow-up work. The decision and AAR
+      // point ledger have already been committed.
+      const currentMainRankKeys = {};
       if (decision === 'approved') {
-        for (const participantId of reviewData?.participantIds || []) {
+        await Promise.all(result.participantIds.map(async participantId => {
           try {
             const participantMember = await message.guild.members.fetch(participantId);
             currentMainRankKeys[participantId] = resolveMemberRanksFromRoleIds(
@@ -80,51 +136,39 @@ function registerAarReview(client, { config, permissionPolicy }) {
               memberFetchError.message
             );
           }
+        }));
+      }
+
+      let eligiblePromotions = [];
+      if (decision === 'approved') {
+        try {
+          eligiblePromotions = await recordAarPromotionEligibility({
+            reportId: Number(report.id),
+            currentMainRankKeys,
+            pointChanges: result.pointChanges
+          });
+        } catch (error) {
+          console.error('Could not record Battle-Brother eligibility after AAR approval:', error);
         }
-      }
-
-      const result = await reviewAarReport({
-        reportId: Number(report.id),
-        reviewerId: user.id,
-        decision,
-        currentMainRankKeys
-      });
-      if (['approved', 'rejected'].includes(result.status)) notifySchedulerWakeup();
-
-      if (result.status === 'self_review') {
-        await removeReaction(reaction, user.id);
-        await recordAuditEvent({
-          eventType: 'aar_self_review_blocked',
-          actorUserId: user.id,
-          actorTag: user.tag,
-          commandName: 'aar_review_reaction',
-          details: { reportId: Number(report.id) }
-        });
-        return;
-      }
-
-      if (!['approved', 'rejected'].includes(result.status)) {
-        await removeReaction(reaction, user.id);
-        return;
       }
 
       const promotionResults = [];
       if (decision === 'approved') {
         for (const participantId of result.participantIds) {
-          const currentMainRankKey = currentMainRankKeys[participantId] || null;
-          const promotion = await evaluateAutomaticPromotion({
-            userId: participantId,
-            approvedReport: {
-              ...report,
-              reportId: Number(report.id),
-              reviewerId: user.id,
-              rankRoleIds: config.rankRoles,
-              currentMainRankKey
-            }
-          });
-          promotionResults.push(promotion);
-          if (promotion.status === 'promoted') {
-            await syncPendingRankRoles(client, message.guild.id, participantId);
+          try {
+            const promotion = await evaluateAutomaticPromotion({
+              userId: participantId,
+              approvedReport: {
+                ...report,
+                reportId: Number(report.id),
+                reviewerId: user.id,
+                rankRoleIds: config.rankRoles,
+                currentMainRankKey: currentMainRankKeys[participantId] || null
+              }
+            });
+            promotionResults.push({ userId: participantId, ...promotion });
+          } catch (error) {
+            console.error(`Automatic promotion evaluation failed for AAR participant ${participantId}:`, error);
           }
         }
       }
@@ -137,7 +181,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
       const pointLines = (result.pointChanges || []).map(change =>
         `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} AAR Points)`
       );
-      const eligibilityLines = (result.eligiblePromotions || []).map(item =>
+      const eligibilityLines = eligiblePromotions.map(item =>
         `<@${item.userId}> is eligible for **Battle-Brother promotion**. **NCO or High Officer assistance is requested**.`
       );
       const reviewResult = decision === 'approved'
@@ -157,6 +201,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
           ].join('\n');
 
       try {
+        const reviewData = await getAarReviewDataByMessageId(message.id);
         const evidence = reviewData?.evidence || [];
         if (
           evidence.length < 1 || evidence.length > 6 ||
@@ -177,9 +222,12 @@ function registerAarReview(client, { config, permissionPolicy }) {
           attachments: evidence.map(file => ({ id: file.id })),
           allowedMentions: { parse: [] }
         });
-        await message.reactions.removeAll().catch(() => {});
       } catch (editError) {
         console.error(`Could not update AAR #${report.id} review card after decision:`, editError);
+      } finally {
+        await message.reactions.removeAll().catch(error => {
+          console.error('Could not remove final AAR review reactions:', error);
+        });
       }
 
       if (decision === 'approved') {
@@ -189,8 +237,24 @@ function registerAarReview(client, { config, permissionPolicy }) {
           console.error('Could not refresh leaderboard after AAR approval:', error);
         }
       }
+
+      // Keep existing automatic rank progression, but synchronize Discord roles
+      // only after the decision card has been updated and its reactions cleared.
+      for (const promotion of promotionResults) {
+        if (promotion.status !== 'promoted') continue;
+        try {
+          await syncPendingRankRoles(client, message.guild.id, promotion.userId);
+        } catch (error) {
+          console.error(`Could not synchronize promoted rank roles for ${promotion.userId}:`, error);
+        }
+      }
     } catch (error) {
       console.error('AAR review reaction could not be processed:', error);
+      if (decisionSaved && message) {
+        await message.reactions.removeAll().catch(() => {});
+      }
+    } finally {
+      releaseLock?.();
     }
   });
 }
