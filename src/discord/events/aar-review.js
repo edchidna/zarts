@@ -248,16 +248,21 @@ function registerAarReview(client, { config, permissionPolicy }) {
           }
         }
 
-        // Preserve the final promotion/eligibility information on the same
-        // report card after the automatic progression work has completed.
-        try {
-          await updateReviewCard(buildReviewResult({
-            includePromotionDetails: true,
-            eligiblePromotions,
-            promotionResults
-          }));
-        } catch (editError) {
-          console.error(`Could not update final promotion details on AAR #${report.id} review card:`, editError);
+        // Only edit the card a second time when promotion information needs
+        // to be added; ordinary approvals need no redundant Discord API call.
+        const hasPromotionCardDetails = eligiblePromotions.length > 0 || promotionResults.some(item =>
+          item.status === 'promoted' && item.newRankKey === 'proven_warrior'
+        );
+        if (hasPromotionCardDetails) {
+          try {
+            await updateReviewCard(buildReviewResult({
+              includePromotionDetails: true,
+              eligiblePromotions,
+              promotionResults
+            }));
+          } catch (editError) {
+            console.error(`Could not update final promotion details on AAR #${report.id} review card:`, editError);
+          }
         }
       }
 
