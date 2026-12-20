@@ -10,7 +10,6 @@ const {
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { evaluateAutomaticPromotion } = require('../../database/repositories/rank-progression');
 const { syncPendingRankRoles } = require('../../features/ranks/role-sync');
-const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 const { buildAarReviewCard } = require('../review-cards');
 const { resolveMemberRanksFromRoleIds } = require('../../features/ranks/ranks');
 const { notifySchedulerWakeup } = require('../../jobs/scheduler-wakeup');
@@ -118,8 +117,85 @@ function registerAarReview(client, { config, permissionPolicy }) {
       decisionSaved = true;
       notifySchedulerWakeup();
 
-      // Everything below this point is follow-up work. The decision and AAR
-      // point ledger have already been committed.
+      // The decision and AAR point ledger are committed. Update the review card
+      // immediately so moderators do not wait for promotion processing.
+      const reviewedAt = Math.floor(Date.now() / 1000);
+      const pointLines = (result.pointChanges || []).map(change =>
+        `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} AAR Points)`
+      );
+
+      let reviewData = null;
+      let reviewDataLoaded = false;
+      async function updateReviewCard(reviewResult) {
+        if (!reviewDataLoaded) {
+          reviewData = await getAarReviewDataByMessageId(message.id);
+          reviewDataLoaded = true;
+        }
+
+        const evidence = reviewData?.evidence || [];
+        if (
+          evidence.length < 1 || evidence.length > 6 ||
+          evidence.some(file => !file.id || !file.name || !file.url)
+        ) {
+          throw new Error(`AAR #${report.id} has incomplete archived evidence metadata.`);
+        }
+
+        const card = buildAarReviewCard({
+          report: reviewData || report,
+          participantIds: reviewData?.participantIds || result.participantIds,
+          evidence,
+          status: decision,
+          reviewResult
+        });
+        await message.edit({
+          flags: MessageFlags.IsComponentsV2,
+          components: [card],
+          attachments: evidence.map(file => ({ id: file.id })),
+          allowedMentions: { parse: [] }
+        });
+      }
+
+      function buildReviewResult({ includePromotionDetails = false, eligiblePromotions = [], promotionResults = [] } = {}) {
+        const promotionText = includePromotionDetails && promotionResults.some(item =>
+          item.status === 'promoted' && item.newRankKey === 'proven_warrior'
+        )
+          ? '\\n**Rank progression:** Eligible to undertake the Veteran Trial.'
+          : '';
+        const eligibilityLines = includePromotionDetails
+          ? eligiblePromotions.map(item =>
+              `<@${item.userId}> is eligible for **Battle-Brother promotion**. **NCO or High Officer assistance is requested**.`
+            )
+          : [];
+
+        return decision === 'approved'
+          ? [
+              `**Decision:** APPROVED`,
+              `**Reviewer:** <@${user.id}>`,
+              `**Reviewed:** <t:${reviewedAt}:F>`,
+              pointLines.join('\\n') || 'No AAR Points were awarded.',
+              promotionText.trim(),
+              ...eligibilityLines
+            ].filter(Boolean).join('\\n')
+          : [
+              `**Decision:** REJECTED`,
+              `**Reviewer:** <@${user.id}>`,
+              `**Reviewed:** <t:${reviewedAt}:F>`,
+              'No AAR Points were awarded.'
+            ].join('\\n');
+      }
+
+      try {
+        await updateReviewCard(buildReviewResult());
+      } catch (editError) {
+        console.error(`Could not update AAR #${report.id} review card after decision:`, editError);
+      } finally {
+        await message.reactions.removeAll().catch(error => {
+          console.error('Could not remove final AAR review reactions:', error);
+        });
+      }
+
+      // Promotion work remains automatic, but now runs after the moderator has
+      // already received the approved/rejected report-card update.
       const currentMainRankKeys = {};
       if (decision === 'approved') {
         await Promise.all(result.participantIds.map(async participantId => {
@@ -171,75 +247,21 @@ function registerAarReview(client, { config, permissionPolicy }) {
             console.error(`Automatic promotion evaluation failed for AAR participant ${participantId}:`, error);
           }
         }
-      }
 
-      const promotionText = promotionResults.some(item =>
-        item.status === 'promoted' && item.newRankKey === 'proven_warrior'
-      )
-        ? '\n**Rank progression:** Eligible to undertake the Veteran Trial.'
-        : '';
-      const pointLines = (result.pointChanges || []).map(change =>
-        `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} AAR Points)`
-      );
-      const eligibilityLines = eligiblePromotions.map(item =>
-        `<@${item.userId}> is eligible for **Battle-Brother promotion**. **NCO or High Officer assistance is requested**.`
-      );
-      const reviewResult = decision === 'approved'
-        ? [
-            `**Decision:** APPROVED`,
-            `**Reviewer:** <@${user.id}>`,
-            `**Reviewed:** <t:${Math.floor(Date.now() / 1000)}:F>`,
-            pointLines.join('\n') || 'No AAR Points were awarded.',
-            promotionText.trim(),
-            ...eligibilityLines
-          ].filter(Boolean).join('\n')
-        : [
-            `**Decision:** REJECTED`,
-            `**Reviewer:** <@${user.id}>`,
-            `**Reviewed:** <t:${Math.floor(Date.now() / 1000)}:F>`,
-            'No AAR Points were awarded.'
-          ].join('\n');
-
-      try {
-        const reviewData = await getAarReviewDataByMessageId(message.id);
-        const evidence = reviewData?.evidence || [];
-        if (
-          evidence.length < 1 || evidence.length > 6 ||
-          evidence.some(file => !file.id || !file.name || !file.url)
-        ) {
-          throw new Error(`AAR #${report.id} has incomplete archived evidence metadata.`);
-        }
-        const card = buildAarReviewCard({
-          report: reviewData || report,
-          participantIds: reviewData?.participantIds || result.participantIds,
-          evidence,
-          status: decision,
-          reviewResult
-        });
-        await message.edit({
-          flags: MessageFlags.IsComponentsV2,
-          components: [card],
-          attachments: evidence.map(file => ({ id: file.id })),
-          allowedMentions: { parse: [] }
-        });
-      } catch (editError) {
-        console.error(`Could not update AAR #${report.id} review card after decision:`, editError);
-      } finally {
-        await message.reactions.removeAll().catch(error => {
-          console.error('Could not remove final AAR review reactions:', error);
-        });
-      }
-
-      if (decision === 'approved') {
+        // Preserve the final promotion/eligibility information on the same
+        // report card after the automatic progression work has completed.
         try {
-          await refreshLeaderboard(client, config);
-        } catch (error) {
-          console.error('Could not refresh leaderboard after AAR approval:', error);
+          await updateReviewCard(buildReviewResult({
+            includePromotionDetails: true,
+            eligiblePromotions,
+            promotionResults
+          }));
+        } catch (editError) {
+          console.error(`Could not update final promotion details on AAR #${report.id} review card:`, editError);
         }
       }
 
-      // Keep existing automatic rank progression, but synchronize Discord roles
-      // only after the decision card has been updated and its reactions cleared.
+      // Synchronize Discord roles only after promotion records are committed.
       for (const promotion of promotionResults) {
         if (promotion.status !== 'promoted') continue;
         try {
