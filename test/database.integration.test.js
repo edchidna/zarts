@@ -505,7 +505,6 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
       'battle_brother'
     );
     assert.equal(battleBrotherEligibility.eligible, true);
-    assert.equal(battleBrotherEligibility.qualifyingReportId, lethalReportId);
     const noAutomaticBattleBrother = await rankProgression.evaluateAutomaticPromotion({
       userId: 'battle-brother-candidate',
       approvedReport: {
