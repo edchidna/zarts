@@ -1169,13 +1169,21 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
         submissionId: trialId,
         reviewerId: trialKey === 'trial_1' ? 'submitter' : 'reviewer',
         decision: 'approved',
-        roleIds,
-        approverRankName: 'High Officer',
-        brotherhoodMemberRoleStatuses: { 'neophyte-brother': false }
+        deferNeophytePostReview: true
       });
       assert.equal(trialReview.status, 'approved');
+
+      const neophyteFinalization = await trials.finalizeNeophyteTrialApproval({
+        submissionId: trialId,
+        reviewerId: trialKey === 'trial_1' ? 'submitter' : 'reviewer',
+        roleIds,
+        approverRankName: 'High Officer',
+        brotherhoodMemberRoleStatuses: { 'neophyte-brother': false },
+        completerNeophyteRoleStatuses: { 'neophyte-test': true }
+      });
+      assert.equal(neophyteFinalization.status, 'finalized');
       if (trialKey === 'trial_3') {
-        assert.deepEqual(trialReview.graduatedUserIds, ['neophyte-test']);
+        assert.deepEqual(neophyteFinalization.graduatedUserIds, ['neophyte-test']);
       }
     }
     assert.equal(await getMemberAarPoints('neophyte-brother'), 6);
