@@ -307,6 +307,65 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
   });
 }
 
+
+async function recordAarPromotionEligibility({ reportId, currentMainRankKeys = {}, pointChanges = [] }) {
+  if (!Number.isInteger(Number(reportId))) {
+    throw new TypeError('A valid AAR report ID is required.');
+  }
+
+  return withTransaction(async tx => {
+    const reportResult = await tx.execute({
+      sql: 'SELECT * FROM aar_reports WHERE id = ? AND status = ?',
+      args: [Number(reportId), 'approved']
+    });
+    const report = reportResult.rows[0];
+    if (
+      !report ||
+      report.game_mode !== 'operations' ||
+      !['Lethal', 'Absolute'].includes(report.difficulty)
+    ) {
+      return [];
+    }
+
+    const participantResult = await tx.execute({
+      sql: 'SELECT user_id FROM aar_participants WHERE report_id = ?',
+      args: [Number(reportId)]
+    });
+    const eligiblePromotions = [];
+
+    for (const row of participantResult.rows) {
+      const userId = String(row.user_id);
+      if (currentMainRankKeys[userId] !== 'scout') continue;
+
+      const memberResult = await tx.execute({
+        sql: "SELECT user_id FROM members WHERE user_id = ? AND membership_status = 'active'",
+        args: [userId]
+      });
+      if (memberResult.rows.length === 0) continue;
+
+      const previousPoints = Number(
+        pointChanges.find(change => String(change.userId) === userId)?.previousTotal || 0
+      );
+      if (previousPoints < 50) continue;
+
+      await tx.execute({
+        sql: `INSERT OR IGNORE INTO promotion_eligibility
+                (user_id, rank_key, qualifying_report_id)
+              VALUES (?, 'battle_brother', ?)`,
+        args: [userId, Number(reportId)]
+      });
+
+      eligiblePromotions.push({
+        userId,
+        qualifyingReportId: Number(reportId),
+        pointsBeforeReport: previousPoints
+      });
+    }
+
+    return eligiblePromotions;
+  });
+}
+
 module.exports = {
   createAarReport,
   getAarReportByReviewMessageId,
@@ -315,5 +374,6 @@ module.exports = {
   attachAarOverviewReference,
   attachAarReviewReferences,
   reviewAarReport,
+  recordAarPromotionEligibility,
   normalizeParticipants
 };
