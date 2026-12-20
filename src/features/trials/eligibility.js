@@ -232,17 +232,7 @@ async function checkPromotionEligibility(userId, targetRankKey, roleContext = nu
   const officerRankKey = currentRanks ? (currentRanks.officerRankKey || 'none') : (member.officer_rank_key || 'none');
 
   if (targetRankKey === 'battle_brother') {
-    const eligibilityResult = await execute({
-      sql: `SELECT qualifying_report_id, eligible_at
-            FROM promotion_eligibility
-            WHERE user_id = ? AND rank_key = 'battle_brother'`,
-      args: [userId]
-    });
-    const eligibilityRecord = eligibilityResult.rows[0] || null;
-    const eligible =
-      mainRankKey === 'scout' &&
-      member.points >= 50 &&
-      Boolean(eligibilityRecord);
+    const eligible = mainRankKey === 'scout' && member.points >= 50;
 
     return {
       eligible,
@@ -251,12 +241,9 @@ async function checkPromotionEligibility(userId, targetRankKey, roleContext = nu
       requiredRank: 'scout',
       currentPoints: member.points,
       requiredPoints: 50,
-      qualifyingReportId: eligibilityRecord
-        ? Number(eligibilityRecord.qualifying_report_id)
-        : null,
       reason: eligible
         ? null
-        : 'Requires Scout rank, at least 50 AAR Points, and an approved Lethal or Absolute Operations report after reaching the threshold.'
+        : 'Requires Scout rank and at least 50 AAR Points.'
     };
   }
 
