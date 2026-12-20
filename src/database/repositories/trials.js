@@ -254,7 +254,8 @@ async function reviewTrialSubmission({
   roleIds = {},
   approverRankName = null,
   brotherhoodMemberRoleStatuses = {},
-  completerNeophyteRoleStatuses = null
+  completerNeophyteRoleStatuses = null,
+  deferNeophytePostReview = false
 }) {
   if (!Number.isInteger(Number(submissionId)) || !reviewerId) {
     throw new TypeError('A valid Trial submission ID and reviewer are required.');
@@ -301,7 +302,7 @@ async function reviewTrialSubmission({
     const brotherhoodMembers = submission.trial_system === 'neophyte'
       ? members.filter(member => member.isBrotherhoodMember)
       : [];
-    if (decision === 'approved' && submission.trial_system === 'neophyte') {
+    if (decision === 'approved' && submission.trial_system === 'neophyte' && !deferNeophytePostReview) {
       const suppliedRoleIds = Object.keys(brotherhoodMemberRoleStatuses || {});
       for (const brother of brotherhoodMembers) {
         if (typeof brotherhoodMemberRoleStatuses[brother.userId] !== 'boolean') {
@@ -370,7 +371,7 @@ async function reviewTrialSubmission({
           submitterProgressAdded = true;
         }
 
-        if (submission.trial_system === 'neophyte') {
+        if (submission.trial_system === 'neophyte' && !deferNeophytePostReview) {
           const progressResult = await tx.execute({
             sql: `
               SELECT COUNT(DISTINCT trial_key) AS completed
@@ -445,7 +446,7 @@ async function reviewTrialSubmission({
 
     let pointChange = null;
     const pointChanges = [];
-    if (decision === 'approved' && submission.trial_system === 'neophyte') {
+    if (decision === 'approved' && submission.trial_system === 'neophyte' && !deferNeophytePostReview) {
       for (const brother of brotherhoodMembers) {
         const hasNeophyteRole = brotherhoodMemberRoleStatuses[brother.userId];
         const points = hasNeophyteRole ? 0 : 2;
@@ -536,6 +537,159 @@ async function reviewTrialSubmission({
   });
 }
 
+
+async function finalizeNeophyteTrialApproval({
+  submissionId,
+  reviewerId,
+  roleIds = {},
+  approverRankName = null,
+  brotherhoodMemberRoleStatuses = {},
+  completerNeophyteRoleStatuses = {}
+}) {
+  if (!Number.isInteger(Number(submissionId)) || !reviewerId) {
+    throw new TypeError('A valid Trial submission ID and reviewer are required.');
+  }
+
+  return withTransaction(async tx => {
+    const submissionResult = await tx.execute({
+      sql: 'SELECT * FROM trial_submissions WHERE id = ?',
+      args: [Number(submissionId)]
+    });
+    const submission = submissionResult.rows[0];
+    if (!submission) return { status: 'not_found', graduatedUserIds: [], pointChanges: [] };
+    if (submission.trial_system !== 'neophyte') {
+      return { status: 'not_neophyte', graduatedUserIds: [], pointChanges: [] };
+    }
+    if (submission.status !== 'approved' || String(submission.reviewer_id) !== String(reviewerId)) {
+      return { status: 'not_approved', graduatedUserIds: [], pointChanges: [] };
+    }
+
+    const membersResult = await tx.execute({
+      sql: `
+        SELECT user_id, is_completer, is_brotherhood_member
+        FROM trial_submission_members
+        WHERE submission_id = ?
+      `,
+      args: [Number(submissionId)]
+    });
+    const members = membersResult.rows.map(row => ({
+      userId: String(row.user_id),
+      isCompleter: Number(row.is_completer) === 1,
+      isBrotherhoodMember: Number(row.is_brotherhood_member) === 1
+    }));
+    const completers = members.filter(member => member.isCompleter);
+    const brotherhoodMembers = members.filter(member => member.isBrotherhoodMember);
+
+    for (const brother of brotherhoodMembers) {
+      if (!Object.hasOwn(brotherhoodMemberRoleStatuses, brother.userId) ||
+          ![true, false, null].includes(brotherhoodMemberRoleStatuses[brother.userId])) {
+        throw new TypeError(`Current Neophyte role status is missing for Brotherhood Member ${brother.userId}.`);
+      }
+    }
+    for (const completer of completers) {
+      if (!Object.hasOwn(completerNeophyteRoleStatuses, completer.userId) ||
+          ![true, false, null].includes(completerNeophyteRoleStatuses[completer.userId])) {
+        throw new TypeError(`Current Neophyte role status is missing for Trial Completer ${completer.userId}.`);
+      }
+    }
+
+    const graduatedUserIds = [];
+    for (const completer of completers) {
+      if (completerNeophyteRoleStatuses[completer.userId] !== true) continue;
+
+      const progressResult = await tx.execute({
+        sql: `
+          SELECT COUNT(DISTINCT trial_key) AS completed
+          FROM trial_progress
+          WHERE user_id = ? AND trial_system = 'neophyte'
+        `,
+        args: [completer.userId]
+      });
+      if (Number(progressResult.rows[0]?.completed || 0) < 3) continue;
+
+      const graduation = await tx.execute({
+        sql: `
+          INSERT INTO neophyte_graduations
+            (user_id, third_trial_submission_id, approving_officer_id, approving_officer_rank)
+          VALUES (?, ?, ?, ?)
+          ON CONFLICT(user_id) DO NOTHING
+        `,
+        args: [completer.userId, Number(submissionId), reviewerId, approverRankName]
+      });
+      if (Number(graduation.rowsAffected || 0) !== 1) continue;
+
+      await tx.execute({
+        sql: `
+          UPDATE members
+          SET main_rank_key = 'scout', updated_at = CURRENT_TIMESTAMP
+          WHERE user_id = ?
+        `,
+        args: [completer.userId]
+      });
+      await tx.execute({
+        sql: `
+          INSERT INTO promotion_history
+            (user_id, previous_rank_key, new_rank_key, actor_user_id, reason)
+          VALUES (?, 'neophyte', 'scout', ?, 'Graduated after all three Neophyte Trials')
+        `,
+        args: [completer.userId, reviewerId]
+      });
+
+      const graduationRoleActions = [
+        { roleId: roleIds.scout, actionType: 'add', reason: 'Neophyte graduation' },
+        { roleId: roleIds.whiteScars, actionType: 'add', reason: 'Neophyte graduation' },
+        { roleId: roleIds.windspeaker, actionType: 'add', reason: 'Neophyte graduation' },
+        { roleId: roleIds.neophyte, actionType: 'remove', reason: 'Neophyte graduation' }
+      ].filter(action => action.roleId);
+
+      for (const action of graduationRoleActions) {
+        await tx.execute({
+          sql: `
+            INSERT INTO role_reconciliation_actions
+              (user_id, role_id, action_type, reason)
+            VALUES (?, ?, ?, ?)
+            ON CONFLICT(user_id, role_id, action_type, reason) DO NOTHING
+          `,
+          args: [completer.userId, action.roleId, action.actionType, action.reason]
+        });
+      }
+
+      graduatedUserIds.push(completer.userId);
+    }
+
+    const pointChanges = [];
+    for (const brother of brotherhoodMembers) {
+      const hasNeophyteRole = brotherhoodMemberRoleStatuses[brother.userId];
+      const points = hasNeophyteRole === false ? 2 : 0;
+      const previousResult = await tx.execute({
+        sql: 'SELECT COALESCE(SUM(points), 0) AS total FROM aar_point_ledger WHERE user_id = ?',
+        args: [brother.userId]
+      });
+      const previousTotal = Number(previousResult.rows[0]?.total || 0);
+      const inserted = points > 0
+        ? await addPointLedgerEntry(tx, {
+            userId: brother.userId,
+            sourceType: 'trial_submission',
+            sourceId: submissionId,
+            points,
+            reason: `Approved Neophyte Trial #${submissionId} — Brotherhood Member reward`,
+            actorUserId: reviewerId
+          })
+        : false;
+      const awardedPoints = inserted ? points : 0;
+      pointChanges.push({
+        userId: brother.userId,
+        previousTotal,
+        awardedPoints,
+        newTotal: previousTotal + awardedPoints,
+        hasNeophyteRoleAtReview: hasNeophyteRole
+      });
+    }
+
+    return { status: 'finalized', graduatedUserIds, pointChanges };
+  });
+}
+
 module.exports = {
   createTrialSubmission,
   getPendingTrialSubmissionForCompleter,
@@ -544,5 +698,6 @@ module.exports = {
   getTrialReviewDataByMessageId,
   updateTrialEvidenceArchive,
   attachTrialReviewReferences,
-  reviewTrialSubmission
+  reviewTrialSubmission,
+  finalizeNeophyteTrialApproval
 };
