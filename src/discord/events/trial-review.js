@@ -4,7 +4,8 @@ const { Events, MessageFlags } = require('discord.js');
 const {
   getTrialSubmissionByMessageId,
   getTrialReviewDataByMessageId,
-  reviewTrialSubmission
+  reviewTrialSubmission,
+  finalizeNeophyteTrialApproval
 } = require('../../database/repositories/trials');
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
@@ -15,7 +16,23 @@ const { getTrialKeys } = require('../../features/trials/eligibility');
 const { buildTrialReviewCard, formatPoints } = require('../review-cards');
 const { refreshLeaderboard } = require('../../features/leaderboard/refresh');
 
-const processingTrialReviews = new Set();
+const processingTrialReviews = new Map();
+
+async function acquireReviewLock(messageId) {
+  const previous = processingTrialReviews.get(messageId);
+  if (previous) await previous;
+
+  let release;
+  const lock = new Promise(resolve => { release = resolve; });
+  processingTrialReviews.set(messageId, lock);
+
+  return () => {
+    if (processingTrialReviews.get(messageId) === lock) {
+      processingTrialReviews.delete(messageId);
+    }
+    release();
+  };
+}
 
 function getReviewChannelId(config, trialSystem) {
   return trialSystem === 'neophyte'
@@ -48,13 +65,27 @@ function parseIds(value) {
   }
 }
 
+async function fetchNeophyteRoleStatus(guild, userId, roleId, label) {
+  try {
+    const member = await guild.members.fetch(userId);
+    return Boolean(roleId && member.roles.cache.has(roleId));
+  } catch (error) {
+    console.warn(
+      `Could not verify the Neophyte role for ${label} ${userId}; role-dependent reward/graduation will be withheld.`,
+      error.message
+    );
+    return null;
+  }
+}
+
 function registerTrialReview(client, { config, permissionPolicy }) {
   client.on(Events.MessageReactionAdd, async (reaction, user) => {
     if (user.bot) return;
 
     let resolvedReaction = reaction;
-    let message;
-    let lockAcquired = false;
+    let message = null;
+    let releaseLock = null;
+    let decisionCommitted = false;
 
     try {
       if (resolvedReaction.partial) resolvedReaction = await resolvedReaction.fetch();
@@ -77,12 +108,9 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         return;
       }
 
-      if (processingTrialReviews.has(message.id)) {
-        await resolvedReaction.users.remove(user.id).catch(() => {});
-        return;
-      }
-      processingTrialReviews.add(message.id);
-      lockAcquired = true;
+      // Serialize one review card at a time. A second officer's valid reaction
+      // stays in place while the first decision is being committed and rendered.
+      releaseLock = await acquireReviewLock(message.id);
 
       const reviewer = await message.guild.members.fetch(user.id);
       if (!canReviewSubmission(permissionPolicy, reviewer, submission)) {
@@ -98,40 +126,27 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         return;
       }
 
-      const decision = emoji === '✅' ? 'approved' : 'rejected';
-      const brotherhoodMemberIds = parseIds(submission.brotherhood_member_ids_json);
-      const completerIdsForReview = parseIds(submission.completers_json);
-      const brotherhoodMemberRoleStatuses = {};
-      const completerNeophyteRoleStatuses = {};
-
-      if (decision === 'approved' && submission.trial_system === 'neophyte') {
-        for (const userId of completerIdsForReview) {
-          const completer = await message.guild.members.fetch(userId);
-          completerNeophyteRoleStatuses[userId] = Boolean(
-            config.rankRoles.neophyte &&
-            completer.roles.cache.has(config.rankRoles.neophyte)
-          );
-        }
-        for (const userId of brotherhoodMemberIds) {
-          const brotherhoodMember = await message.guild.members.fetch(userId);
-          brotherhoodMemberRoleStatuses[userId] = Boolean(
-            config.rankRoles.neophyte &&
-            brotherhoodMember.roles.cache.has(config.rankRoles.neophyte)
-          );
-        }
+      const participantIds = parseIds(submission.participants_json);
+      if (participantIds.includes(String(user.id))) {
+        await resolvedReaction.users.remove(user.id).catch(() => {});
+        await recordAuditEvent({
+          eventType: 'trial_self_review_blocked',
+          actorUserId: user.id,
+          actorTag: user.tag,
+          commandName: 'trial_review_reaction',
+          details: { submissionId: Number(submission.id), decision: emoji }
+        });
+        return;
       }
 
+      const decision = emoji === '✅' ? 'approved' : 'rejected';
       const result = await reviewTrialSubmission({
         submissionId: Number(submission.id),
         reviewerId: user.id,
         decision,
         roleIds: config.rankRoles,
         approverRankName: getSignerRank(reviewer, config),
-        brotherhoodMemberRoleStatuses,
-        completerNeophyteRoleStatuses:
-          decision === 'approved' && submission.trial_system === 'neophyte'
-            ? completerNeophyteRoleStatuses
-            : null
+        deferNeophytePostReview: submission.trial_system === 'neophyte'
       });
 
       if (result.status === 'self_review') {
@@ -147,10 +162,163 @@ function registerTrialReview(client, { config, permissionPolicy }) {
       }
 
       if (!['approved', 'rejected'].includes(result.status)) {
-        await resolvedReaction.users.remove(user.id).catch(() => {});
+        if (result.status === 'already_reviewed') {
+          await message.reactions.removeAll().catch(() => {});
+        } else {
+          await resolvedReaction.users.remove(user.id).catch(() => {});
+        }
         return;
       }
 
+      decisionCommitted = true;
+
+      // Neophyte role checks, rewards and graduation are follow-up work. The
+      // approval/rejection and trial progression have already been committed.
+      if (decision === 'approved' && submission.trial_system === 'neophyte') {
+        const brotherhoodMemberIds = parseIds(submission.brotherhood_member_ids_json);
+        const completerIdsForReview = parseIds(submission.completers_json);
+        const roleChecks = await Promise.all([
+          ...completerIdsForReview.map(async userId => [
+            'completer',
+            userId,
+            await fetchNeophyteRoleStatus(
+              message.guild,
+              userId,
+              config.rankRoles.neophyte,
+              'Trial Completer'
+            )
+          ]),
+          ...brotherhoodMemberIds.map(async userId => [
+            'brotherhood',
+            userId,
+            await fetchNeophyteRoleStatus(
+              message.guild,
+              userId,
+              config.rankRoles.neophyte,
+              'Brotherhood Member'
+            )
+          ])
+        ]);
+
+        const completerNeophyteRoleStatuses = {};
+        const brotherhoodMemberRoleStatuses = {};
+        for (const [type, userId, status] of roleChecks) {
+          if (type === 'completer') completerNeophyteRoleStatuses[userId] = status;
+          else brotherhoodMemberRoleStatuses[userId] = status;
+        }
+
+        try {
+          const finalization = await finalizeNeophyteTrialApproval({
+            submissionId: Number(submission.id),
+            reviewerId: user.id,
+            roleIds: config.rankRoles,
+            approverRankName: getSignerRank(reviewer, config),
+            brotherhoodMemberRoleStatuses,
+            completerNeophyteRoleStatuses
+          });
+          if (finalization.status === 'finalized') {
+            result.graduatedUserIds = finalization.graduatedUserIds;
+            result.pointChanges = finalization.pointChanges;
+          } else {
+            console.warn(
+              `Neophyte Trial #${submission.id} was approved, but post-review finalization returned ${finalization.status}.`
+            );
+            result.graduatedUserIds = [];
+            result.pointChanges = [];
+          }
+        } catch (error) {
+          console.error(
+            `Neophyte Trial #${submission.id} was approved, but role-dependent follow-up processing failed:`,
+            error
+          );
+          result.graduatedUserIds = [];
+          result.pointChanges = [];
+        }
+      }
+
+      const completerIds = parseIds(submission.completers_json);
+      const completerProgress = {};
+      if (submission.trial_system === 'neophyte') {
+        const progress = await Promise.all(completerIds.map(async userId => [
+          userId,
+          (await getTrialKeys(userId, 'neophyte')).size
+        ]));
+        for (const [userId, completed] of progress) completerProgress[userId] = completed;
+      }
+
+      const resultSections = [
+        `**Decision:** ${decision.toUpperCase()}`,
+        `**Reviewer:** <@${user.id}>`,
+        `**Reviewed:** <t:${Math.floor(Date.now() / 1000)}:F>`
+      ];
+
+      if (decision === 'approved') {
+        if (submission.trial_system === 'neophyte') {
+          const progressionLines = completerIds.map(userId => {
+            const graduated = (result.graduatedUserIds || []).includes(userId);
+            return `<@${userId}>: **${completerProgress[userId]}/3 Trials completed**${graduated ? ' • **GRADUATED**' : ''}`;
+          });
+          resultSections.push(
+            `**Trial Progression Awarded**\n${progressionLines.join('\n')}`
+          );
+
+          const rewardLines = (result.pointChanges || []).map(change =>
+            `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} Saga Points)${change.hasNeophyteRoleAtReview === true ? ' — still holds Neophyte role; no reward' : change.hasNeophyteRoleAtReview === null ? ' — Neophyte role could not be verified; no reward' : ''}`
+          );
+          if (rewardLines.length) {
+            resultSections.push(`**Brotherhood Member Rewards**\n${rewardLines.join('\n')}`);
+          }
+        } else {
+          resultSections.push('**Trial Progression:** Approved Trial credit recorded for the applicant.');
+          if (result.pointChange) {
+            const change = result.pointChange;
+            resultSections.push(
+              `**AAR Points Awarded**\n<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} AAR Points)`
+            );
+          }
+        }
+      } else {
+        resultSections.push('No Trial progression or points were awarded.');
+      }
+
+      try {
+        const reviewData = await getTrialReviewDataByMessageId(message.id);
+        const evidence = reviewData?.evidence || [];
+        if (
+          evidence.length < 1 || evidence.length > 6 ||
+          evidence.some(file => !file.id || !file.name || !file.url)
+        ) {
+          throw new Error(`Trial #${submission.id} has incomplete archived evidence metadata.`);
+        }
+        const card = buildTrialReviewCard({
+          submission,
+          completerIds,
+          participantIds,
+          brotherhoodMemberIds: submission.trial_system === 'neophyte'
+            ? parseIds(submission.brotherhood_member_ids_json)
+            : participantIds.filter(id => !completerIds.includes(id)),
+          evidence,
+          status: decision,
+          reviewResult: resultSections.join('\n\n'),
+          completerProgress
+        });
+
+        await message.edit({
+          flags: MessageFlags.IsComponentsV2,
+          components: [card],
+          attachments: evidence.map(file => ({ id: file.id })),
+          allowedMentions: { parse: [] }
+        });
+      } catch (editError) {
+        console.error(`Could not update Trial #${submission.id} review card after decision:`, editError);
+      } finally {
+        await message.reactions.removeAll().catch(error => {
+          console.error('Could not remove final Trial review reactions:', error);
+        });
+      }
+
+      // Leaderboard refresh and Neophyte Discord role synchronization are
+      // follow-up actions after the review card is finalized.
       if (
         decision === 'approved' &&
         (Number(submission.points_per_applicant) > 0 ||
@@ -210,88 +378,15 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         }
         await publishPendingGraduationDecrees(client, config);
       }
-
-      const completerIds = parseIds(submission.completers_json);
-      const participantIds = parseIds(submission.participants_json);
-      const completerProgress = {};
-      if (submission.trial_system === 'neophyte') {
-        for (const userId of completerIds) {
-          completerProgress[userId] = (await getTrialKeys(userId, 'neophyte')).size;
-        }
-      }
-
-      const resultSections = [
-        `**Decision:** ${decision.toUpperCase()}`,
-        `**Reviewer:** <@${user.id}>`,
-        `**Reviewed:** <t:${Math.floor(Date.now() / 1000)}:F>`
-      ];
-
-      if (decision === 'approved') {
-        if (submission.trial_system === 'neophyte') {
-          const progressionLines = completerIds.map(userId => {
-            const graduated = (result.graduatedUserIds || []).includes(userId);
-            return `<@${userId}>: **${completerProgress[userId]}/3 Trials completed**${graduated ? ' • **GRADUATED**' : ''}`;
-          });
-          resultSections.push(
-            `**Trial Progression Awarded**\n${progressionLines.join('\n')}`
-          );
-
-          const rewardLines = (result.pointChanges || []).map(change =>
-            `<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} Saga Points)${change.hasNeophyteRoleAtReview ? ' — still holds Neophyte role; no reward' : ''}`
-          );
-          if (rewardLines.length) {
-            resultSections.push(`**Brotherhood Member Rewards**\n${rewardLines.join('\n')}`);
-          }
-        } else {
-          resultSections.push('**Trial Progression:** Approved Trial credit recorded for the applicant.');
-          if (result.pointChange) {
-            const change = result.pointChange;
-            resultSections.push(
-              `**AAR Points Awarded**\n<@${change.userId}>: ${formatPoints(change.previousTotal)} → ${formatPoints(change.newTotal)} (+${formatPoints(change.awardedPoints)} AAR Points)`
-            );
-          }
-        }
-      } else {
-        resultSections.push('No Trial progression or points were awarded.');
-      }
-
-      const reviewData = await getTrialReviewDataByMessageId(message.id);
-      const evidence = reviewData?.evidence || [];
-      if (
-        evidence.length < 1 || evidence.length > 6 ||
-        evidence.some(file => !file.id || !file.name || !file.url)
-      ) {
-        throw new Error(`Trial #${submission.id} has incomplete archived evidence metadata.`);
-      }
-      const card = buildTrialReviewCard({
-        submission,
-        completerIds,
-        participantIds,
-        brotherhoodMemberIds: submission.trial_system === 'neophyte'
-          ? brotherhoodMemberIds
-          : participantIds.filter(id => !completerIds.includes(id)),
-        evidence,
-        status: decision,
-        reviewResult: resultSections.join('\n\n'),
-        completerProgress
-      });
-
-      await message.edit({
-        flags: MessageFlags.IsComponentsV2,
-        components: [card],
-        attachments: evidence.map(file => ({ id: file.id })),
-        allowedMentions: { parse: [] }
-      });
-      await message.reactions.removeAll().catch(error => {
-        console.error('Could not remove final Trial review reactions:', error);
-      });
     } catch (error) {
       console.error('Trial review reaction could not be processed:', error);
-      if (resolvedReaction && user?.id) {
+      if (decisionCommitted && message) {
+        await message.reactions.removeAll().catch(() => {});
+      } else if (resolvedReaction && user?.id) {
         await resolvedReaction.users.remove(user.id).catch(() => {});
       }
     } finally {
-      if (lockAcquired && message) processingTrialReviews.delete(message.id);
+      releaseLock?.();
     }
   });
 }
