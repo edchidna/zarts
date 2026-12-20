@@ -159,7 +159,7 @@ function registerAarReview(client, { config, permissionPolicy }) {
         const promotionText = includePromotionDetails && promotionResults.some(item =>
           item.status === 'promoted' && item.newRankKey === 'proven_warrior'
         )
-          ? '\\n**Rank progression:** Eligible to undertake the Veteran Trial.'
+          ? '\n**Rank progression:** Eligible to undertake the Veteran Trial.'
           : '';
         const eligibilityLines = includePromotionDetails
           ? eligiblePromotions.map(item =>
@@ -172,16 +172,16 @@ function registerAarReview(client, { config, permissionPolicy }) {
               `**Decision:** APPROVED`,
               `**Reviewer:** <@${user.id}>`,
               `**Reviewed:** <t:${reviewedAt}:F>`,
-              pointLines.join('\\n') || 'No AAR Points were awarded.',
+              pointLines.join('\n') || 'No AAR Points were awarded.',
               promotionText.trim(),
               ...eligibilityLines
-            ].filter(Boolean).join('\\n')
+            ].filter(Boolean).join('\n')
           : [
               `**Decision:** REJECTED`,
               `**Reviewer:** <@${user.id}>`,
               `**Reviewed:** <t:${reviewedAt}:F>`,
               'No AAR Points were awarded.'
-            ].join('\\n');
+            ].join('\n');
       }
 
       try {
