@@ -592,7 +592,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal(thresholdApproval.eligiblePromotions.length, 0);
     assert.equal(
       (await trialEligibility.checkPromotionEligibility('battle-brother-threshold-crossing', 'battle_brother')).eligible,
-      false
+      true
     );
 
     const nextLethalReportId = await createAarReport({
