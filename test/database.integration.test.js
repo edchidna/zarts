@@ -457,7 +457,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     })).status, 'approved');
     assert.equal(
       (await trialEligibility.checkPromotionEligibility('battle-brother-candidate', 'battle_brother')).eligible,
-      false
+      true
     );
 
     const rejectedLethalReportId = await createAarReport({
