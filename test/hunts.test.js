@@ -13,9 +13,9 @@ const {
   buildHuntDetails
 } = require('../src/features/hunts/discord');
 
-test('all seven approved White Scars Hunts are configured with their reward roles', () => {
-  assert.equal(HUNT_CHALLENGES.length, 7);
-  assert.equal(getConfiguredChallenges().length, 7);
+test('all fifteen approved White Scars Hunts are configured with their reward roles', () => {
+  assert.equal(HUNT_CHALLENGES.length, 15);
+  assert.equal(getConfiguredChallenges().length, 15);
   assert.equal(getHuntChallenge('the_last_rider').solo, true);
   assert.deepEqual(
     HUNT_CHALLENGES.map(challenge => challenge.rewardRoleId),
@@ -26,7 +26,15 @@ test('all seven approved White Scars Hunts are configured with their reward role
       '1582032693313409105',
       '1582035649131843725',
       '1582036491390165235',
-      '1582036984296382504'
+      '1582036984296382504',
+      '1584459824337526956',
+      '1584459928653922314',
+      '1584460029791314032',
+      '1584460108187050024',
+      '1584460177963221034',
+      '1584460241897005208',
+      '1584460331491795057',
+      '1584460393764618330'
     ]
   );
 });
@@ -41,7 +49,15 @@ test('Hunt challenge names show only the approved names without Hunt numbering',
       'TEMPEST UNBOUND',
       'THE GREAT SLAUGHTER',
       'THE UNYIELDING HORDE',
-      'CRUCIBLE OF BLOOD'
+      'CRUCIBLE OF BLOOD',
+      'Thunder of the Steppe',
+      "The Great Khan's Pursuit",
+      'Wrath of the Storm',
+      'Last Ride of Jaghatai',
+      'The Iron Tempest',
+      'Lightning Advance',
+      'Silent Reaper',
+      'Unbroken Wall'
     ]
   );
   assert.equal(HUNT_CHALLENGES.some(challenge => /^Hunt\s+\d+/i.test(challenge.name)), false);
@@ -94,6 +110,63 @@ test('Hunt scoring uses the approved game-mode point values and Double AAR rules
   }, 1, false), 3);
 });
 
+
+test('new Absolute Stratagems Hunts reuse Stratagems scoring and require a full three-member team', () => {
+  const keys = [
+    'thunder_of_the_steppe',
+    'the_great_khans_pursuit',
+    'wrath_of_the_storm',
+    'last_ride_of_jaghatai',
+    'the_iron_tempest',
+    'lightning_advance',
+    'silent_reaper'
+  ];
+  for (const key of keys) {
+    const challenge = getHuntChallenge(key);
+    assert.equal(challenge.mode, 'stratagems');
+    assert.deepEqual(challenge.scoring, { type: 'stratagems', difficulty: 'Absolute' });
+    assert.equal(challenge.minimumParticipants, 3);
+    const modal = JSON.stringify(createHuntModal(challenge, {
+      submitterId: 'submitter',
+      completerIds: ['submitter'],
+      maxAdditionalParticipants: 2
+    }).toJSON());
+    assert.equal(modal.includes('hunt_gene_seed'), true);
+    assert.equal(modal.includes('hunt_armoury_data'), true);
+    assert.equal(modal.includes('hunt_evidence'), true);
+    assert.equal(modal.includes('hunt_squad'), true);
+  }
+});
+
+test('Unbroken Wall supports true solo Absolute Siege and leaves the 20-wave decision to officers', () => {
+  const challenge = getHuntChallenge('unbroken_wall');
+  assert.equal(challenge.mode, 'siege');
+  assert.equal(challenge.solo, true);
+  assert.deepEqual(challenge.scoring, { type: 'siege', difficulty: 'Absolute' });
+
+  const selector = createHuntCompleterSelector(challenge).toJSON();
+  assert.equal(selector.components[0].max_values, 1);
+
+  const modal = JSON.stringify(createHuntModal(challenge, {
+    submitterId: 'submitter',
+    completerIds: ['submitter'],
+    maxAdditionalParticipants: 0
+  }).toJSON());
+  assert.equal(modal.includes('hunt_waves_completed'), true);
+  assert.equal(modal.includes('hunt_evidence'), true);
+  assert.equal(modal.includes('hunt_squad'), false);
+
+  assert.deepEqual(
+    buildHuntParticipantIds('submitter', ['submitter'], [], challenge),
+    ['submitter']
+  );
+  assert.deepEqual(
+    buildHuntDetails(challenge, { getTextInputValue: () => '5' }),
+    { wavesCompleted: 5 }
+  );
+  assert.equal(calculateHuntPoints(challenge, { wavesCompleted: 20 }, 1, false), 16);
+});
+
 test('Last Rider only permits its four approved solo Operations', () => {
   const challenge = getHuntChallenge('the_last_rider');
   assert.deepEqual(challenge.operationOptions, [
@@ -121,7 +194,7 @@ test('Storm of Bolts and Dance of Blades use their updated damage targets', () =
   );
 });
 
-test('Hunt Challenge Completers use a separate selector with a solo limit for Last Rider', () => {
+test('Hunt Challenge Completers use a separate selector with solo limits for Last Rider and Unbroken Wall', () => {
   const selector = createHuntCompleterSelector(getHuntChallenge('storm_of_bolts'), 'session-token').toJSON();
   assert.equal(selector.components[0].custom_id, 'zarts_hunt_completers:session-token');
   assert.equal(selector.components[0].min_values, 1);
@@ -129,6 +202,9 @@ test('Hunt Challenge Completers use a separate selector with a solo limit for La
 
   const soloSelector = createHuntCompleterSelector(getHuntChallenge('the_last_rider')).toJSON();
   assert.equal(soloSelector.components[0].max_values, 1);
+
+  const soloSiegeSelector = createHuntCompleterSelector(getHuntChallenge('unbroken_wall')).toJSON();
+  assert.equal(soloSiegeSelector.components[0].max_values, 1);
 });
 
 test('Hunt form retains challenge-specific fields and only offers remaining squad capacity', () => {
