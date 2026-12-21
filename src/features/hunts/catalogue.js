@@ -67,8 +67,7 @@ const HUNT_CHALLENGES = Object.freeze([
     mode: 'siege',
     scoring: { type: 'siege', difficulty: 'Absolute' },
     rewardRoleId: '1582036984296382504'
-  }
-  ,
+  },
   {
     key: 'thunder_of_the_steppe',
     name: 'Thunder of the Steppe',
