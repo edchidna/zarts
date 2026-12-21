@@ -69,8 +69,15 @@ function validateChallenge(challenge) {
   if (challenge.mode !== 'pvp' && !challenge.scoring.difficulty) {
     throw new TypeError(`Hunt ${challenge.key} requires a fixed game-mode difficulty.`);
   }
-  if (challenge.solo && challenge.mode !== 'operations') {
-    throw new TypeError('Only an Operations Hunt can be configured as a true solo challenge.');
+  if (challenge.solo && !['operations', 'siege'].includes(challenge.mode)) {
+    throw new TypeError('Only Operations and Siege Hunts can be configured as true solo challenges.');
+  }
+  if (challenge.minimumParticipants !== undefined && (
+    !Number.isInteger(challenge.minimumParticipants) ||
+    challenge.minimumParticipants < 1 ||
+    challenge.minimumParticipants > 3
+  )) {
+    throw new TypeError(`Hunt ${challenge.key} requires a valid minimum participant count.`);
   }
   if (challenge.operationOptions && (
     challenge.mode !== 'operations' ||
@@ -310,7 +317,7 @@ function buildHuntParticipantIds(submitterId, completerIds, additionalParticipan
     throw new RangeError('Select no more than 2 additional Brotherhood Members.');
   }
   if (challenge.solo && (completers.length !== 1 || completers[0] !== submitterId)) {
-    throw new TypeError('The Last Rider is a solo challenge. You must be the only Challenge Completer.');
+    throw new TypeError('This is a solo challenge. You must be the only Challenge Completer.');
   }
 
   const participants = new Set([submitterId, ...completers]);
@@ -402,6 +409,9 @@ async function submitHunt(interaction, config, challenge, workflow) {
       additionalParticipantIds,
       challenge
     );
+    if (challenge.minimumParticipants && participantIds.length < challenge.minimumParticipants) {
+      throw new Error(`This challenge requires a full team of ${challenge.minimumParticipants} participants.`);
+    }
 
     const guildMembers = [];
     for (const userId of participantIds) {
@@ -560,7 +570,7 @@ function registerHuntInteractions(client, config) {
           content:
             `**${challenge.name} — Challenge Completers**\n\n` +
             (challenge.solo
-              ? 'Select yourself only. The Last Rider must have exactly one Challenge Completer: the submitter.\n'
+              ? 'Select yourself only. This is a true solo challenge, so you must be the only Challenge Completer.\n'
               : 'Select everyone who completed this challenge. If you completed it, select yourself too. You are automatically included as a participant either way.\n') +
             'Every Challenge Completer is also a participant. Maximum: 3 unique participants total, including you.',
           components: [createHuntCompleterSelector(challenge, workflow.workflowId)],
