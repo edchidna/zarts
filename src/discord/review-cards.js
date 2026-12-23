@@ -108,13 +108,14 @@ function createCard(title, status, sections, evidence, evidenceTitle, reviewResu
 function buildAarReviewCard({ report, participantIds, evidence, status = 'pending', reviewResult = null }) {
   const details = parseJson(report.details_json);
   const mode = String(report.game_mode || details.mode || 'AAR');
+  const modeKey = mode.toLowerCase();
   const modeLabels = {
     operations: 'Operations',
     stratagems: 'Stratagems',
     siege: 'Siege',
     pvp: 'PVP'
   };
-  const modeLabel = modeLabels[mode.toLowerCase()] || mode;
+  const modeLabel = modeLabels[modeKey] || mode;
   const pointsLabel = status === 'approved'
     ? 'AAR Points Awarded Per Participant'
     : status === 'rejected'
@@ -131,7 +132,39 @@ function buildAarReviewCard({ report, participantIds, evidence, status = 'pendin
     missionLines.push(`**${pointsLabel}:** ${formatPoints(report.points_per_participant)}`);
   };
 
-  if (mode.toLowerCase() === 'operations') {
+  // Pending cards follow Servitor's concise review layout while retaining
+  // Zarts terminology. Approved/rejected cards keep their existing breakdown.
+  if (status === 'pending') {
+    if (modeKey === 'operations') {
+      missionLines.push(`**Operation:** ${displayValue(details.operation || report.operation_name)}`);
+      missionLines.push(`**Difficulty:** ${displayValue(details.difficulty || report.difficulty)}`);
+      missionLines.push(`**Gene Seed:** ${displayValue(details.geneSeed)}`);
+      missionLines.push(`**Armoury Data:** ${displayValue(details.armouryData)}`);
+      missionLines.push(`**${pointsLabel}:** ${formatPoints(report.points_per_participant)}`);
+    } else if (modeKey === 'stratagems') {
+      missionLines.push(`**Difficulty:** ${displayValue(details.difficulty || report.difficulty)}`);
+      missionLines.push(`**Gene Seed:** ${displayValue(details.geneSeed)}`);
+      missionLines.push(`**Armoury Data:** ${displayValue(details.armouryData)}`);
+      missionLines.push(`**${pointsLabel}:** ${formatPoints(report.points_per_participant)}`);
+    } else if (modeKey === 'siege') {
+      const waves = Number(details.wavesCompleted ?? details.waves);
+      const countedWaves = Number.isFinite(waves) ? Math.floor(waves / 5) * 5 : 0;
+      const base = Math.floor(countedWaves / 5) *
+        (SIEGE_DIFFICULTY_POINTS[details.difficulty || report.difficulty] || 0);
+      missionLines.push(`**Difficulty:** ${displayValue(details.difficulty || report.difficulty)}`);
+      missionLines.push(`**Waves Completed:** ${displayValue(details.wavesCompleted ?? details.waves)}`);
+      missionLines.push(`**Waves Counted for Scoring:** ${countedWaves}`);
+      missionLines.push(`**Base AAR Points:** ${formatPoints(base * multiplier)} pts`);
+      missionLines.push(`**Brotherhood Bonus:** +${formatPoints(brotherhoodBonus)} pts`);
+      missionLines.push(`**${pointsLabel}:** ${formatPoints(report.points_per_participant)}`);
+    } else if (modeKey === 'pvp') {
+      missionLines.push(`**PVP Game Mode:** ${displayValue(details.pvpGameMode)}`);
+      missionLines.push(`**Result:** ${displayValue(details.result)}`);
+      missionLines.push(`**${pointsLabel}:** ${formatPoints(report.points_per_participant)}`);
+    } else {
+      missionLines.push(`**${pointsLabel}:** ${formatPoints(report.points_per_participant)}`);
+    }
+  } else if (modeKey === 'operations') {
     const base = OPERATIONS_DIFFICULTY_POINTS[details.difficulty || report.difficulty] || 0;
     const geneSeedBonus = details.geneSeed === 'Yes' ? 1 : 0;
     const armouryBonus = Number(details.armouryData || 0) * 0.5;
@@ -142,7 +175,7 @@ function buildAarReviewCard({ report, participantIds, evidence, status = 'pendin
     missionLines.push(`**Armoury Data Bonus:** +${formatPoints(armouryBonus)}`);
     missionLines.push(`**Points Before Brotherhood Bonus:** ${formatPoints((base + geneSeedBonus + armouryBonus) * multiplier)}`);
     addCommonTotal();
-  } else if (mode.toLowerCase() === 'stratagems') {
+  } else if (modeKey === 'stratagems') {
     const base = STRATAGEMS_DIFFICULTY_POINTS[details.difficulty || report.difficulty] || 0;
     const geneSeedBonus = details.geneSeed === 'Yes' ? 1 : 0;
     const armouryBonus = Number(details.armouryData || 0) * 0.5;
@@ -152,7 +185,7 @@ function buildAarReviewCard({ report, participantIds, evidence, status = 'pendin
     missionLines.push(`**Armoury Data Bonus:** +${formatPoints(armouryBonus)}`);
     missionLines.push(`**Points Before Brotherhood Bonus:** ${formatPoints((base + geneSeedBonus + armouryBonus) * multiplier)}`);
     addCommonTotal();
-  } else if (mode.toLowerCase() === 'siege') {
+  } else if (modeKey === 'siege') {
     const waves = Number(details.wavesCompleted ?? details.waves);
     const countedWaves = Number.isFinite(waves) ? Math.floor(waves / 5) * 5 : 0;
     const base = (Math.floor(countedWaves / 5) * (SIEGE_DIFFICULTY_POINTS[details.difficulty || report.difficulty] || 0));
@@ -162,7 +195,7 @@ function buildAarReviewCard({ report, participantIds, evidence, status = 'pendin
     missionLines.push(`**Base Points:** ${formatPoints(base)}`);
     missionLines.push(`**Adjusted Base Points:** ${formatPoints(base * multiplier)}`);
     addCommonTotal();
-  } else if (mode.toLowerCase() === 'pvp') {
+  } else if (modeKey === 'pvp') {
     const base = PVP_RESULT_POINTS[details.result] || 0;
     missionLines.push(`**PVP Game Mode:** ${displayValue(details.pvpGameMode)}`);
     missionLines.push(`**Result:** ${displayValue(details.result)}`);
@@ -177,10 +210,10 @@ function buildAarReviewCard({ report, participantIds, evidence, status = 'pendin
     'AFTER ACTION REPORT',
     status,
     [
-      `**Report:** ${modeLabel} #${report.id}\n**Submitted:** ${formatTimestamp(report.created_at)}`,
-      `**Submitted by**\n<@${report.submitter_id}>`,
-      `### Mission Details\n${missionLines.join('\n')}`,
-      `### Brotherhood Roster (${participantIds.length}/3)\n${participantIds.map(id => `<@${id}>`).join('\n')}`
+      `**Report:** ${modeLabel} #${report.id}\\n**Submitted:** ${formatTimestamp(report.created_at)}`,
+      `**Submitted by**\\n<@${report.submitter_id}>`,
+      `### Mission Details\\n${missionLines.join('\\n')}`,
+      `### Brotherhood Roster (${participantIds.length}/3)\\n${participantIds.map(id => `<@${id}>`).join('\\n')}`
     ],
     evidence,
     'Mission Evidence',
