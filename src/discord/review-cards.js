@@ -210,10 +210,10 @@ function buildAarReviewCard({ report, participantIds, evidence, status = 'pendin
     'AFTER ACTION REPORT',
     status,
     [
-      `**Report:** ${modeLabel} #${report.id}\\n**Submitted:** ${formatTimestamp(report.created_at)}`,
-      `**Submitted by**\\n<@${report.submitter_id}>`,
-      `### Mission Details\\n${missionLines.join('\\n')}`,
-      `### Brotherhood Roster (${participantIds.length}/3)\\n${participantIds.map(id => `<@${id}>`).join('\\n')}`
+      `**Report:** ${modeLabel} #${report.id}\n**Submitted:** ${formatTimestamp(report.created_at)}`,
+      `**Submitted by**\n<@${report.submitter_id}>`,
+      `### Mission Details\n${missionLines.join('\n')}`,
+      `### Brotherhood Roster (${participantIds.length}/3)\n${participantIds.map(id => `<@${id}>`).join('\n')}`
     ],
     evidence,
     'Mission Evidence',
