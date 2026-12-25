@@ -255,7 +255,8 @@ async function reviewTrialSubmission({
   approverRankName = null,
   brotherhoodMemberRoleStatuses = {},
   completerNeophyteRoleStatuses = null,
-  deferNeophytePostReview = false
+  deferNeophytePostReview = false,
+  allowNeophyteSelfReview = false
 }) {
   if (!Number.isInteger(Number(submissionId)) || !reviewerId) {
     throw new TypeError('A valid Trial submission ID and reviewer are required.');
@@ -288,12 +289,13 @@ async function reviewTrialSubmission({
     }));
 
     const reviewerIsParticipant = members.some(member => member.userId === reviewerId);
-    const allowedNeophyteSelfApproval =
+    const isSubmitter = String(submission.submitter_id) === String(reviewerId);
+    const allowedNeophyteSelfReview =
       submission.trial_system === 'neophyte' &&
-      String(submission.submitter_id) === String(reviewerId);
+      allowNeophyteSelfReview === true;
     if (
-      (reviewerIsParticipant && !allowedNeophyteSelfApproval) ||
-      (String(submission.submitter_id) === String(reviewerId) && !allowedNeophyteSelfApproval)
+      (reviewerIsParticipant || isSubmitter) &&
+      !allowedNeophyteSelfReview
     ) {
       return { status: 'self_review' };
     }
