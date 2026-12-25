@@ -127,7 +127,13 @@ function registerTrialReview(client, { config, permissionPolicy }) {
       }
 
       const participantIds = parseIds(submission.participants_json);
-      if (participantIds.includes(String(user.id))) {
+      const canSelfReviewNeophyte =
+        submission.trial_system === 'neophyte' &&
+        permissionPolicy.canReviewNeophyteTrial(reviewer);
+      if (
+        participantIds.includes(String(user.id)) &&
+        !canSelfReviewNeophyte
+      ) {
         await resolvedReaction.users.remove(user.id).catch(() => {});
         await recordAuditEvent({
           eventType: 'trial_self_review_blocked',
@@ -146,7 +152,8 @@ function registerTrialReview(client, { config, permissionPolicy }) {
         decision,
         roleIds: config.rankRoles,
         approverRankName: getSignerRank(reviewer, config),
-        deferNeophytePostReview: submission.trial_system === 'neophyte'
+        deferNeophytePostReview: submission.trial_system === 'neophyte',
+        allowNeophyteSelfReview: canSelfReviewNeophyte
       });
 
       if (result.status === 'self_review') {
