@@ -92,11 +92,7 @@ function createPermissionPolicy(config) {
       hasAnyRole(member, [role.greatKhan, role.administrator].filter(Boolean)) ||
       member?.id === config.authorizedUsers.spearpointOfficer,
     canReviewNeophyteTrial: member =>
-      hasAnyRole(member, [
-        role.highOfficer,
-        role.administrator,
-        role.greatKhan
-      ].filter(Boolean)),
+      isAtLeast(member, role.nco),
     isMainChapterOfficer: member =>
       hasAnyRole(member, mainHierarchy)
   });
