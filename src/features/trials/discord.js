@@ -131,7 +131,7 @@ function createNeophytePanel() {
       '• Select 1–2 Trial Completers.',
       '• Select Trial 1, Trial 2 or Trial 3.',
       '• Select 1–2 Brotherhood Members.',
-      '• At least one Brotherhood Member must hold NCO or High Officer.',
+      '• At least one participant, including the submitter, must hold NCO rank or above.',
       '• Trial Completers and Brotherhood Members must be different people.',
       '• Upload 1–6 evidence files (10 MB maximum each).',
       '',
@@ -245,7 +245,7 @@ function createTrialModal(system, trialKey, operationType = null, eligibilityByp
         label,
         value: `trial_${index + 1}`
       }))),
-      userField('trial_brotherhood_members', 'Brotherhood Members', 1, 2, 'Select 1–2 Brotherhood Members; at least one must hold NCO or High Officer.'),
+      userField('trial_brotherhood_members', 'Brotherhood Members', 1, 2, 'Select 1–2 Brotherhood Members. At least one participant, including you, must hold NCO rank or above.'),
       evidenceField('Upload Evidence')
     );
   } else if (trialKey === 'veteran') {
@@ -645,12 +645,10 @@ async function handleTrialModal(interaction, config, permissionPolicy) {
       }
 
       brotherhoodMemberIds = participantIds.filter(id => !completerIds.includes(id));
-      const requiredOfficerRoles = [config.roles.nco, config.roles.highOfficer].filter(Boolean);
-      const hasEligibleBrotherhoodMember = members
-        .filter(member => brotherhoodMemberIds.includes(member.id))
-        .some(member => requiredOfficerRoles.some(roleId => member.roles.cache.has(roleId)));
-      if (!requiredOfficerRoles.length || !hasEligibleBrotherhoodMember) {
-        throw new Error('At least one Brotherhood Member must hold the NCO or High Officer role.');
+      const hasNcoOrAboveParticipant = [submitterMember, ...members]
+        .some(member => permissionPolicy.canReviewNeophyteTrial(member));
+      if (!hasNcoOrAboveParticipant) {
+        throw new Error('At least one Neophyte Trial participant, including the submitter, must hold NCO rank or above.');
       }
     }
 
