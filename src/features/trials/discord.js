@@ -1058,6 +1058,26 @@ function registerTrialInteractions(client, config, permissionPolicy) {
         return;
       }
 
+      if (interaction.isUserSelectMenu() && interaction.customId.startsWith('zarts_keshig_completers:')) {
+          const trialKey = interaction.customId.split(':')[1];
+          const selected = [...interaction.users.values()];
+          if (selected.some(user => user.bot) || selected.length < 1 || selected.length > 3) {
+            await interaction.reply({ content: 'Select one to three human Trial Completers.', flags: MessageFlags.Ephemeral });
+            return;
+          }
+          const member = await interaction.guild.members.fetch(interaction.user.id);
+          await ensureMemberFromDiscord(member, config);
+          const eligibility = await checkKeshigTrialEligibility(
+            interaction.user.id, trialKey, config.rankRoles, [...member.roles.cache.keys()]
+          );
+          if (!eligibility.eligible) {
+            await interaction.reply({ content: `Not eligible. Required rank: ${eligibility.requiredRank}; required AAR Points: ${eligibility.requiredPoints}; current AAR Points: ${eligibility.currentPoints}.`, flags: MessageFlags.Ephemeral });
+            return;
+          }
+          await interaction.showModal(createKeshigModal(trialKey, selected.map(user => user.id)));
+          return;
+        }
+
       if (interaction.isStringSelectMenu()) {
         if (interaction.customId === 'zarts_keshig_trial_select') {
           const trialKey = interaction.values[0];
@@ -1082,26 +1102,6 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             components: [createKeshigCompleterMenu(trialKey)],
             flags: MessageFlags.Ephemeral
           });
-          return;
-        }
-
-        if (interaction.customId.startsWith('zarts_keshig_completers:')) {
-          const trialKey = interaction.customId.split(':')[1];
-          const selected = [...interaction.users.values()];
-          if (selected.some(user => user.bot) || selected.length < 1 || selected.length > 3) {
-            await interaction.reply({ content: 'Select one to three human Trial Completers.', flags: MessageFlags.Ephemeral });
-            return;
-          }
-          const member = await interaction.guild.members.fetch(interaction.user.id);
-          await ensureMemberFromDiscord(member, config);
-          const eligibility = await checkKeshigTrialEligibility(
-            interaction.user.id, trialKey, config.rankRoles, [...member.roles.cache.keys()]
-          );
-          if (!eligibility.eligible) {
-            await interaction.reply({ content: `Not eligible. Required rank: ${eligibility.requiredRank}; required AAR Points: ${eligibility.requiredPoints}; current AAR Points: ${eligibility.currentPoints}.`, flags: MessageFlags.Ephemeral });
-            return;
-          }
-          await interaction.showModal(createKeshigModal(trialKey, selected.map(user => user.id)));
           return;
         }
 
