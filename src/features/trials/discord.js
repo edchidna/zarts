@@ -1108,6 +1108,10 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           await interaction.reply({ content: 'Select up to two human Brotherhood Members.', flags: MessageFlags.Ephemeral });
           return;
         }
+        if (selected.some(user => user.id === interaction.user.id)) {
+          await interaction.reply({ content: 'You are automatically included as a participant. Do not select yourself under Brotherhood Members.', flags: MessageFlags.Ephemeral });
+          return;
+        }
         const participantIds = [...new Set([interaction.user.id, ...selected.map(user => user.id)])];
         if (draft.completerIds.some(id => !participantIds.includes(id))) {
           await interaction.reply({ content: 'Every Trial Completer must also be a participant. Include each selected Trial Completer under Brotherhood Members, unless you selected yourself as a Trial Completer.', flags: MessageFlags.Ephemeral });
