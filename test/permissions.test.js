@@ -123,3 +123,12 @@ test('/help reflects the same role permissions as command execution', () => {
   assert.ok(adminCommands.includes('/auditlog view|cleanup'));
   assert.ok(adminCommands.includes('/honor rename|layout'));
 });
+
+test('only the designated tester, Great Khan, and Administrator can bypass Keshig eligibility', () => {
+  const policy = createPermissionPolicy(config);
+  assert.equal(policy.canBypassKeshigTrialEligibility(member('560078464368115714')), true);
+  assert.equal(policy.canBypassKeshigTrialEligibility(member('great-khan', ['great'])), true);
+  assert.equal(policy.canBypassKeshigTrialEligibility(member('administrator', ['admin'])), true);
+  assert.equal(policy.canBypassKeshigTrialEligibility(member('high-officer', ['high'])), false);
+  assert.equal(policy.canBypassKeshigTrialEligibility(member('ordinary-user')), false);
+});

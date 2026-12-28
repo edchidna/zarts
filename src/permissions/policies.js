@@ -61,6 +61,9 @@ function createPermissionPolicy(config) {
     canBypassAdvancedTrialEligibility: member =>
       hasAnyRole(member, [role.greatKhan, role.administrator].filter(Boolean)) ||
       member?.id === config.authorizedUsers.advancedTrialTester,
+    canBypassKeshigTrialEligibility: member =>
+      hasAnyRole(member, [role.greatKhan, role.administrator].filter(Boolean)) ||
+      member?.id === config.authorizedUsers.advancedTrialTester,
     canManagePoints: member =>
       isAtLeast(member, role.nco),
     canPromote: member =>
