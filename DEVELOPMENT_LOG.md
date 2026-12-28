@@ -400,3 +400,65 @@ Read-only review of the Keshig submission handler, repository transactions, migr
 - Keep these findings scoped to Keshig. Do not redesign settled AAR, Hunt, Neophyte, Advanced or Officer Trial behaviour.
 - This was a source-level review; Discord API failure injection and live Discord/Turso recovery have not been exercised.
 - PR #4 remains open, draft and unmerged. No merge to `main` and no Render deployment.
+
+
+
+## 13. Keshig failure-recovery and edge-case review — 2026-12-28
+
+Read-only review of the current Keshig submission, review, persistence and migration paths on `feature/keshig-trials`. No application code, tests, database, live Discord configuration, PR state or deployment was changed in this pass.
+
+### Verified safeguards
+
+- Submission creation writes the submission, participant/completer rows, pending-completer claims and evidence rows inside one database transaction. A failed insert should roll back the complete submission rather than leave partial participant or claim records.
+- The pending-completer primary key prevents the same member from having overlapping pending work for the same Ebon Trial, or the same Golden map. Different Golden maps remain independently submittable.
+- Review changes status using a conditional `UPDATE ... WHERE status = 'pending'` and checks `rowsAffected` before awarding progression. A second concurrent decision should therefore return `already_reviewed` rather than award again.
+- Progression and audit writes are inside the same review transaction. Ebon award rows are unique per submission/member/type; Golden progress is unique per member/map. Ebon progress is capped in SQL at 5.
+- Rejected submissions release pending-completer claims and do not award progression. Approved Ebon Defeats also release claims without progress.
+- Draft lookup and update are bound to both the random token and the submitting Discord user, and expired drafts are excluded from reads/updates. Drafts have a 30-minute expiry.
+- Review handler checks the configured Advanced Trial review channel, NCO+ authority and participant self-review before calling the repository. The database status guard remains the final duplicate-decision protection.
+
+### Failure-recovery gaps requiring a focused follow-up
+
+1. **Review card can remain visually pending after the database decision commits.**
+   - In `processKeshigReview`, the database decision and progression transaction completes before the Discord card edit.
+   - If `message.edit()` fails, the handler only logs the error and removes reactions. The database remains correctly approved/rejected, but the Discord card can still show Pending Review. There is no Keshig-specific repair/reconciliation path identified in the inspected handler/repository.
+   - This does not appear to duplicate or lose the database award; it is a Discord presentation/recovery gap. A safe recovery design must render from the committed database state, not replay the award.
+
+2. **A review message can be posted but become orphaned if linking it to the database fails.**
+   - Submission flow sends the Discord review card, then calls `attachKeshigReviewMessage`.
+   - If the send succeeds but the database link operation fails, the catch path calls `discardUnlinkedKeshigSubmission`, which can delete the still-unlinked pending database row and its related records. The already-posted Discord message is not deleted by that cleanup and cannot be found by the Keshig review lookup because it has no database message ID.
+   - This is a narrow failure window, but it can leave a visible card that cannot be reviewed. Recovery should either remove the just-sent Discord message when linking fails, or preserve a recoverable submission state and reconcile it. Do not change the approved submission flow without owner review.
+
+3. **Post-link evidence archival failure reports submission failure although the review card is already live.**
+   - After the message is linked, the handler archives the uploaded attachments and updates their persisted metadata before adding review reactions and acknowledging success.
+   - If attachment archival or metadata update fails, `discardUnlinkedKeshigSubmission` intentionally cannot delete the linked submission. The handler reports failure, while the linked pending card may remain without review reactions and the user may reasonably retry.
+   - The failure path needs an explicit recoverable state/cleanup policy so the user-facing result matches whether a pending review card exists. Avoid deleting a linked submission or replaying it blindly.
+
+### Test-coverage gaps identified
+
+The current focused Keshig test covers individual progression, approval-only awards, Ebon cap, Golden duplicate-map handling, pending/rejected no-credit behaviour and basic draft create/read/update/delete. It does not currently demonstrate the following recovery properties:
+
+- Concurrent approve/approve and approve/reject attempts produce exactly one committed decision, one audit event and at most one progression award.
+- A transaction failure midway through submission creation leaves no submission, participant, pending-completer or evidence residue.
+- A transaction failure during review rolls back status, progression, pending-claim deletion and audit together.
+- A draft cannot be read or modified by another user, and an expired draft is rejected and eventually cleaned up.
+- Duplicate pending Ebon claims and duplicate pending Golden same-map claims are rejected, while a different Golden map can be submitted.
+- Discord send/link/archive/reaction failures leave either a cleanly removed message and submission or a clearly recoverable linked pending submission; no orphan review card.
+- A failed Discord card edit after a committed decision can be reconciled from stored status/progression without applying the award twice.
+
+These are coverage gaps from source/test inspection, not evidence that each failure has occurred in the live bot.
+
+### Recommended next validation order
+
+1. Add isolated repository tests for concurrent decisions and transaction rollback using the existing in-memory database test setup.
+2. Add draft ownership/expiry and pending-claim uniqueness tests.
+3. Add interaction-handler tests for each Discord side-effect boundary: send, attach/link, evidence archive, reactions, and final acknowledgement.
+4. Decide and document the recovery policy for orphaned messages and stale review cards before implementing any handler change.
+5. Re-run the complete CI suite and record the exact run/commit. Keep PR #4 draft/open/unmerged and do not deploy.
+
+### Release boundary
+
+- This was a read-only source and test-coverage review; no application code or tests were modified.
+- PR #4 remains open, draft and unmerged.
+- `main` and the live Render service remain untouched.
+- The findings above do not authorize changes to existing AAR, Hunt, Neophyte, Advanced or Officer Trial behaviour.
