@@ -291,6 +291,20 @@ async function reviewKeshigSubmission({ submissionId, reviewerId, decision }) {
       sql: 'DELETE FROM keshig_pending_completers WHERE submission_id = ?',
       args: [Number(submissionId)]
     });
+    await tx.execute({
+      sql: `INSERT INTO audit_log (event_type, actor_user_id, details_json)
+        VALUES (?, ?, ?)`,
+      args: [
+        decision === 'approved' ? 'trial_approved' : 'trial_rejected',
+        reviewerId,
+        JSON.stringify({
+          submissionId: Number(submissionId),
+          trialSystem: 'keshig',
+          trialKey: submission.trial_key,
+          progression
+        })
+      ]
+    });
     return { status: decision, trialKey: submission.trial_key, mapName, progression };
   });
 }
