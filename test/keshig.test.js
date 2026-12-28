@@ -1,0 +1,111 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const database = require('../src/database/client');
+const { runMigrations } = require('../src/database/migrations');
+const { ensureMember } = require('../src/database/repositories/members');
+const {
+  GOLDEN_MAPS,
+  createKeshigSubmission,
+  reviewKeshigSubmission
+} = require('../src/database/repositories/keshig');
+
+const EVIDENCE = [{
+  fileName: 'proof.png',
+  fileUrl: 'https://example.com/proof.png',
+  contentType: 'image/png',
+  fileSize: 128
+}];
+
+async function submitAndApprove(trialKey, submitterId, completerIds, participantIds, details) {
+  const submissionId = await createKeshigSubmission({
+    trialKey, submitterId, completerIds, participantIds, details, evidence: EVIDENCE
+  });
+  const result = await reviewKeshigSubmission({
+    submissionId, reviewerId: 'nco-reviewer', decision: 'approved'
+  });
+  assert.equal(result.status, 'approved');
+  return { submissionId, result };
+}
+
+test('Keshig progression is individual, approval-only, duplicate-safe and capped', async () => {
+  try {
+    await database.initializeDatabase({ url: 'file::memory:' });
+    const migrations = await runMigrations();
+    assert.equal(migrations.at(-1), '035');
+
+    for (const userId of [
+      'keshig-submitter', 'keshig-reviewer', 'ebon-member',
+      'defeat-member', 'golden-member-a', 'golden-member-b'
+    ]) {
+      await ensureMember(userId, 'guild-keshig', '2026-01-01T00:00:00.000Z');
+    }
+
+    assert.deepEqual(GOLDEN_MAPS, [
+      'Inferno', 'Decapitation', 'Vox Liberatis', 'Reliquary',
+      'Fall of Atreus', 'Ballistic Engine', 'Termination', 'Obelisk',
+      'Exfiltration', 'Vortex', 'Reclamation', 'Disruption', 'Purgation'
+    ]);
+
+    for (let win = 0; win < 6; win += 1) {
+      const { submissionId } = await submitAndApprove(
+        'ebon_keshig',
+        'keshig-submitter',
+        ['ebon-member'],
+        ['ebon-member'],
+        { gameMode: 'Seize Ground', result: 'Victory' }
+      );
+      const duplicate = await reviewKeshigSubmission({
+        submissionId, reviewerId: 'keshig-reviewer', decision: 'approved'
+      });
+      assert.equal(duplicate.status, 'already_reviewed');
+    }
+
+    const ebon = await database.execute({
+      sql: "SELECT victories FROM keshig_ebon_progress WHERE user_id = 'ebon-member'"
+    });
+    assert.equal(Number(ebon.rows[0].victories), 5);
+
+    await submitAndApprove(
+      'ebon_keshig',
+      'keshig-submitter',
+      ['defeat-member'],
+      ['defeat-member'],
+      { gameMode: 'Annihilation', result: 'Defeat' }
+    );
+    const defeat = await database.execute({
+      sql: "SELECT victories FROM keshig_ebon_progress WHERE user_id = 'defeat-member'"
+    });
+    assert.equal(defeat.rows.length, 0);
+
+    await submitAndApprove(
+      'golden_keshig',
+      'keshig-submitter',
+      ['golden-member-a'],
+      ['golden-member-a'],
+      { mapName: 'Decapitation', geneSeed: 'Yes', armouryData: 2, difficulty: 'Absolute' }
+    );
+
+    const { result: mixedResult } = await submitAndApprove(
+      'golden_keshig',
+      'keshig-submitter',
+      ['golden-member-a', 'golden-member-b'],
+      ['golden-member-a', 'golden-member-b'],
+      { mapName: 'Decapitation', geneSeed: 'No', armouryData: 1, difficulty: 'Absolute' }
+    );
+    const memberA = mixedResult.progression.find(item => item.userId === 'golden-member-a');
+    const memberB = mixedResult.progression.find(item => item.userId === 'golden-member-b');
+    assert.deepEqual(memberA.completedMaps, ['Decapitation']);
+    assert.equal(memberA.newlyCompleted, false);
+    assert.deepEqual(memberB.completedMaps, ['Decapitation']);
+    assert.equal(memberB.newlyCompleted, true);
+
+    const points = await database.execute({
+      sql: "SELECT COUNT(*) AS count FROM aar_point_ledger WHERE user_id IN ('ebon-member', 'defeat-member', 'golden-member-a', 'golden-member-b')"
+    });
+    assert.equal(Number(points.rows[0].count), 0);
+  } finally {
+    await database.closeDatabase();
+  }
+});
