@@ -332,7 +332,7 @@ test('all review categories build Servitor-style Components V2 cards with inline
     assert.match(text, /Evidence/);
     assert.doesNotMatch(text, /SERVITOR/);
   }
-  assert.match(officer.components.filter(component => component.type === 10).map(component => component.content).join('\n'), /OFFICER TRIAL/);
+  assert.match(officer.components.filter(component => component.type === 10).map(component => component.content).join('\n'), /SERGEANT TRIAL/);
 });
 
 test('optional Hunt participants are not required in the modal', () => {
