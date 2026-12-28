@@ -25,6 +25,7 @@ async function createKeshigSubmissionDraft({ userId, trialKey, completerIds }) {
   }
   const ids = uniqueIds(completerIds, 'Trial Completers');
   if (!ids.length || ids.length > 3) throw new RangeError('Select one to three Trial Completers.');
+  await execute('DELETE FROM keshig_submission_drafts WHERE expires_at <= CURRENT_TIMESTAMP');
   const token = randomUUID();
   await execute({
     sql: `INSERT INTO keshig_submission_drafts
