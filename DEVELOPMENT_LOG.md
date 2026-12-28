@@ -241,3 +241,70 @@ This pass is a partial technical audit, not an exhaustive completion claim.
 - Commit: `1b4260ebb9ed610b470e917c8838c5cf68d270d0` on `feature/keshig-trials`.
 - Checked GitHub Actions runs for this commit under both `pull_request` and `push`; no runs were returned at the time of the check. Test execution therefore remains unverified and must not be reported as passing.
 
+
+
+## 11. Development-log correction and Keshig branch audit refresh — 2026-12-28
+
+This entry supersedes earlier audit wording wherever it conflicts with the user's clarified project baseline or the source checks below.
+
+### Project boundary confirmed by the owner
+
+- Existing Zarts functionality and its approved rules are considered settled and working. The current implementation is not being redesigned or re-audited as a list of proposed feature changes.
+- The active implementation objective is Keshig Trials. Existing AAR, Hunts, Neophyte/Advanced/Officer Trials, permissions, promotions, ranks, terminology, nickname behaviour, leaderboard, Honors, OrduHistory, scheduler and lifecycle workflows are to be preserved.
+- Read-only inspection is permitted. Record findings in this log; do not change existing application behaviour, reopen settled decisions, merge PR #4, or deploy.
+- A source/test/documentation mismatch is not permission to change an approved live workflow. First compare it with the owner's established decisions; preserve the agreed behaviour.
+
+### Neophyte rule correction
+
+The earlier audit incorrectly left the Neophyte participant-rank and self-review rules open. The owner reconfirmed:
+
+- The submitter is automatically included in the Neophyte Trial participant set.
+- The submitter counts toward the NCO+ participant requirement. If the submitter is NCO or above, no second NCO+ participant is required. If the submitter is below NCO, another participant must be NCO or above.
+- An NCO+ member may approve their own Neophyte report. This is an intentional Neophyte exception, not a reason to change the general AAR/Trial self-review rules.
+- The source paths checked are `src/features/trials/discord.js`, `src/permissions/policies.js`, `src/discord/events/trial-review.js` and `src/database/repositories/trials.js`.
+- Do not change this established Neophyte behaviour to satisfy an outdated assertion or README sentence. Do not reopen the policy as an unresolved decision.
+
+### Terminology and labels correction
+
+- The previous audit's statement that the Auxiliary terminology must be reworked was not a valid implementation task. Current user-approved terminology and the existing department/affiliation distinction are settled.
+- The repository intentionally retains stable internal department keys such as `techmarines`, `chaplains`, `stormseers` and `emchis`. These keys are used by configuration, progression and role lookup; they are not, by themselves, proof that user-facing terminology is stale.
+- Current configuration supports the approved affiliation environment names `MECHANICUS_ROLE_ID`, `RECLUSIAM_ROLE_ID`, `LIBRARIUS_ROLE_ID` and `APOTHECARION_ROLE_ID`, while retaining compatibility fallbacks for earlier variable names. Current rank mappings include titles such as Iron Khan and Chief Stormseer.
+- Preserve the agreed nickname format and current title/affiliation behaviour. Do not perform a terminology sweep or rename internal database/configuration keys as part of Keshig work.
+
+### Keshig source verification refresh
+
+Inspected the current `feature/keshig-trials` source for the panel and modal flow, eligibility, staged selection, repository transactions, migrations, review handler, report cards and focused tests.
+
+Verified in source:
+
+- Ebon Keshig eligibility: Veteran rank and 500 AAR Points.
+- Golden Keshig eligibility: Bladeguard Veteran or Sternguard Veteran rank and 1,500 AAR Points.
+- Eligibility is checked when the trial is selected and again when the final modal is submitted.
+- Both Keshig options remain visible. The submitter is automatically a participant, but is not automatically a Trial Completer.
+- Trial Completers are explicitly selected. Other selected completers must also be included as Brotherhood Members; the submitter is not selected again as a Brotherhood Member. The UI rejects selecting the submitter in that selector.
+- Maximum squad size is three total: submitter plus up to two additional Brotherhood Members. Up to three completers are supported within that squad.
+- Selection state is stored in a user-bound database draft that expires after 30 minutes.
+- Ebon uses Capture and Control, Seize Ground or Annihilation; only approved Victory awards progress, Defeat awards none, and individual progress is capped at 5/5.
+- Golden uses the exact 13 Operation maps, fixed Absolute difficulty, Gene Seed and Armoury Data. Per-member map completion is unique; an already-completed map does not prevent eligible teammates receiving credit.
+- The report-card builder displays completed Golden maps only, with `No maps completed yet` for a member with no completed maps.
+- Keshig review is NCO+ and blocks participant self-review. Approval/rejection, progression, pending-claim release and audit writes are handled in the Keshig repository transaction.
+- Keshig has dedicated migrations `035_keshig_trials.sql` and `036_keshig_submission_drafts.sql`, separate progression tables and Keshig-specific audit event names.
+- Keshig does not award AAR Points, trigger promotion, grant Hunt rewards or refresh the leaderboard.
+
+### Current CI and release state
+
+- Branch: `feature/keshig-trials`.
+- Latest branch commit at this audit: `6652c3bf0730b82c36e4640839521d73ea57a7e8`.
+- PR #4 remains open, draft and unmerged; base is `main` at `1df7a1769ef2620a61ae7305333da9559ee0943e`.
+- A GitHub Actions run did execute for the latest commit: run `52287130396`, workflow run #930. The JavaScript syntax step passed; the test step failed. This supersedes the earlier note that no workflow run existed for the latest wording commit.
+- The latest run's detailed test output was not available through the read-only result used for this audit. Do not claim a current failure count or assert that the earlier five failures all remain unchanged without retrieving that run's test output.
+- The earlier verified baseline remains useful historical evidence: five test failures were present on both main and the earlier Keshig PR run. Their causes and the exact earlier run IDs are documented above. The Neophyte wording correction reduced the overlong Brotherhood Members description on the Keshig branch; its presence in the latest commit does not establish that the full test suite now passes.
+- No application code was changed in this audit. No merge to main and no Render deployment occurred.
+
+### Documentation status and audit boundary
+
+- The repository README and older implementation plan contain historical setup and feature summaries. They are not a replacement for the owner's more recent approved decisions or this development log.
+- The Hunt catalogue source currently contains 15 entries; the README's older seven-Hunt summary is stale documentation, not evidence that the running Hunt workflow should be changed.
+- The scheduler source uses persisted due-time notification records and wakeups; older README wording that describes only hourly escalation is an outdated summary, not a request to change scheduler behaviour.
+- This pass inspected the repository tree, current branch and PR state, configuration, startup/command registration, permissions, Trial and Keshig workflows, review cards, core AAR/Hunt repositories, rank/role synchronization, migration runner, Keshig migrations and focused tests. It is a targeted source audit, not a claim that every line of every file or live Discord/Turso behaviour was exhaustively tested.
+- Continue using this log as the detailed project record. Keep the remaining work focused on Keshig implementation validation and the CI failures that block PR #4; do not turn historical documentation differences into unrelated feature work.
