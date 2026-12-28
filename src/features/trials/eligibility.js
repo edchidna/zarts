@@ -187,7 +187,7 @@ async function checkKeshigTrialEligibility(userId, trialKey, rankRoles, memberRo
   const currentRank = resolved.mainRankKey || 'none';
   const eligible = Boolean(matchedRank) && member.points >= rule.requiredPoints;
   const requiredRank = rule.requiredRanks
-    .map(key => key.replaceAll('_', ' ').replace(/\\b\\w/g, letter => letter.toUpperCase()))
+    .map(key => key.split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' '))
     .join(' OR ');
 
   return {
