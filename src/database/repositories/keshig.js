@@ -191,7 +191,7 @@ async function reviewKeshigSubmission({ submissionId, reviewerId, decision }) {
             args: [userId]
           });
           progression.push({ userId, victories: Number(total.rows[0]?.victories || 0) });
-        } else {
+        } else if (submission.trial_key === 'golden_keshig') {
           const added = await tx.execute({
             sql: `INSERT INTO keshig_golden_progress (user_id, map_name, submission_id)
               VALUES (?, ?, ?) ON CONFLICT(user_id, map_name) DO NOTHING`,
