@@ -27,7 +27,7 @@ const {
 } = require('../../database/repositories/trials');
 const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const { getTrialKeys, checkAdvancedTrialEligibility, checkOfficerTrialEligibility, checkKeshigTrialEligibility } = require('./eligibility');
-const { createKeshigSubmission, attachKeshigReviewMessage, updateKeshigEvidence, discardUnlinkedKeshigSubmission } = require('../../database/repositories/keshig');
+const { createKeshigSubmission, attachKeshigReviewMessage, updateKeshigEvidence, discardUnlinkedKeshigSubmission, createKeshigSubmissionDraft, getKeshigSubmissionDraft, updateKeshigSubmissionDraftMembers, deleteKeshigSubmissionDraft } = require('../../database/repositories/keshig');
 const {
   calculateOperationsPoints,
   calculateStratagemsPoints,
@@ -811,13 +811,21 @@ function createKeshigCompleterMenu(trialKey) {
   return new ActionRowBuilder().addComponents(menu);
 }
 
-function createKeshigModal(trialKey, completerIds) {
+function createKeshigBrotherhoodMenu(draftToken) {
+  const menu = new UserSelectMenuBuilder()
+    .setCustomId(`zarts_keshig_brotherhood:${draftToken}`)
+    .setPlaceholder('Select up to 2 Brotherhood Members')
+    .setMinValues(0)
+    .setMaxValues(2);
+  return new ActionRowBuilder().addComponents(menu);
+}
+
+function createKeshigModal(trialKey, draftToken) {
   const components = [];
   if (trialKey === 'ebon_keshig') {
     components.push(
       selectField('keshig_game_mode', 'PvP Game Mode', ['Capture and Control', 'Seize Ground', 'Annihilation']),
       selectField('keshig_result', 'Match Result', ['Victory', 'Defeat']),
-      userField('keshig_brotherhood', 'Brotherhood Members', 0, 2, 'You are automatically included. Every Trial Completer must be included here or be you.'),
       evidenceField('Upload Evidence')
     );
   } else if (trialKey === 'golden_keshig') {
@@ -825,14 +833,13 @@ function createKeshigModal(trialKey, completerIds) {
       selectField('keshig_map', 'Map Selection', OPERATION_NAMES),
       selectField('keshig_gene_seed', 'Gene Seed', ['Yes', 'No']),
       selectField('keshig_armoury_data', 'Armoury Data', ['0', '1', '2', '3']),
-      userField('keshig_brotherhood', 'Brotherhood Members', 0, 2, 'You are automatically included. Every Trial Completer must be included here or be you.'),
       evidenceField('Upload Evidence')
     );
   } else {
     throw new TypeError('Unknown Keshig Trial.');
   }
   const modal = new ModalBuilder()
-    .setCustomId(`zarts_keshig_submit:${trialKey}:${completerIds.join(',')}`)
+    .setCustomId(`zarts_keshig_submit:${trialKey}:${draftToken}`)
     .setTitle(trialKey === 'ebon_keshig' ? 'Ebon Keshig Trial' : 'Golden Keshig Trial');
   modal.addLabelComponents(...components);
   return modal;
@@ -842,13 +849,15 @@ async function handleKeshigModal(interaction, config) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   let submissionId = null;
   try {
-    const [, trialKey, completersRaw] = interaction.customId.split(':');
-    const completerIds = [...new Set((completersRaw || '').split(',').filter(Boolean))];
-    if (!['ebon_keshig', 'golden_keshig'].includes(trialKey) ||
-        completerIds.length < 1 || completerIds.length > 3) {
+    const [, trialKey, draftToken] = interaction.customId.split(':');
+    if (!['ebon_keshig', 'golden_keshig'].includes(trialKey) || !draftToken) {
       throw new Error('The Keshig Trial selection is invalid. Start again from the Keshig Trials panel.');
     }
-
+    const draft = await getKeshigSubmissionDraft(draftToken, interaction.user.id);
+    if (!draft || draft.trial_key !== trialKey) {
+      throw new Error('This Keshig form expired. Start again from the Keshig Trials panel.');
+    }
+    const completerIds = draft.completerIds;
     const submitter = await interaction.guild.members.fetch(interaction.user.id);
     if (!submitter || submitter.user.bot) throw new Error('The submitter must be an active human server member.');
     await ensureMemberFromDiscord(submitter, config);
@@ -859,9 +868,7 @@ async function handleKeshigModal(interaction, config) {
       throw new Error(`Not eligible for ${eligibility.trialName}. Required rank: ${eligibility.requiredRank}; current rank: ${eligibility.currentRank}; required AAR Points: ${eligibility.requiredPoints}; current AAR Points: ${eligibility.currentPoints}.`);
     }
 
-    const selectedBrotherhood = getSelectedUserList(interaction.fields, 'keshig_brotherhood');
-    if (selectedBrotherhood.some(user => user.bot)) throw new Error('Bot accounts cannot be Trial participants.');
-    const participantIds = [...new Set([interaction.user.id, ...selectedBrotherhood.map(user => user.id)])];
+    const participantIds = [...new Set([interaction.user.id, ...draft.brotherhoodMemberIds])];
     if (participantIds.length > 3) throw new Error('A Keshig squad cannot exceed three participants.');
     if (completerIds.some(id => !participantIds.includes(id))) {
       throw new Error('Every Trial Completer must also be included as a participant. Select them under Brotherhood Members, unless you are selecting yourself.');
@@ -911,6 +918,8 @@ async function handleKeshigModal(interaction, config) {
         contentType: file.contentType, fileSize: file.size
       }))
     });
+
+    await deleteKeshigSubmissionDraft(draftToken, interaction.user.id);
 
     const card = buildTrialReviewCard({
       submission: {
@@ -1074,9 +1083,48 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             await interaction.reply({ content: `Not eligible. Required rank: ${eligibility.requiredRank}; required AAR Points: ${eligibility.requiredPoints}; current AAR Points: ${eligibility.currentPoints}.`, flags: MessageFlags.Ephemeral });
             return;
           }
-          await interaction.showModal(createKeshigModal(trialKey, selected.map(user => user.id)));
+          const draftToken = await createKeshigSubmissionDraft({
+            userId: interaction.user.id,
+            trialKey,
+            completerIds: selected.map(user => user.id)
+          });
+          await interaction.reply({
+            content: 'Now select the Brotherhood Members who participated. The submitter is included automatically. Any selected Trial Completer must be included here unless they are the submitter.',
+            components: [createKeshigBrotherhoodMenu(draftToken)],
+            flags: MessageFlags.Ephemeral
+          });
           return;
         }
+
+      if (interaction.isUserSelectMenu() && interaction.customId.startsWith('zarts_keshig_brotherhood:')) {
+        const draftToken = interaction.customId.split(':')[1];
+        const draft = await getKeshigSubmissionDraft(draftToken, interaction.user.id);
+        if (!draft) {
+          await interaction.reply({ content: 'This Keshig selection expired. Start again from the Keshig Trials panel.', flags: MessageFlags.Ephemeral });
+          return;
+        }
+        const selected = [...interaction.users.values()];
+        if (selected.some(user => user.bot) || selected.length > 2) {
+          await interaction.reply({ content: 'Select up to two human Brotherhood Members.', flags: MessageFlags.Ephemeral });
+          return;
+        }
+        const participantIds = [...new Set([interaction.user.id, ...selected.map(user => user.id)])];
+        if (draft.completerIds.some(id => !participantIds.includes(id))) {
+          await interaction.reply({ content: 'Every Trial Completer must also be a participant. Include each selected Trial Completer under Brotherhood Members, unless you selected yourself as a Trial Completer.', flags: MessageFlags.Ephemeral });
+          return;
+        }
+        const submitter = await interaction.guild.members.fetch(interaction.user.id);
+        const eligibility = await checkKeshigTrialEligibility(
+          interaction.user.id, draft.trial_key, config.rankRoles, [...submitter.roles.cache.keys()]
+        );
+        if (!eligibility.eligible) {
+          await interaction.reply({ content: `Not eligible. Required rank: ${eligibility.requiredRank}; required AAR Points: ${eligibility.requiredPoints}; current AAR Points: ${eligibility.currentPoints}.`, flags: MessageFlags.Ephemeral });
+          return;
+        }
+        await updateKeshigSubmissionDraftMembers(draftToken, interaction.user.id, selected.map(user => user.id));
+        await interaction.showModal(createKeshigModal(draft.trial_key, draftToken));
+        return;
+      }
 
       if (interaction.isStringSelectMenu()) {
         if (interaction.customId === 'zarts_keshig_trial_select') {
