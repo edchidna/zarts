@@ -309,7 +309,7 @@ function buildTrialReviewCard({
       const mapLines = completedMaps.length
         ? completedMaps.map(mapName => `  ${mapName}: 1/1`).join('\n')
         : '  No maps completed yet';
-      return `<@ ${id}>\n${mapLines}`;
+      return `<@${id}>\n${mapLines}`;
     });
     sections.push(`### Keshig Progression\n${progressionLines.join('\n\n')}`);
   }
