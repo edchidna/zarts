@@ -148,6 +148,13 @@ test('Keshig progression is individual, approval-only, duplicate-safe and capped
     assert.deepEqual(memberB.completedMaps, ['Decapitation']);
     assert.equal(memberB.newlyCompleted, true);
 
+    const audit = await database.execute({
+      sql: `SELECT COUNT(*) AS count FROM audit_log
+        WHERE event_type = 'trial_approved'
+          AND json_extract(details_json, '$.trialSystem') = 'keshig'`
+    });
+    assert.equal(Number(audit.rows[0].count), 9);
+
     const points = await database.execute({
       sql: "SELECT COUNT(*) AS count FROM aar_point_ledger WHERE source_type = 'trial_submission' AND user_id IN ('ebon-member', 'defeat-member', 'golden-member-a', 'golden-member-b')"
     });
