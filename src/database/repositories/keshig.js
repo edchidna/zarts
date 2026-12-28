@@ -299,7 +299,7 @@ async function reviewKeshigSubmission({ submissionId, reviewerId, decision }) {
       sql: `INSERT INTO audit_log (event_type, actor_user_id, details_json)
         VALUES (?, ?, ?)`,
       args: [
-        decision === 'approved' ? 'trial_approved' : 'trial_rejected',
+        decision === 'approved' ? 'keshig_trial_approved' : 'keshig_trial_rejected',
         reviewerId,
         JSON.stringify({
           submissionId: Number(submissionId),
