@@ -292,7 +292,7 @@ function buildTrialReviewCard({
     ? '### Brotherhood Members'
     : `### Brotherhood Members (${brotherhoodMemberIds.length})`;
   const sections = [
-    `**Submission:** Trial #${submission.id}\n**Submitted by:** <@${submission.submitter_id}>\n**Trial Selection:** ${trialName}`,
+    `**Submission:** ${trialSystem === 'keshig' ? 'Keshig Trial' : 'Trial'} #${submission.id}\n**Submitted by:** <@${submission.submitter_id}>\n**Trial Selection:** ${trialName}`,
     `${completerHeading}\n${completerLines.join('\n') || 'None'}`,
     `${brotherhoodHeading}\n${brotherhoodLines.join('\n') || 'None'}`,
     `### Trial Details\n${detailLines.join('\n')}`
