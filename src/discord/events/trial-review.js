@@ -124,6 +124,10 @@ async function processKeshigReview(message, reaction, user, decision, config, pe
   const finalParticipants = reviewData.members
     .filter(member => Number(member.is_participant) === 1)
     .map(member => String(member.user_id));
+  const brotherhoodMemberIds = reviewData.members
+    .filter(member => Number(member.is_participant) === 1 &&
+      Number(member.is_submitter) !== 1 && Number(member.is_completer) !== 1)
+    .map(member => String(member.user_id));
   const progression = {};
   for (const item of result.progression || []) progression[item.userId] = item;
 
@@ -151,7 +155,7 @@ async function processKeshigReview(message, reaction, user, decision, config, pe
     submission,
     completerIds,
     participantIds: finalParticipants,
-    brotherhoodMemberIds: finalParticipants.filter(id => !completerIds.includes(id)),
+    brotherhoodMemberIds,
     evidence: reviewData.evidence,
     status: decision,
     reviewResult: sections.join('\\n\\n'),
