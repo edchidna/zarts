@@ -148,6 +148,29 @@ test('Keshig progression is individual, approval-only, duplicate-safe and capped
     assert.deepEqual(memberB.completedMaps, ['Decapitation']);
     assert.equal(memberB.newlyCompleted, true);
 
+    const rejectedSubmission = await createKeshigSubmission({
+      trialKey: 'golden_keshig',
+      submitterId: 'keshig-submitter',
+      completerIds: ['golden-member-b'],
+      participantIds: ['golden-member-b'],
+      details: { mapName: 'Inferno', geneSeed: 'No', armouryData: 0, difficulty: 'Absolute' },
+      evidence: EVIDENCE
+    });
+    const pendingMap = await database.execute({
+      sql: "SELECT map_name FROM keshig_golden_progress WHERE user_id = 'golden-member-b' AND map_name = 'Inferno'"
+    });
+    assert.equal(pendingMap.rows.length, 0);
+    const rejected = await reviewKeshigSubmission({
+      submissionId: rejectedSubmission,
+      reviewerId: 'keshig-reviewer',
+      decision: 'rejected'
+    });
+    assert.equal(rejected.status, 'rejected');
+    const rejectedMap = await database.execute({
+      sql: "SELECT map_name FROM keshig_golden_progress WHERE user_id = 'golden-member-b' AND map_name = 'Inferno'"
+    });
+    assert.equal(rejectedMap.rows.length, 0);
+
     const audit = await database.execute({
       sql: `SELECT COUNT(*) AS count FROM audit_log
         WHERE event_type = 'trial_approved'
