@@ -217,9 +217,11 @@ async function reviewKeshigSubmission({ submissionId, reviewerId, decision }) {
             sql: 'SELECT map_name FROM keshig_golden_progress WHERE user_id = ? ORDER BY map_name',
             args: [userId]
           });
+          const completedMaps = completed.rows.map(row => String(row.map_name));
+          completedMaps.sort((left, right) => GOLDEN_MAPS.indexOf(left) - GOLDEN_MAPS.indexOf(right));
           progression.push({
             userId,
-            completedMaps: completed.rows.map(row => String(row.map_name)),
+            completedMaps,
             newlyCompleted: Number(added.rowsAffected || 0) === 1
           });
         } else if (submission.trial_key === 'ebon_keshig') {
