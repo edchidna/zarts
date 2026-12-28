@@ -11,7 +11,8 @@ const {
 const {
   createNeophytePanel,
   createAdvancedPanel,
-  createTrialModal
+  createTrialModal,
+  createKeshigModal
 } = require('../src/features/trials/discord');
 const { createHuntModal } = require('../src/features/hunts/discord');
 const {
@@ -87,6 +88,24 @@ test('Advanced panel combines Advanced, Officer and Keshig Trial categories', ()
   );
   assert.match(advanced.embeds[0].data.description, /Officer Trials/);
   assert.match(advanced.embeds[0].data.description, /Keshig Trials/);
+});
+
+
+test('Keshig forms serialize without combining Trial Completers and Brotherhood Members', () => {
+  const ebon = createKeshigModal('ebon_keshig', 'draft-token').toJSON();
+  assert.equal(ebon.components.length, 3);
+  assert.deepEqual(
+    ebon.components.map(item => item.component.custom_id),
+    ['keshig_game_mode', 'keshig_result', 'trial_evidence']
+  );
+
+  const golden = createKeshigModal('golden_keshig', 'draft-token').toJSON();
+  assert.equal(golden.components.length, 4);
+  assert.deepEqual(
+    golden.components.map(item => item.component.custom_id),
+    ['keshig_map', 'keshig_gene_seed', 'keshig_armoury_data', 'trial_evidence']
+  );
+  assert.equal(golden.custom_id, 'zarts_keshig_submit:golden_keshig:draft-token');
 });
 
 test('Advanced and Officer Trial modals serialize with the agreed fields', () => {
