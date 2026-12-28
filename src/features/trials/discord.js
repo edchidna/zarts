@@ -845,7 +845,7 @@ function createKeshigModal(trialKey, draftToken) {
   return modal;
 }
 
-async function handleKeshigModal(interaction, config) {
+async function handleKeshigModal(interaction, config, permissionPolicy) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
   let submissionId = null;
   try {
@@ -864,7 +864,8 @@ async function handleKeshigModal(interaction, config) {
     const eligibility = await checkKeshigTrialEligibility(
       interaction.user.id, trialKey, config.rankRoles, [...submitter.roles.cache.keys()]
     );
-    if (!eligibility.eligible) {
+    const eligibilityBypass = permissionPolicy.canBypassKeshigTrialEligibility(submitter);
+    if (!eligibility.eligible && !eligibilityBypass) {
       throw new Error(`Not eligible for ${eligibility.trialName}. Required rank: ${eligibility.requiredRank}; current rank: ${eligibility.currentRank}; required AAR Points: ${eligibility.requiredPoints}; current AAR Points: ${eligibility.currentPoints}.`);
     }
 
@@ -1121,7 +1122,8 @@ function registerTrialInteractions(client, config, permissionPolicy) {
         const eligibility = await checkKeshigTrialEligibility(
           interaction.user.id, draft.trial_key, config.rankRoles, [...submitter.roles.cache.keys()]
         );
-        if (!eligibility.eligible) {
+        const eligibilityBypass = permissionPolicy.canBypassKeshigTrialEligibility(submitter);
+        if (!eligibility.eligible && !eligibilityBypass) {
           await interaction.reply({ content: `Not eligible. Required rank: ${eligibility.requiredRank}; required AAR Points: ${eligibility.requiredPoints}; current AAR Points: ${eligibility.currentPoints}.`, flags: MessageFlags.Ephemeral });
           return;
         }
@@ -1142,15 +1144,19 @@ function registerTrialInteractions(client, config, permissionPolicy) {
           const eligibility = await checkKeshigTrialEligibility(
             interaction.user.id, trialKey, config.rankRoles, [...member.roles.cache.keys()]
           );
-          if (!eligibility.eligible) {
+          const eligibilityBypass = permissionPolicy.canBypassKeshigTrialEligibility(member);
+          if (!eligibility.eligible && !eligibilityBypass) {
             await interaction.reply({
               content: `**Not eligible for ${eligibility.trialName}.**\\nRequired rank: ${eligibility.requiredRank}\\nCurrent rank: ${eligibility.currentRank}\\nRequired AAR Points: ${eligibility.requiredPoints}\\nCurrent AAR Points: ${eligibility.currentPoints}`,
               flags: MessageFlags.Ephemeral
             });
             return;
           }
+          const eligibilityNote = !eligibility.eligible && eligibilityBypass
+            ? '\\n\\nEligibility override: rank and AAR Point requirements bypassed. Evidence requirements and NCO+ review still apply.'
+            : '';
           await interaction.reply({
-            content: `**${eligibility.trialName}** — select the Trial Completers. You must select yourself explicitly if you are receiving progress.`,
+            content: `**${eligibility.trialName}** — select the Trial Completers. You must select yourself explicitly if you are receiving progress.` + eligibilityNote,
             components: [createKeshigCompleterMenu(trialKey)],
             flags: MessageFlags.Ephemeral
           });
@@ -1306,7 +1312,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
       }
 
       if (interaction.isModalSubmit() && interaction.customId.startsWith('zarts_keshig_submit:')) {
-        await handleKeshigModal(interaction, config);
+        await handleKeshigModal(interaction, config, permissionPolicy);
         return;
       }
 
