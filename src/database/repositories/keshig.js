@@ -110,7 +110,7 @@ async function getKeshigSubmissionByMessageId(messageId) {
     sql: 'SELECT * FROM keshig_submissions WHERE review_message_id = ? LIMIT 1',
     args: [messageId]
   });
-  return result.rows[0] || null;
+  return result.rows[0] ? { ...result.rows[0], trial_system: 'keshig' } : null;
 }
 
 async function getKeshigReviewDataByMessageId(messageId) {
