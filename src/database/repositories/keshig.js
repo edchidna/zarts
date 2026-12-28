@@ -77,7 +77,7 @@ async function createKeshigSubmission(input) {
   }
   const completerIds = uniqueIds(input.completerIds, 'Trial Completers');
   const participantIds = uniqueIds([input.submitterId, ...(input.participantIds || []).filter(id => String(id) !== String(input.submitterId))], 'Participants');
-  if (!completerIds.length) throw new RangeError('Select at least one Trial Completer.');
+  if (!completerIds.length || completerIds.length > 3) throw new RangeError('A Keshig Trial requires one to three Trial Completers.');
   if (participantIds.length > 3) throw new RangeError('A Keshig squad cannot exceed three participants.');
   if (completerIds.some(id => !participantIds.includes(id))) {
     throw new TypeError('Every Trial Completer must also be a participant.');
