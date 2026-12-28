@@ -232,3 +232,12 @@ Audit branch: `main` at the previously recorded baseline. No code or live config
 - Perform disposable-database and test-server checks only; no live database or live server testing during this source audit.
 
 This pass is a partial technical audit, not an exhaustive completion claim.
+
+### 2026-12-28 — Neophyte modal wording correction
+
+- Replaced the 101-character Neophyte Brotherhood Members field description in `src/features/trials/discord.js` with: `You or another participant must hold NCO rank or above.`
+- The previous wording was not an established Neophyte requirement statement; it had been introduced as an overlong explanation and was not retained.
+- This is a text-only change. Selection counts, participant eligibility logic, Trial Completer rules, and review permissions were not changed.
+- Commit: `1b4260ebb9ed610b470e917c8838c5cf68d270d0` on `feature/keshig-trials`.
+- Checked GitHub Actions runs for this commit under both `pull_request` and `push`; no runs were returned at the time of the check. Test execution therefore remains unverified and must not be reported as passing.
+
