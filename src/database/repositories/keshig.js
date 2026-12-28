@@ -84,8 +84,11 @@ async function createKeshigSubmission(input) {
   }
   const details = input.details || {};
   const mapName = input.trialKey === 'golden_keshig' ? details.mapName : '';
-  if (input.trialKey === 'golden_keshig' && !GOLDEN_MAPS.includes(mapName)) {
-    throw new TypeError('Choose one of the 13 valid Golden Keshig maps.');
+  if (input.trialKey === 'golden_keshig' &&
+      (!GOLDEN_MAPS.includes(mapName) ||
+       !['Yes', 'No'].includes(details.geneSeed) ||
+       !Number.isInteger(details.armouryData) || details.armouryData < 0 || details.armouryData > 3)) {
+    throw new TypeError('Choose a valid Golden Keshig map, Gene Seed and Armoury Data value.');
   }
   if (input.trialKey === 'ebon_keshig' &&
       (!['Victory', 'Defeat'].includes(details.result) || !['Capture and Control', 'Seize Ground', 'Annihilation'].includes(details.gameMode))) {
