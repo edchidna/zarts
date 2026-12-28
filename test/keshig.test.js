@@ -173,7 +173,7 @@ test('Keshig progression is individual, approval-only, duplicate-safe and capped
 
     const audit = await database.execute({
       sql: `SELECT COUNT(*) AS count FROM audit_log
-        WHERE event_type = 'trial_approved'
+        WHERE event_type = 'keshig_trial_approved'
           AND json_extract(details_json, '$.trialSystem') = 'keshig'`
     });
     assert.equal(Number(audit.rows[0].count), 9);
