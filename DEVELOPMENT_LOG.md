@@ -1,0 +1,197 @@
+# Zarts Development Log and Agreed Requirements
+
+Last reviewed: 2026-12-28  
+Repository: `edchidna/zarts`  
+Audit baseline: `main` at `1df7a1769ef2620a61ae7305333da9559ee0943e`  
+Keshig work: draft PR [#4 — Add Ebon and Golden Keshig Trials](https://github.com/edchidna/zarts/pull/4), branch `feature/keshig-trials`.
+
+This file is the working record of agreed behaviour, implementation status, verified discrepancies, and decisions that must not be silently changed. Update it when a requirement is approved, implemented, tested, or deliberately rejected. Do not treat a code change or a test expectation as approval to change a Chapter rule.
+
+## 1. Project and release rules
+
+- Zarts is one bot/application with separate test and live app/database configurations.
+- Discord roles are the source of truth for a member's current rank and affiliation. Database progression records support history and workflows, but must not override the current Discord role display.
+- The live Render service deploys from `main`. A commit or merge to `main` can therefore trigger a live deployment.
+- Keep feature work off `main`. Use a reviewable branch and CI first.
+- Do not merge PR #4 or deploy Keshig until the outstanding CI failures below have been investigated and resolved or explicitly accepted by the project owner.
+- Never claim a deployment, background task, or test has completed unless the corresponding result has been observed.
+- Prefer read-only inspection and GitHub Actions for validation. Do not run untrusted local scripts or use live credentials for testing.
+- Do not change live database records or run migrations against the live database as part of ordinary code inspection.
+
+## 2. Feature inventory — current code on main
+
+This is a source-code audit, not a claim that every Discord workflow has been manually tested in the live server.
+
+| Area | What the current code contains | Audit notes |
+|---|---|---|
+| AAR submission | Operations, Stratagems, Siege and PVP forms; up to two additional Brotherhood Members; evidence uploads; persisted submissions and review references. | The AAR panel also links users to Hunts. |
+| AAR scoring | Operations: Substantial 1, Ruthless 2, Lethal 3, Absolute 4. Stratagems: Substantial 4, Absolute 5. Siege: 3/4 per completed five-wave group for Substantial/Absolute. PVP: Victory 3, Defeat 1. Gene Seed +1; Armoury Data +0.5 each; Brotherhood bonus +1 for more than one participant. | Double AAR doubles base plus resource bonuses, not the Brotherhood bonus. |
+| AAR review | Reaction-based approve/reject; participant self-review blocked; transactional point/resource awards; review card updated with decision and point totals. | CI includes a self-review-related integration failure; see section 7. |
+| Hunts | Catalogue-driven challenge forms using Operations, Stratagems, Siege or PVP; evidence; review reactions; duplicate/safety flags; reward-role reconciliation and manual discrepancy resolution. | The current catalogue contains more than the seven Hunts described in the older root README. Do not assume the README's count is current. |
+| Neophyte Trials | Single-button panel; Trial Completers, Trial Selection, Brotherhood Members and evidence; distinct completer/participant rules; progression and graduation/decree workflow. | Modal serialization currently fails in CI. The approved Neophyte review-authority rule also needs reconciliation between code, test and README. |
+| Advanced Trials | Veteran, Bladeguard Veteran and Sternguard Veteran categories, plus Officer Trials. Eligibility, pending-completion claims, applicant progression and evidence are implemented. | Modal serialization currently fails in CI. |
+| Officer Trials | Sergeant, Veteran Sergeant, Lieutenant and Khan selection; eligibility and category-specific review/progression. | Report cards now use specific trial titles (for example, SERGEANT TRIAL); one old test still expects the generic OFFICER TRIAL title. |
+| Promotions | Main, Officer and Auxiliary promotions; permitted Brotherhood/affiliation selection; eligibility checks; role changes; promotion records, decrees and nickname updates. | Promotion decree wording is controlled by the approved template. Do not invent replacement wording. |
+| Rank/member lifecycle | First-start role bootstrap, member join/departure handling, guild reconciliation, queued role actions and rank-role synchronization. | Current rank display must continue to follow Discord roles. |
+| AAR Points | Officer-controlled add/deduct with a required reason and audit record; ledger-based balances. | Manual adjustments must not be confused with earned report points. |
+| Double AAR | Great Khan or specifically authorized user can start/stop a timed event. Eligibility is captured at submission so later review does not erase the doubled status. | Does not apply to Trials. |
+| Leaderboard | Weekly Top 10 from approved AAR points for Wednesday 12:00 WIB to the following Wednesday 11:59 WIB; updates the stored leaderboard message. | No refresh on every report submission. |
+| Honors | Give, remove, list, history, rename and layout controls; role-based permission restrictions; Reclusiam/Purity Seal exception. | Honor management and settings have different authority levels. |
+| OrduHistory | Public profile view; current main/Officer/Auxiliary rank display is derived from Discord roles; profile includes points/resources/honours. | Do not use stale database rank fields to display current rank. |
+| Audit | Audit export and confirmed restricted cleanup of records older than 30 days, retaining a protected cleanup record. | Audit access is restricted to Administrator/Great Khan. |
+| Scheduler | Persistent due-time processing for pending AAR/Hunt notifications and Hunt safety alerts; weekly leaderboard; monthly audit-cleanup reminder. | It is not simply an hourly cron job. Root README wording should be updated to describe the persisted due-time/wakeup behaviour accurately. |
+| Decrees | Neophyte graduation and promotion decree publication/recovery with approved templates and idempotency protections. | Preserve exact approved text and signer rules. |
+| Help/commands | `/help` filters commands through the permission policy; slash commands are registered by `src/deploy-commands.js`. | Keep help visibility consistent with actual command execution. |
+
+### Agreed feature that still needs a code-presence check
+
+**Absence/comeback workflow (agreed requirement):**
+- `/absence` and `/comeback` are self-service for all Chapter members; no rank restriction.
+- A member with an active absence must submit comeback before starting another absence.
+- One read-only `#absence-and-comeback` channel; Zarts is the only poster. Do not create a duplicate High Officer notice channel.
+- Regular heading: `Brother Absence`; NCO+ heading: `Officer Absence`.
+- Include duration/days, optional reason, submission timestamp and expected return timestamp in local WIB.
+- This workflow was not found in the current startup registration or slash-command list during this audit. Treat it as **not yet confirmed/implemented on main**, not as a live feature.
+
+## 3. Agreed rank and Chapter rules
+
+- Discord roles remain the source of truth.
+- Scout promotion is Scout role plus 50 AAR Points only, under the approved promotion workflow.
+- Battle-Brother promotion is officer-issued after the agreed eligibility conditions; it is not an automatic promotion. On Battle-Brother promotion, remove Windspeaker; the officer selects Eagle or Firefist.
+- Proven Warrior at 500 AAR Points is the gateway to the Veteran trial; it does not itself promote the member to Veteran. The member remains Battle-Brother until the relevant promotion process.
+- Veteran and higher main ranks do not retain Battle-Brother.
+- Officer and Auxiliary progression are separate from the main Chapter rank.
+- Auxiliary department names and ranks must use the approved current terminology: Mechanicus, Reclusiam, Librarius, Apothecarion, Iron Khan, Chief Stormseer, etc. Do not reintroduce retired names.
+- Promotions must preserve the approved role-add-before-role-remove and verification behaviour. A failed role change must remain recoverable and auditable.
+- Officer selects the Brotherhood/affiliation allowed for the target rank; the bot must not choose one automatically.
+
+## 4. Agreed Hunt rules
+
+- Officers decide whether a Hunt submission satisfies the challenge. The bot records the submission, evidence, review decision and reward state; it must not independently declare a Hunt complete or fraudulent.
+- Duplicate/safety detection may flag a submission for human review; a flag is not an automatic rejection or fraud finding.
+- Reward discrepancies are resolved only by High Officer and above. NCOs may investigate but cannot authorize reward-role removal.
+- Reward roles and AAR/resource awards must be idempotent and not granted repeatedly for the same eligible claim.
+- Solo challenges must truly omit the Brotherhood Member selector and validate the solo requirement during officer review.
+- Preserve the approved challenge-specific form fields and challenge descriptions. Do not add hidden damage counters or unapproved form fields.
+- Current code catalogue includes the approved Thunder of the Steppe → Thunder Rider role and Great Khan's Pursuit → Khan's Quarry role mappings. Keep the configured role IDs unchanged unless the owner approves a change.
+- The AAR/Hunt review workflow must preserve evidence and update the original review card after a decision.
+
+## 5. Keshig Trials — complete agreed specification
+
+**Status:** Implemented on branch `feature/keshig-trials`, draft PR #4 only. Not merged and not deployed.
+
+### 5.1 Shared selection and participant rules
+
+- The Keshig Trials category is available from the existing Advanced Trials panel.
+- The Keshig dropdown contains both **Ebon Keshig** and **Golden Keshig**. Neither option is hidden or disabled.
+- Eligibility is checked after the member chooses a trial and checked again at final submission.
+- Ineligible users receive the required rank, required AAR Points and their current AAR Points.
+- Submitter is automatically included as a participant.
+- Submitter is **not** automatically a Trial Completer. Trial Completers must be explicitly selected in their own selector.
+- Trial Completers and Brotherhood Members are separate selections.
+- Every Trial Completer must also be a participant.
+- Submitter may be explicitly selected as a Trial Completer. Do not ask the submitter to select themselves again as a Brotherhood Member.
+- Other Trial Completers must be included in Brotherhood Members to become participants.
+- Maximum participants: three total (submitter plus up to two other Brotherhood Members).
+- Maximum Trial Completers: three. Reject bots.
+- Staged flow: choose Keshig trial → select Trial Completers → select Brotherhood Members → complete the form and upload evidence.
+- Staged selections use a short-lived database draft (30 minutes); do not try to put Discord UserSelect components inside a modal.
+- Do not change the existing Neophyte, Advanced or Officer Trial participant/completer workflows as part of Keshig work.
+
+### 5.2 Ebon Keshig
+
+- Uses the PVP-style form.
+- Allowed modes: Capture and Control, Seize Ground, Annihilation.
+- Helbrute Onslaught is excluded from Ebon Keshig only; do not remove it from the ordinary PVP AAR form.
+- Result choices: Victory or Defeat.
+- NCO and above review.
+- Only an approved Victory awards progress.
+- Each approved Victory gives +1 to every explicitly selected Trial Completer.
+- Individual progress is capped at 5/5.
+- Defeat awards no progress.
+- Report card shows each Trial Completer's individual progress as `x/5`.
+
+### 5.3 Golden Keshig
+
+- Uses the Operation-style form: Map Selection, Gene Seed, Armoury Data, Brotherhood Members, Trial Completers and Evidence.
+- Difficulty is fixed to Absolute; there is no difficulty selector.
+- Use exactly the existing 13 Operation maps, with no additions or removals:
+  1. Inferno
+  2. Decapitation
+  3. Vox Liberatis
+  4. Reliquary
+  5. Fall of Atreus
+  6. Ballistic Engine
+  7. Termination
+  8. Obelisk
+  9. Exfiltration
+  10. Vortex
+  11. Reclamation
+  12. Disruption
+  13. Purgation
+- Exclude `Other / Not Listed`.
+- Each approved report grants one completion for the selected map to each selected Trial Completer who has not already completed that map.
+- A member who already completed the map may still be selected; that member receives no duplicate credit, while eligible teammates still receive credit.
+- Track progress independently for every Trial Completer and every map.
+- Pending and rejected reports grant no progress.
+- Report cards show completed maps only, grouped vertically by member. Do not display a long list of all 13 maps for every member.
+- If a member has no completed maps, show a concise `No maps completed yet`.
+
+### 5.4 Keshig review, storage and exclusions
+
+- NCO+ review authority; participant self-review is blocked.
+- Approval/rejection, progression award, pending-claim release and audit record must be transaction-safe and idempotent.
+- Audit event names are separate from normal Trial audit event names.
+- Report card titles:
+  - `ZARTS // EBON KESHIG TRIAL`
+  - `ZARTS // GOLDEN KESHIG TRIAL`
+- Label Keshig report identifiers as `Keshig Trial #...` so they cannot be confused with normal Trial IDs.
+- Pending/rejected cards must not display awarded progression.
+- Keshig does **not** award AAR Points, trigger automatic promotions, grant Hunt rewards, or refresh the leaderboard.
+- Do not add any unapproved eligibility bypass or change existing trial policy to make Keshig work.
+
+## 6. Current Keshig implementation and release status
+
+- PR: [#4](https://github.com/edchidna/zarts/pull/4), draft/open.
+- Branch: `feature/keshig-trials`.
+- The implementation adds migrations `035_keshig_trials.sql` and `036_keshig_submission_drafts.sql`, a dedicated Keshig repository, staged selectors, eligibility checks, review handling, report-card progression and focused tests.
+- Keshig-specific tests passed in the recorded PR CI run. JavaScript syntax check passed.
+- Full PR test run: 117 passed, 5 failed.
+- No merge to `main`; no Render deployment.
+- Do not merge until the five baseline failures are investigated and the required CI gate is green, unless the owner explicitly authorizes a different release decision.
+
+## 7. Verified CI failures on main and PR branch
+
+The same five test names failed on the `main` push run for commit `1df7a1769ef2620a61ae7305333da9559ee0943e` (run `52271881298`) and on the Keshig PR run `52283746211`. These are baseline failures, not newly introduced Keshig test failures. They still need proper diagnosis; "baseline" does not mean harmless.
+
+1. **Database/Neophyte self-review integration test** — `local libSQL migrations, AAR approval and member departure cleanup`. The failing assertion expects `approved`, but the repository returns `self_review`. The test calls the repository for a Neophyte submission with the submitter as reviewer but does not pass the explicit `allowNeophyteSelfReview: true` option. Reconcile the intended self-review exception between test, repository and event handler.
+2. **Neophyte modal serialization** — `Neophyte panel uses one button and its modal matches the Servitor form`. The failure occurs during `ModalBuilder.toJSON()`, inside `LabelBuilder.toJSON()`; the form cannot serialize successfully under the pinned Discord.js/builders version. Inspect the specific invalid component/field contract before changing the form.
+3. **Advanced/Officer modal serialization** — `Advanced and Officer Trial modals serialize with the agreed fields`. This also fails during `LabelBuilder.toJSON()` while serializing a trial modal. It likely shares the modal-builder issue with Neophyte; verify rather than assume.
+4. **Officer review-card title assertion** — `all review categories build Servitor-style Components V2 cards with inline evidence galleries`. The test expects `OFFICER TRIAL`, while the current card correctly renders a specific title such as `SERGEANT TRIAL`. Decide whether the agreed display is category-generic or trial-specific, then align the test/documentation. The recent specific-title requirement should not be silently reverted.
+5. **Neophyte review permission mismatch** — `Honor and AAR review permissions follow the approved Chapter hierarchy`. The assertion at test line 90 expects `canReviewNeophyteTrial(NCO)` to be false, while the current policy returns true because it uses the NCO threshold. The root README separately describes Neophyte review as High Officer, Administrator and Great Khan. This is a real policy/test/documentation conflict requiring owner-approved resolution; do not simply change the assertion or permission code.
+
+The CI run IDs and failure list are recorded so future work can compare against the same baseline. The older PR description incorrectly summarised failure #1 as an AAR self-review expectation; the actual failing assertion is in the Neophyte Trial repository workflow.
+
+## 8. Documentation and code discrepancies found in this audit
+
+- Root README says there are seven Hunts; current `src/features/hunts/catalogue.js` contains additional approved challenges beyond that count. Update the README from the actual catalogue after confirming the current approved list.
+- Root README describes pending AAR escalation as hourly. Current scheduler uses persisted due-time notification records and scheduler wakeups; `nextHourlyRun` is retained only as a compatibility helper. Correct the wording to match the actual implementation.
+- Root README and current permission code/test disagree about Neophyte Trial review authority. Treat this as unresolved policy, not a documentation-only typo.
+- The agreed Absence/Comeback workflow was not found in the current `src/index.js` registration or deployed slash-command list. Keep it marked pending until implemented and tested.
+- Modal serialization failures mean the Neophyte and Advanced/Officer trial submission forms must not be described as CI-verified until fixed.
+- The root README is a general overview, not a sufficient development decision log. This file is the detailed record; keep both aligned.
+
+## 9. Audit follow-up order
+
+1. Resolve the five baseline CI failures with tests that reflect approved behaviour.
+2. Confirm the Neophyte Trial review-authority rule with the owner before changing permissions.
+3. Fix modal serialization using the Discord.js 14.28.1-supported modal component structure; test all Neophyte, Advanced and Officer modal variants.
+4. Preserve the specific trial-title requirement and update the stale generic-title assertion.
+5. Reconcile the root README's Hunt count and scheduler wording against current code.
+6. Confirm whether Absence/Comeback should be the next implementation item; do not claim it exists until registered, persisted and tested.
+7. Re-run full CI on `main` baseline fixes and Keshig branch; only then seek approval to merge PR #4.
+8. After any approved merge, verify the Render deployment separately. A GitHub merge is not proof that Render deployed successfully.
+
+## 10. Change log
+
+- 2026-12-28 — Initial source-code audit and agreed-requirements record created. Captures current feature inventory, Keshig decisions, PR #4 status, five confirmed baseline CI failures, and documentation/policy discrepancies. No application code, database, Render configuration or live service was changed.
