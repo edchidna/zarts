@@ -93,6 +93,8 @@ function createPermissionPolicy(config) {
       member?.id === config.authorizedUsers.spearpointOfficer,
     canReviewNeophyteTrial: member =>
       isAtLeast(member, role.nco),
+    canReviewKeshigTrial: member =>
+      isAtLeast(member, role.nco),
     isMainChapterOfficer: member =>
       hasAnyRole(member, mainHierarchy)
   });
