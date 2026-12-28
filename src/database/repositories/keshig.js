@@ -87,7 +87,8 @@ async function createKeshigSubmission(input) {
   if (input.trialKey === 'golden_keshig' &&
       (!GOLDEN_MAPS.includes(mapName) ||
        !['Yes', 'No'].includes(details.geneSeed) ||
-       !Number.isInteger(details.armouryData) || details.armouryData < 0 || details.armouryData > 3)) {
+       !Number.isInteger(details.armouryData) || details.armouryData < 0 || details.armouryData > 3 ||
+       details.difficulty !== 'Absolute')) {
     throw new TypeError('Choose a valid Golden Keshig map, Gene Seed and Armoury Data value.');
   }
   if (input.trialKey === 'ebon_keshig' &&
