@@ -214,6 +214,12 @@ async function reviewKeshigSubmission({ submissionId, reviewerId, decision }) {
             completedMaps: completed.rows.map(row => String(row.map_name)),
             newlyCompleted: Number(added.rowsAffected || 0) === 1
           });
+        } else if (submission.trial_key === 'ebon_keshig') {
+          const total = await tx.execute({
+            sql: 'SELECT victories FROM keshig_ebon_progress WHERE user_id = ?',
+            args: [userId]
+          });
+          progression.push({ userId, victories: Number(total.rows[0]?.victories || 0), newlyAwarded: false });
         }
       }
     }
