@@ -229,7 +229,8 @@ function buildTrialReviewCard({
   evidence,
   status = 'pending',
   reviewResult = null,
-  completerProgress = {}
+  completerProgress = {},
+  keshigProgress = {}
 }) {
   const details = parseJson(submission.details_json);
   const trialSystem = submission.trial_system;
@@ -253,7 +254,9 @@ function buildTrialReviewCard({
     khan_fall_of_atreus: 'KHAN TRIAL',
     khan_vortex: 'KHAN TRIAL'
   };
-  const systemTitle = trialSystem === 'neophyte'
+  const systemTitle = trialSystem === 'keshig'
+    ? (trialKey === 'ebon_keshig' ? 'ZARTS // EBON KESHIG TRIAL' : 'ZARTS // GOLDEN KESHIG TRIAL')
+    : trialSystem === 'neophyte'
     ? 'NEOPHYTE TRIAL'
     : trialSystem === 'officer'
       ? (officerTrialTitles[trialKey] || `${trialName.toUpperCase()} TRIAL`)
@@ -263,9 +266,9 @@ function buildTrialReviewCard({
     const label = key.replace(/[A-Z]/g, letter => ` ${letter}`).replace(/^./, letter => letter.toUpperCase());
     return `**${label}:** ${displayValue(value)}`;
   });
-  if (trialSystem !== 'neophyte') {
+  if (trialSystem !== 'neophyte' && trialSystem !== 'keshig') {
     detailLines.push(`**AAR Points on Approval (Trial Applicant):** ${formatPoints(submission.points_per_applicant)}`);
-  } else {
+  } else if (trialSystem === 'neophyte') {
     detailLines.push('**Neophyte Trial Points:** 0');
     detailLines.push('**Brotherhood Member Reward:** +2 Saga Points if the member no longer holds the Neophyte role when approved.');
   }
@@ -289,11 +292,27 @@ function buildTrialReviewCard({
     ? '### Brotherhood Members'
     : `### Brotherhood Members (${brotherhoodMemberIds.length})`;
   const sections = [
-    `**Submission:** Trial #${submission.id}\n**Submitted by:** <@${submission.submitter_id}>\n**Trial Selection:** ${trialName}`,
+    `**Submission:** ${trialSystem === 'keshig' ? 'Keshig Trial' : 'Trial'} #${submission.id}\n**Submitted by:** <@${submission.submitter_id}>\n**Trial Selection:** ${trialName}`,
     `${completerHeading}\n${completerLines.join('\n') || 'None'}`,
     `${brotherhoodHeading}\n${brotherhoodLines.join('\n') || 'None'}`,
     `### Trial Details\n${detailLines.join('\n')}`
   ];
+
+
+  if (trialSystem === 'keshig' && status === 'approved') {
+    const progressionLines = completerIds.map(id => {
+      const progress = keshigProgress[id];
+      if (trialKey === 'ebon_keshig') {
+        return `<@${id}>: **${Number(progress?.victories || 0)}/5 victories**`;
+      }
+      const completedMaps = progress?.completedMaps || [];
+      const mapLines = completedMaps.length
+        ? completedMaps.map(mapName => `  ${mapName}: 1/1`).join('\n')
+        : '  No maps completed yet';
+      return `<@${id}>\n${mapLines}`;
+    });
+    sections.push(`### Keshig Progression\n${progressionLines.join('\n\n')}`);
+  }
 
   return createCard(systemTitle, status, sections, evidence, 'Trial Evidence', reviewResult);
 }

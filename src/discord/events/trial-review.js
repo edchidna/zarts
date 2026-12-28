@@ -7,6 +7,11 @@ const {
   reviewTrialSubmission,
   finalizeNeophyteTrialApproval
 } = require('../../database/repositories/trials');
+const {
+  getKeshigSubmissionByMessageId,
+  getKeshigReviewDataByMessageId,
+  reviewKeshigSubmission
+} = require('../../database/repositories/keshig');
 const { recordAuditEvent } = require('../../database/repositories/audit');
 const { syncPendingRoleActions } = require('../../features/ranks/role-actions');
 const { publishPendingGraduationDecrees } = require('../../features/neophyte-trials/decree');
@@ -78,6 +83,113 @@ async function fetchNeophyteRoleStatus(guild, userId, roleId, label) {
   }
 }
 
+
+async function processKeshigReview(message, reaction, user, decision, config, permissionPolicy) {
+  const submission = await getKeshigSubmissionByMessageId(message.id);
+  if (!submission) return false;
+  if (!config.channels.advancedTrialReview ||
+      message.channelId !== config.channels.advancedTrialReview) {
+    await reaction.users.remove(user.id).catch(() => {});
+    return true;
+  }
+
+  const reviewer = await message.guild.members.fetch(user.id);
+  if (!permissionPolicy.canReviewKeshigTrial(reviewer)) {
+    await reaction.users.remove(user.id).catch(() => {});
+    await recordAuditEvent({
+      eventType: 'permission_denied',
+      actorUserId: user.id,
+      actorTag: user.tag,
+      commandName: 'trial_review_reaction',
+      details: { submissionId: Number(submission.id), decision },
+      denialReason: 'Keshig NCO+ review authority required'
+    });
+    return true;
+  }
+  const pendingData = await getKeshigReviewDataByMessageId(message.id);
+  const participantIds = (pendingData.members || [])
+    .filter(member => Number(member.is_participant) === 1)
+    .map(member => String(member.user_id));
+  if (participantIds.includes(String(user.id))) {
+    await reaction.users.remove(user.id).catch(() => {});
+    await recordAuditEvent({
+      eventType: 'trial_self_review_blocked',
+      actorUserId: user.id,
+      actorTag: user.tag,
+      commandName: 'trial_review_reaction',
+      details: { submissionId: Number(submission.id), decision }
+    });
+    return true;
+  }
+
+  const result = await reviewKeshigSubmission({
+    submissionId: Number(submission.id),
+    reviewerId: user.id,
+    decision
+  });
+  if (!['approved', 'rejected'].includes(result.status)) {
+    await message.reactions.removeAll().catch(() => {});
+    return true;
+  }
+
+  const reviewData = await getKeshigReviewDataByMessageId(message.id);
+  const completerIds = reviewData.members
+    .filter(member => Number(member.is_completer) === 1)
+    .map(member => String(member.user_id));
+  const finalParticipants = reviewData.members
+    .filter(member => Number(member.is_participant) === 1)
+    .map(member => String(member.user_id));
+  const brotherhoodMemberIds = reviewData.members
+    .filter(member => Number(member.is_participant) === 1 && Number(member.is_submitter) !== 1)
+    .map(member => String(member.user_id));
+  const progression = {};
+  for (const item of result.progression || []) progression[item.userId] = item;
+
+  const sections = [
+    `**Decision:** ${decision.toUpperCase()}`,
+    `**Reviewer:** <@${user.id}>`,
+    `**Reviewed:** <t:${Math.floor(Date.now() / 1000)}:F>`
+  ];
+  if (decision === 'approved') {
+    if (submission.trial_key === 'ebon_keshig') {
+      sections.push(
+        reviewData && JSON.parse(submission.details_json || '{}').result === 'Victory'
+          ? '**Progression:** One approved Victory recorded for each eligible Trial Completer (maximum 5/5).'
+          : '**Progression:** Defeat approved; no Ebon Keshig Victory progress awarded.'
+      );
+    } else {
+      const newlyCompleted = (result.progression || []).filter(item => item.newlyCompleted).length;
+      sections.push(`**Progression:** ${newlyCompleted} new individual map completion(s) recorded. Previously completed maps received no duplicate credit.`);
+    }
+  } else {
+    sections.push('No Keshig progression was awarded.');
+  }
+
+  const card = buildTrialReviewCard({
+    submission,
+    completerIds,
+    participantIds: finalParticipants,
+    brotherhoodMemberIds,
+    evidence: reviewData.evidence,
+    status: decision,
+    reviewResult: sections.join('\\n\\n'),
+    keshigProgress: progression
+  });
+  try {
+    await message.edit({
+      flags: MessageFlags.IsComponentsV2,
+      components: [card],
+      attachments: reviewData.evidence.map(file => ({ id: file.id })),
+      allowedMentions: { parse: [] }
+    });
+  } catch (editError) {
+    console.error(`Could not update Keshig Trial #${submission.id} review card after decision:`, editError);
+  } finally {
+    await message.reactions.removeAll().catch(() => {});
+  }
+  return true;
+}
+
 function registerTrialReview(client, { config, permissionPolicy }) {
   client.on(Events.MessageReactionAdd, async (reaction, user) => {
     if (user.bot) return;
@@ -98,7 +210,10 @@ function registerTrialReview(client, { config, permissionPolicy }) {
 
       const submission = await getTrialSubmissionByMessageId(message.id);
       if (!submission) {
-        await resolvedReaction.users.remove(user.id).catch(() => {});
+        const handledKeshig = await processKeshigReview(
+          message, resolvedReaction, user, emoji === '✅' ? 'approved' : 'rejected', config, permissionPolicy
+        );
+        if (!handledKeshig) await resolvedReaction.users.remove(user.id).catch(() => {});
         return;
       }
 

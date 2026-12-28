@@ -11,7 +11,11 @@ const {
 const {
   createNeophytePanel,
   createAdvancedPanel,
-  createTrialModal
+  createTrialModal,
+  createKeshigModal,
+  createKeshigTrialMenu,
+  createKeshigCompleterMenu,
+  createKeshigBrotherhoodMenu
 } = require('../src/features/trials/discord');
 const { createHuntModal } = require('../src/features/hunts/discord');
 const {
@@ -77,15 +81,91 @@ test('Neophyte panel uses one button and its modal matches the Servitor form', (
   );
 });
 
-test('Advanced panel combines all three Advanced Trial categories and Officer Trials', () => {
+test('Advanced panel combines Advanced, Officer and Keshig Trial categories', () => {
   const advanced = createAdvancedPanel();
   const advancedRow = advanced.components[0].toJSON();
-  assert.equal(advancedRow.components.length, 4);
+  assert.equal(advancedRow.components.length, 5);
   assert.deepEqual(
     advancedRow.components.map(component => component.custom_id),
-    ['zarts_advanced_veteran', 'zarts_advanced_bladeguard', 'zarts_advanced_sternguard', 'zarts_officer_trials']
+    ['zarts_advanced_veteran', 'zarts_advanced_bladeguard', 'zarts_advanced_sternguard', 'zarts_officer_trials', 'zarts_keshig_trials']
   );
   assert.match(advanced.embeds[0].data.description, /Officer Trials/);
+  assert.match(advanced.embeds[0].data.description, /Keshig Trials/);
+});
+
+
+
+test('Keshig dropdown keeps both trials visible and member selectors remain separate', () => {
+  const menu = createKeshigTrialMenu().toJSON().components[0];
+  assert.deepEqual(menu.options.map(option => option.value), ['ebon_keshig', 'golden_keshig']);
+  assert.ok(menu.options.every(option => option.default !== true));
+
+  const completers = createKeshigCompleterMenu('golden_keshig').toJSON().components[0];
+  assert.equal(completers.custom_id, 'zarts_keshig_completers:golden_keshig');
+  assert.equal(completers.min_values, 1);
+  assert.equal(completers.max_values, 3);
+
+  const brotherhood = createKeshigBrotherhoodMenu('draft-token').toJSON().components[0];
+  assert.equal(brotherhood.custom_id, 'zarts_keshig_brotherhood:draft-token');
+  assert.equal(brotherhood.min_values, 0);
+  assert.equal(brotherhood.max_values, 2);
+});
+
+test('Keshig forms serialize without combining Trial Completers and Brotherhood Members', () => {
+  const ebon = createKeshigModal('ebon_keshig', 'draft-token').toJSON();
+  assert.equal(ebon.components.length, 3);
+  assert.deepEqual(ebon.components[0].component.options.map(option => option.value), [
+    'Capture and Control', 'Seize Ground', 'Annihilation'
+  ]);
+  assert.deepEqual(
+    ebon.components.map(item => item.component.custom_id),
+    ['keshig_game_mode', 'keshig_result', 'trial_evidence']
+  );
+
+  const golden = createKeshigModal('golden_keshig', 'draft-token').toJSON();
+  assert.equal(golden.components.length, 4);
+  assert.deepEqual(golden.components[0].component.options.map(option => option.value), [
+    'Inferno', 'Decapitation', 'Vox Liberatis', 'Reliquary', 'Fall of Atreus',
+    'Ballistic Engine', 'Termination', 'Obelisk', 'Exfiltration', 'Vortex',
+    'Reclamation', 'Disruption', 'Purgation'
+  ]);
+  assert.deepEqual(
+    golden.components.map(item => item.component.custom_id),
+    ['keshig_map', 'keshig_gene_seed', 'keshig_armoury_data', 'trial_evidence']
+  );
+  assert.equal(golden.custom_id, 'zarts_keshig_submit:golden_keshig:draft-token');
+});
+
+
+test('Keshig approved cards show only each completer individual progression', () => {
+  const card = buildTrialReviewCard({
+    submission: {
+      id: 41,
+      trial_system: 'keshig',
+      trial_key: 'golden_keshig',
+      submitter_id: 'submitter',
+      details_json: JSON.stringify({ mapName: 'Decapitation', geneSeed: 'Yes', armouryData: 2 }),
+      points_per_applicant: 0
+    },
+    completerIds: ['member-a', 'member-b'],
+    participantIds: ['submitter', 'member-a', 'member-b'],
+    brotherhoodMemberIds: ['member-a', 'member-b'],
+    evidence: ['proof.png'],
+    status: 'approved',
+    keshigProgress: {
+      'member-a': { completedMaps: ['Decapitation'], newlyCompleted: false },
+      'member-b': { completedMaps: [], newlyCompleted: false }
+    }
+  }).toJSON();
+  const text = card.components
+    .filter(component => component.type === 10)
+    .map(component => component.content)
+    .join('\\n');
+  assert.match(text, /ZARTS \/\/ GOLDEN KESHIG TRIAL/);
+  assert.match(text, /<@member-a>/);
+  assert.match(text, /Decapitation: 1\/1/);
+  assert.match(text, /No maps completed yet/);
+  assert.doesNotMatch(text, /Inferno: 0\/1/);
 });
 
 test('Advanced and Officer Trial modals serialize with the agreed fields', () => {
@@ -252,7 +332,7 @@ test('all review categories build Servitor-style Components V2 cards with inline
     assert.match(text, /Evidence/);
     assert.doesNotMatch(text, /SERVITOR/);
   }
-  assert.match(officer.components.filter(component => component.type === 10).map(component => component.content).join('\n'), /OFFICER TRIAL/);
+  assert.match(officer.components.filter(component => component.type === 10).map(component => component.content).join('\n'), /SERGEANT TRIAL/);
 });
 
 test('optional Hunt participants are not required in the modal', () => {

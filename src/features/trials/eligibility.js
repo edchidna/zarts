@@ -156,6 +156,52 @@ async function checkOfficerTrialEligibility(userId, trialKey, rankRoles = null, 
   };
 }
 
+
+const KESHIG_TRIAL_RULES = Object.freeze({
+  ebon_keshig: {
+    requiredPoints: 500,
+    requiredRanks: ['veteran'],
+    label: 'Ebon Keshig'
+  },
+  golden_keshig: {
+    requiredPoints: 1500,
+    requiredRanks: ['bladeguard_veteran', 'sternguard_veteran'],
+    label: 'Golden Keshig'
+  }
+});
+
+async function checkKeshigTrialEligibility(userId, trialKey, rankRoles, memberRoleIds = []) {
+  const rule = KESHIG_TRIAL_RULES[trialKey];
+  if (!rule) return { eligible: false, reason: 'Unknown Keshig Trial.' };
+  const member = await getMemberProgression(userId);
+  if (!member) return { eligible: false, reason: 'Member record not found.' };
+
+  const roleIds = new Set((memberRoleIds instanceof Set ? [...memberRoleIds] : memberRoleIds).map(String));
+  const requiredRoleKeys = rule.requiredRanks.map(rankKey =>
+    MAIN_RANKS.find(rank => rank.key === rankKey)
+  );
+  const matchedRank = requiredRoleKeys.find(rank =>
+    rank && rankRoles?.[rank.roleConfigKey] && roleIds.has(String(rankRoles[rank.roleConfigKey]))
+  );
+  const resolved = resolveMemberRanksFromRoleIds({ rankRoles }, [...roleIds]);
+  const currentRank = resolved.mainRankKey || 'none';
+  const eligible = Boolean(matchedRank) && member.points >= rule.requiredPoints;
+  const requiredRank = rule.requiredRanks
+    .map(key => key.split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' '))
+    .join(' OR ');
+
+  return {
+    eligible,
+    trialKey,
+    trialName: rule.label,
+    requiredRank,
+    currentRank: currentRank.replaceAll('_', ' '),
+    requiredPoints: rule.requiredPoints,
+    currentPoints: member.points,
+    reason: eligible ? null : `Requires ${requiredRank} and ${rule.requiredPoints} AAR Points.`
+  };
+}
+
 async function checkKhanStratagemCompletion(userId) {
   const keys = await getTrialKeys(userId, 'officer');
   const required = [
@@ -324,10 +370,12 @@ async function checkPromotionEligibility(userId, targetRankKey, roleContext = nu
 module.exports = {
   ADVANCED_TRIAL_RULES,
   OFFICER_TRIAL_RULES,
+  KESHIG_TRIAL_RULES,
   getMemberProgression,
   getTrialKeys,
   checkAdvancedTrialEligibility,
   checkOfficerTrialEligibility,
+  checkKeshigTrialEligibility,
   checkKhanStratagemCompletion,
   checkPromotionEligibility,
   checkAuxiliaryPromotionEligibility
