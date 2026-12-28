@@ -5,6 +5,7 @@ const assert = require('node:assert/strict');
 const database = require('../src/database/client');
 const { runMigrations } = require('../src/database/migrations');
 const { ensureMember } = require('../src/database/repositories/members');
+const { checkKeshigTrialEligibility } = require('../src/features/trials/eligibility');
 const {
   GOLDEN_MAPS,
   createKeshigSubmissionDraft,
@@ -45,6 +46,33 @@ test('Keshig progression is individual, approval-only, duplicate-safe and capped
     ]) {
       await ensureMember(userId, 'guild-keshig', '2026-01-01T00:00:00.000Z');
     }
+
+    await database.execute({
+      sql: `INSERT INTO aar_point_ledger (user_id, source_type, source_id, points)
+        VALUES ('ebon-member', 'manual_adjustment', 'ebon-eligibility-points', 500),
+               ('golden-member-a', 'manual_adjustment', 'golden-eligibility-points', 1500)`
+    });
+    const rankRoles = {
+      veteran: 'role-veteran',
+      bladeguardVeteran: 'role-bladeguard',
+      sternguardVeteran: 'role-sternguard'
+    };
+    const ebonEligibility = await checkKeshigTrialEligibility(
+      'ebon-member', 'ebon_keshig', rankRoles, ['role-veteran']
+    );
+    assert.equal(ebonEligibility.eligible, true);
+    const ebonWrongRank = await checkKeshigTrialEligibility(
+      'ebon-member', 'ebon_keshig', rankRoles, ['role-bladeguard']
+    );
+    assert.equal(ebonWrongRank.eligible, false);
+    const goldenEligibility = await checkKeshigTrialEligibility(
+      'golden-member-a', 'golden_keshig', rankRoles, ['role-bladeguard']
+    );
+    assert.equal(goldenEligibility.eligible, true);
+    const goldenWrongRank = await checkKeshigTrialEligibility(
+      'golden-member-a', 'golden_keshig', rankRoles, ['role-veteran']
+    );
+    assert.equal(goldenWrongRank.eligible, false);
 
     const draftToken = await createKeshigSubmissionDraft({
       userId: 'keshig-submitter',
