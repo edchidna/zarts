@@ -1,5 +1,6 @@
 'use strict';
 
+const { randomUUID } = require('node:crypto');
 const { execute, withTransaction } = require('../client');
 
 const GOLDEN_MAPS = Object.freeze([
@@ -15,6 +16,58 @@ function uniqueIds(values, label) {
     throw new TypeError(`${label} must contain unique member IDs.`);
   }
   return ids;
+}
+
+
+async function createKeshigSubmissionDraft({ userId, trialKey, completerIds }) {
+  if (!userId || !['ebon_keshig', 'golden_keshig'].includes(trialKey)) {
+    throw new TypeError('A valid member and Keshig Trial are required for a draft.');
+  }
+  const ids = uniqueIds(completerIds, 'Trial Completers');
+  if (!ids.length || ids.length > 3) throw new RangeError('Select one to three Trial Completers.');
+  const token = randomUUID();
+  await execute({
+    sql: `INSERT INTO keshig_submission_drafts
+      (draft_token, user_id, trial_key, completers_json, expires_at)
+      VALUES (?, ?, ?, ?, datetime('now', '+30 minutes'))`,
+    args: [token, userId, trialKey, JSON.stringify(ids)]
+  });
+  return token;
+}
+
+async function getKeshigSubmissionDraft(token, userId) {
+  const result = await execute({
+    sql: `SELECT * FROM keshig_submission_drafts
+      WHERE draft_token = ? AND user_id = ? AND expires_at > CURRENT_TIMESTAMP
+      LIMIT 1`,
+    args: [token, userId]
+  });
+  const row = result.rows[0];
+  if (!row) return null;
+  return {
+    ...row,
+    completerIds: JSON.parse(row.completers_json || '[]').map(String),
+    brotherhoodMemberIds: JSON.parse(row.brotherhood_members_json || '[]').map(String)
+  };
+}
+
+async function updateKeshigSubmissionDraftMembers(token, userId, memberIds) {
+  const ids = uniqueIds(memberIds, 'Brotherhood Members');
+  if (ids.length > 2) throw new RangeError('A Keshig squad can include no more than two additional Brotherhood Members.');
+  const updated = await execute({
+    sql: `UPDATE keshig_submission_drafts
+      SET brotherhood_members_json = ?
+      WHERE draft_token = ? AND user_id = ? AND expires_at > CURRENT_TIMESTAMP`,
+    args: [JSON.stringify(ids), token, userId]
+  });
+  return Number(updated.rowsAffected || 0) === 1;
+}
+
+async function deleteKeshigSubmissionDraft(token, userId) {
+  await execute({
+    sql: 'DELETE FROM keshig_submission_drafts WHERE draft_token = ? AND user_id = ?',
+    args: [token, userId]
+  });
 }
 
 async function createKeshigSubmission(input) {
@@ -243,6 +296,10 @@ async function reviewKeshigSubmission({ submissionId, reviewerId, decision }) {
 
 module.exports = {
   GOLDEN_MAPS,
+  createKeshigSubmissionDraft,
+  getKeshigSubmissionDraft,
+  updateKeshigSubmissionDraftMembers,
+  deleteKeshigSubmissionDraft,
   createKeshigSubmission,
   attachKeshigReviewMessage,
   updateKeshigEvidence,
