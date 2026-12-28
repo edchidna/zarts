@@ -850,13 +850,13 @@ async function handleKeshigModal(interaction, config) {
 
     const submitter = await interaction.guild.members.fetch(interaction.user.id);
     if (!submitter || submitter.user.bot) throw new Error('The submitter must be an active human server member.');
+    await ensureMemberFromDiscord(submitter, config);
     const eligibility = await checkKeshigTrialEligibility(
       interaction.user.id, trialKey, config.rankRoles, [...submitter.roles.cache.keys()]
     );
     if (!eligibility.eligible) {
       throw new Error(`Not eligible for ${eligibility.trialName}. Required rank: ${eligibility.requiredRank}; current rank: ${eligibility.currentRank}; required AAR Points: ${eligibility.requiredPoints}; current AAR Points: ${eligibility.currentPoints}.`);
     }
-    await ensureMemberFromDiscord(submitter, config);
 
     const selectedBrotherhood = getSelectedUserList(interaction.fields, 'keshig_brotherhood');
     if (selectedBrotherhood.some(user => user.bot)) throw new Error('Bot accounts cannot be Trial participants.');
@@ -1060,6 +1060,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             return;
           }
           const member = await interaction.guild.members.fetch(interaction.user.id);
+          await ensureMemberFromDiscord(member, config);
           const eligibility = await checkKeshigTrialEligibility(
             interaction.user.id, trialKey, config.rankRoles, [...member.roles.cache.keys()]
           );
@@ -1086,6 +1087,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             return;
           }
           const member = await interaction.guild.members.fetch(interaction.user.id);
+          await ensureMemberFromDiscord(member, config);
           const eligibility = await checkKeshigTrialEligibility(
             interaction.user.id, trialKey, config.rankRoles, [...member.roles.cache.keys()]
           );
