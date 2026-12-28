@@ -77,15 +77,15 @@ test('Neophyte panel uses one button and its modal matches the Servitor form', (
   );
 });
 
-test('Advanced panel combines all three Advanced Trial categories and Officer Trials', () => {
+test('Advanced panel combines Advanced, Officer and Keshig Trial categories', () => {
   const advanced = createAdvancedPanel();
   const advancedRow = advanced.components[0].toJSON();
-  assert.equal(advancedRow.components.length, 4);
+  assert.equal(advancedRow.components.length, 5);
   assert.deepEqual(
     advancedRow.components.map(component => component.custom_id),
-    ['zarts_advanced_veteran', 'zarts_advanced_bladeguard', 'zarts_advanced_sternguard', 'zarts_officer_trials']
+    ['zarts_advanced_veteran', 'zarts_advanced_bladeguard', 'zarts_advanced_sternguard', 'zarts_officer_trials', 'zarts_keshig_trials']
   );
-  assert.match(advanced.embeds[0].data.description, /Officer Trials/);
+  assert.match(advanced.embeds[0].data.description, /Officer Trials/);\n  assert.match(advanced.embeds[0].data.description, /Keshig Trials/);
 });
 
 test('Advanced and Officer Trial modals serialize with the agreed fields', () => {
