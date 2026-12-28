@@ -303,7 +303,7 @@ function buildTrialReviewCard({
     const progressionLines = completerIds.map(id => {
       const progress = keshigProgress[id];
       if (trialKey === 'ebon_keshig') {
-        return `<@ ${id}>: **${Number(progress?.victories || 0)}/5 victories**`;
+        return `<@${id}>: **${Number(progress?.victories || 0)}/5 victories**`;
       }
       const completedMaps = progress?.completedMaps || [];
       const mapLines = completedMaps.length
