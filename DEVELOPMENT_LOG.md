@@ -348,3 +348,55 @@ The following three test files were corrected to represent the owner's already-a
 - No Render deployment.
 - The owner explicitly instructed that the PR must not be merged until they say to merge. This instruction takes precedence over any CI success or earlier release wording.
 - Continue Keshig-specific validation and review; a green baseline CI run is not permission to mark the PR ready or merge it.
+
+
+## 13. Keshig edge-case and failure-recovery review — 2026-12-28
+
+Read-only review of the Keshig submission handler, repository transactions, migrations, eligibility checks, review reaction handler, report-card renderer and focused integration tests. No application code or runtime behaviour was changed during this pass.
+
+### Confirmed protections
+
+- Submission drafts are bound to both a random token and the submitting user, expire after 30 minutes, and are deleted after the submission record is created.
+- The final modal rechecks submitter eligibility, re-fetches every participant from the guild, rejects bots/non-members, enforces the three-person squad limit, and verifies that every completer is a participant.
+- Golden Keshig's UI and repository validation independently use the same exact 13 Operation map names; neither includes an Other / Not Listed option.
+- The pending-completer primary key prevents the same member from having simultaneous pending claims for the same Keshig trial/map. Rejection and approval both release those pending claims.
+- The review repository uses a database transaction and a conditional `status = 'pending'` update. Progress awards, progression rows, pending-claim deletion and the Keshig audit event are committed together. A second decision for an already-reviewed submission returns `already_reviewed`, preventing a second progression award.
+- Ebon's progression update is capped in SQL at 5. Golden progression uses a per-member/map primary key, so duplicate map credit is prevented even if a duplicate award is attempted.
+- The focused Keshig test verifies the 5/5 Ebon cap, Defeat gives no progress, duplicate Golden map selection credits only the teammate who has not completed it, rejected submissions give no progress, and Keshig does not write AAR trial-submission points.
+
+### Recovery gaps and risk assessment
+
+1. **Discord review-card edit after a committed decision — recovery gap, medium priority.**
+   - The database decision and progression are committed before the Discord card is edited.
+   - If `message.edit()` fails, the handler logs the error and removes the reactions, but does not retry or enqueue a card-reconciliation task. The database remains authoritative, while the visible card can remain in its previous pending state.
+   - This does not permit duplicate progression, but it can leave reviewers/submitters seeing a stale card. A future repair should read the stored decision and rebuild the card; it must not re-run the progression award.
+
+2. **Submission publication/linking failure — partial-state edge case, medium priority.**
+   - If sending the review card fails before a review message is linked, `discardUnlinkedKeshigSubmission()` removes the still-pending unlinked submission and its dependent rows.
+   - If Discord accepts the card but `attachKeshigReviewMessage()` fails, cleanup can delete the database submission while leaving an orphan Discord card with no reviewable database record.
+   - Conversely, once the review message is linked, a later evidence-archive or reaction-add failure is caught by the outer submission handler, but the unlinked-only cleanup intentionally cannot delete the linked submission. The submitter may receive a failure message even though a pending review record/card already exists. The pending-completer constraint prevents a straightforward duplicate claim, but the submitter-facing result is ambiguous.
+   - Recovery should distinguish pre-publication failure, card-created-but-not-linked, and linked-but-post-processing-failed states. Do not delete a linked submission merely because a later Discord API call failed.
+
+3. **Concurrent Keshig review reactions — database-safe, test coverage gap, low/medium priority.**
+   - Unlike the ordinary Trial review path, `processKeshigReview()` does not acquire the in-memory per-message review lock.
+   - The repository transaction's conditional pending-to-final status update still ensures only one reviewer can commit a decision and progression. A concurrent loser receives `already_reviewed`; the current source therefore protects database progression from a double award.
+   - There is no focused concurrent-review test demonstrating this guarantee or checking the final card/reaction state under racing reactions. Add a deterministic repository-level concurrency test before considering any locking change. Do not treat the missing in-memory lock alone as proof of a double-award defect.
+
+4. **Draft expiry between selection and update — safely rejected later, minor UX edge case.**
+   - The Brotherhood selector handler reads the draft and then updates its member list. If the draft expires between those operations, the update returns false; the handler currently does not inspect that return value and may show the modal anyway.
+   - Final modal submission re-reads the draft and rejects the expired/missing draft, so this does not bypass expiry or create a submission. The user receives the error later than necessary. A focused test and explicit early response would improve clarity.
+
+### Validation coverage still missing
+
+- No test currently simulates Discord API failures at each submission stage (card send, review-message linking, evidence archival, reaction creation, card edit).
+- No test currently forces two Keshig reviewers to race the same pending submission.
+- No test currently forces a draft to expire between its read and member-list update.
+- These are test/recovery gaps, not confirmed failures of the normal-path progression rules.
+
+### Disposition
+
+- No confirmed Keshig progression-integrity defect was found in the reviewed repository transaction paths.
+- The most important remaining operational gap is recovery of Discord card state after a database commit or partial publication.
+- Keep these findings scoped to Keshig. Do not redesign settled AAR, Hunt, Neophyte, Advanced or Officer Trial behaviour.
+- This was a source-level review; Discord API failure injection and live Discord/Turso recovery have not been exercised.
+- PR #4 remains open, draft and unmerged. No merge to `main` and no Render deployment.
