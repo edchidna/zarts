@@ -7,6 +7,10 @@ const { runMigrations } = require('../src/database/migrations');
 const { ensureMember } = require('../src/database/repositories/members');
 const {
   GOLDEN_MAPS,
+  createKeshigSubmissionDraft,
+  getKeshigSubmissionDraft,
+  updateKeshigSubmissionDraftMembers,
+  deleteKeshigSubmissionDraft,
   createKeshigSubmission,
   reviewKeshigSubmission
 } = require('../src/database/repositories/keshig');
@@ -41,6 +45,21 @@ test('Keshig progression is individual, approval-only, duplicate-safe and capped
     ]) {
       await ensureMember(userId, 'guild-keshig', '2026-01-01T00:00:00.000Z');
     }
+
+    const draftToken = await createKeshigSubmissionDraft({
+      userId: 'keshig-submitter',
+      trialKey: 'golden_keshig',
+      completerIds: ['golden-member-a', 'golden-member-b']
+    });
+    const initialDraft = await getKeshigSubmissionDraft(draftToken, 'keshig-submitter');
+    assert.deepEqual(initialDraft.completerIds, ['golden-member-a', 'golden-member-b']);
+    assert.equal(await updateKeshigSubmissionDraftMembers(
+      draftToken, 'keshig-submitter', ['golden-member-a', 'golden-member-b']
+    ), true);
+    const updatedDraft = await getKeshigSubmissionDraft(draftToken, 'keshig-submitter');
+    assert.deepEqual(updatedDraft.brotherhoodMemberIds, ['golden-member-a', 'golden-member-b']);
+    await deleteKeshigSubmissionDraft(draftToken, 'keshig-submitter');
+    assert.equal(await getKeshigSubmissionDraft(draftToken, 'keshig-submitter'), null);
 
     assert.deepEqual(GOLDEN_MAPS, [
       'Inferno', 'Decapitation', 'Vox Liberatis', 'Reliquary',
