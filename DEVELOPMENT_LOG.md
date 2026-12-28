@@ -308,3 +308,43 @@ Verified in source:
 - The scheduler source uses persisted due-time notification records and wakeups; older README wording that describes only hourly escalation is an outdated summary, not a request to change scheduler behaviour.
 - This pass inspected the repository tree, current branch and PR state, configuration, startup/command registration, permissions, Trial and Keshig workflows, review cards, core AAR/Hunt repositories, rank/role synchronization, migration runner, Keshig migrations and focused tests. It is a targeted source audit, not a claim that every line of every file or live Discord/Turso behaviour was exhaustively tested.
 - Continue using this log as the detailed project record. Keep the remaining work focused on Keshig implementation validation and the CI failures that block PR #4; do not turn historical documentation differences into unrelated feature work.
+
+
+## 12. CI baseline test corrections and successful validation — 2026-12-28
+
+This entry supersedes the earlier section 7 and section 6 CI failure counts where they described the current branch state. The five failures were real in earlier runs, but the current branch has now corrected the three remaining stale test cases after the two modal serialization failures had already cleared.
+
+### Latest verified CI result
+
+- Latest branch commit: `3b612f23f44ca36ad9e9c8ea76f7e91ee4d02137`.
+- GitHub Actions run: `52289664574`, workflow run #932.
+- Job `validate`: **success**.
+- JavaScript syntax check: passed for 103 JavaScript files.
+- Full Node test suite: **122 passed, 0 failed**.
+- The preceding run #931 on commit `2496fea...` had 119 passed and 3 failed. Its exact remaining failures were the Neophyte repository self-review test, the generic Officer card-title assertion and the Neophyte NCO permission assertion.
+- The Neophyte and Advanced/Officer modal serialization tests were already passing in run #931, confirming the earlier modal failures had cleared after the Neophyte field description was shortened.
+
+### Test-only corrections on feature/keshig-trials
+
+The following three test files were corrected to represent the owner's already-approved behaviour. No application source, runtime permission policy, repository logic, database migration, Discord workflow or live configuration was changed by these corrections.
+
+1. `test/database.integration.test.js`
+   - The integration test's first Neophyte submission is reviewed by its submitter, who is modelled in the test as a High Officer.
+   - Added `allowNeophyteSelfReview: trialKey === 'trial_1'` to the repository test call. This explicitly exercises the existing Neophyte-only self-review exception for the submitter case; the other two submissions continue to use a different reviewer.
+   - This does not relax ordinary AAR or non-Neophyte Trial self-review protection.
+
+2. `test/discord-builders.test.js`
+   - Changed the Officer card assertion from generic `OFFICER TRIAL` to the approved specific title `SERGEANT TRIAL` for the Sergeant fixture.
+   - No card-rendering implementation was changed.
+
+3. `test/permissions.test.js`
+   - Changed the Neophyte NCO review assertion to expect `true`, matching the existing `canReviewNeophyteTrial` NCO+ policy and the owner's confirmed Neophyte rule.
+   - No permission implementation was changed.
+
+### Release state
+
+- PR #4 remains **open, draft and unmerged**.
+- No merge to `main`.
+- No Render deployment.
+- The owner explicitly instructed that the PR must not be merged until they say to merge. This instruction takes precedence over any CI success or earlier release wording.
+- Continue Keshig-specific validation and review; a green baseline CI run is not permission to mark the PR ready or merge it.
