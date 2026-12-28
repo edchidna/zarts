@@ -235,7 +235,6 @@ function buildTrialReviewCard({
   const trialSystem = submission.trial_system;
   const trialKey = String(submission.trial_key || 'trial').toLowerCase();
   const trialName = trialKey
-    .replaceAll('_', ' ')
     .split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
   const advancedTrialTitles = {
     veteran: 'VETERAN TRIAL',
