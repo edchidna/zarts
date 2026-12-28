@@ -370,10 +370,12 @@ async function checkPromotionEligibility(userId, targetRankKey, roleContext = nu
 module.exports = {
   ADVANCED_TRIAL_RULES,
   OFFICER_TRIAL_RULES,
+  KESHIG_TRIAL_RULES,
   getMemberProgression,
   getTrialKeys,
   checkAdvancedTrialEligibility,
   checkOfficerTrialEligibility,
+  checkKeshigTrialEligibility,
   checkKhanStratagemCompletion,
   checkPromotionEligibility,
   checkAuxiliaryPromotionEligibility
