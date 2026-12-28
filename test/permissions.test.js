@@ -40,11 +40,14 @@ test('Only Great Khan can bypass Trial eligibility checks', () => {
 });
 
 
-test('only the designated tester and Great Khan can bypass Advanced Trial eligibility', () => {
+test('only the designated tester, Great Khan, and Administrator can bypass Advanced Trial eligibility', () => {
   const policy = createPermissionPolicy(config);
   assert.equal(policy.canBypassAdvancedTrialEligibility(member('560078464368115714')), true);
   assert.equal(policy.canBypassAdvancedTrialEligibility(member('great-khan', ['great'])), true);
+  assert.equal(policy.canBypassAdvancedTrialEligibility(member('administrator', ['admin'])), true);
+  assert.equal(policy.canBypassAdvancedTrialEligibility(member('high-officer', ['high'])), false);
   assert.equal(policy.canBypassAdvancedTrialEligibility(member('ordinary-user')), false);
+  assert.equal(policy.canBypassTrialEligibility(member('administrator', ['admin'])), false);
   assert.equal(policy.canBypassTrialEligibility(member('560078464368115714')), false);
 });
 
