@@ -1326,6 +1326,7 @@ module.exports = {
   createAdvancedPanel,
   createTrialModal,
   createKhanStratagemMenu,
+  createKeshigModal,
   getSelectedUserList,
   registerTrialInteractions
 };
