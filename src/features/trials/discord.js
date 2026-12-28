@@ -1089,7 +1089,7 @@ function registerTrialInteractions(client, config, permissionPolicy) {
             completerIds: selected.map(user => user.id)
           });
           await interaction.reply({
-            content: 'Now select the Brotherhood Members who participated. The submitter is included automatically. Any selected Trial Completer must be included here unless they are the submitter.',
+            content: `**Trial Completers:** ${selected.map(user => `<@${user.id}>`).join(', ')}\\nNow select the Brotherhood Members who participated. The submitter is included automatically. Any selected Trial Completer must be included here unless they are the submitter.`,
             components: [createKeshigBrotherhoodMenu(draftToken)],
             flags: MessageFlags.Ephemeral
           });
