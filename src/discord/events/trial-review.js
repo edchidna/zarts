@@ -96,6 +96,14 @@ async function processKeshigReview(message, reaction, user, decision, config, pe
   const reviewer = await message.guild.members.fetch(user.id);
   if (!permissionPolicy.canReviewKeshigTrial(reviewer)) {
     await reaction.users.remove(user.id).catch(() => {});
+    await recordAuditEvent({
+      eventType: 'permission_denied',
+      actorUserId: user.id,
+      actorTag: user.tag,
+      commandName: 'trial_review_reaction',
+      details: { submissionId: Number(submission.id), decision },
+      denialReason: 'Keshig NCO+ review authority required'
+    });
     return true;
   }
   const pendingData = await getKeshigReviewDataByMessageId(message.id);
@@ -104,6 +112,13 @@ async function processKeshigReview(message, reaction, user, decision, config, pe
     .map(member => String(member.user_id));
   if (participantIds.includes(String(user.id))) {
     await reaction.users.remove(user.id).catch(() => {});
+    await recordAuditEvent({
+      eventType: 'trial_self_review_blocked',
+      actorUserId: user.id,
+      actorTag: user.tag,
+      commandName: 'trial_review_reaction',
+      details: { submissionId: Number(submission.id), decision }
+    });
     return true;
   }
 
