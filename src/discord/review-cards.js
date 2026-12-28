@@ -268,7 +268,7 @@ function buildTrialReviewCard({
   });
   if (trialSystem !== 'neophyte' && trialSystem !== 'keshig') {
     detailLines.push(`**AAR Points on Approval (Trial Applicant):** ${formatPoints(submission.points_per_applicant)}`);
-  } else {
+  } else if (trialSystem === 'neophyte') {
     detailLines.push('**Neophyte Trial Points:** 0');
     detailLines.push('**Brotherhood Member Reward:** +2 Saga Points if the member no longer holds the Neophyte role when approved.');
   }
@@ -307,11 +307,11 @@ function buildTrialReviewCard({
       }
       const completedMaps = progress?.completedMaps || [];
       const mapLines = completedMaps.length
-        ? completedMaps.map(mapName => `  ${mapName}: 1/1`).join('\\n')
+        ? completedMaps.map(mapName => `  ${mapName}: 1/1`).join('\n')
         : '  No maps completed yet';
-      return `<@ ${id}>\\n${mapLines}`;
+      return `<@ ${id}>\n${mapLines}`;
     });
-    sections.push(`### Keshig Progression\\n${progressionLines.join('\\n\\n')}`);
+    sections.push(`### Keshig Progression\n${progressionLines.join('\n\n')}`);
   }
 
   return createCard(systemTitle, status, sections, evidence, 'Trial Evidence', reviewResult);
