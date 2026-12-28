@@ -233,14 +233,32 @@ function buildTrialReviewCard({
 }) {
   const details = parseJson(submission.details_json);
   const trialSystem = submission.trial_system;
+  const trialKey = String(submission.trial_key || 'trial').toLowerCase();
+  const trialName = trialKey
+    .replaceAll('_', ' ')
+    .replace(/\\b\\w/g, letter => letter.toUpperCase());
+  const advancedTrialTitles = {
+    veteran: 'VETERAN TRIAL',
+    bladeguard_chaos: 'BLADEGUARD VETERAN TRIALS',
+    bladeguard_tyranids: 'BLADEGUARD VETERAN TRIALS',
+    sternguard_chaos: 'STERNGUARD VETERAN TRIALS',
+    sternguard_tyranids: 'STERNGUARD VETERAN TRIALS'
+  };
+  const officerTrialTitles = {
+    sergeant: 'SERGEANT TRIAL',
+    veteran_sergeant: 'VETERAN SERGEANT TRIAL',
+    lieutenant: 'LIEUTENANT TRIAL',
+    khan: 'KHAN TRIAL',
+    khan_inferno: 'KHAN TRIAL',
+    khan_decapitation: 'KHAN TRIAL',
+    khan_fall_of_atreus: 'KHAN TRIAL',
+    khan_vortex: 'KHAN TRIAL'
+  };
   const systemTitle = trialSystem === 'neophyte'
     ? 'NEOPHYTE TRIAL'
     : trialSystem === 'officer'
-      ? 'OFFICER TRIAL'
-      : 'ADVANCED TRIAL';
-  const trialName = String(submission.trial_key || 'trial')
-    .replaceAll('_', ' ')
-    .replace(/\b\w/g, letter => letter.toUpperCase());
+      ? (officerTrialTitles[trialKey] || `${trialName.toUpperCase()} TRIAL`)
+      : (advancedTrialTitles[trialKey] || `${trialName.toUpperCase()} TRIAL`);
 
   const detailLines = Object.entries(details).map(([key, value]) => {
     const label = key.replace(/[A-Z]/g, letter => ` ${letter}`).replace(/^./, letter => letter.toUpperCase());
