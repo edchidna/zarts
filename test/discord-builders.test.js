@@ -12,7 +12,9 @@ const {
   createNeophytePanel,
   createAdvancedPanel,
   createTrialModal,
-  createKeshigModal
+  createKeshigModal,
+  createKeshigTrialMenu,
+  createKeshigBrotherhoodMenu
 } = require('../src/features/trials/discord');
 const { createHuntModal } = require('../src/features/hunts/discord');
 const {
@@ -90,6 +92,18 @@ test('Advanced panel combines Advanced, Officer and Keshig Trial categories', ()
   assert.match(advanced.embeds[0].data.description, /Keshig Trials/);
 });
 
+
+
+test('Keshig dropdown keeps both trials visible and member selectors remain separate', () => {
+  const menu = createKeshigTrialMenu().toJSON().components[0];
+  assert.deepEqual(menu.options.map(option => option.value), ['ebon_keshig', 'golden_keshig']);
+  assert.ok(menu.options.every(option => option.default !== true));
+
+  const brotherhood = createKeshigBrotherhoodMenu('draft-token').toJSON().components[0];
+  assert.equal(brotherhood.custom_id, 'zarts_keshig_brotherhood:draft-token');
+  assert.equal(brotherhood.min_values, 0);
+  assert.equal(brotherhood.max_values, 2);
+});
 
 test('Keshig forms serialize without combining Trial Completers and Brotherhood Members', () => {
   const ebon = createKeshigModal('ebon_keshig', 'draft-token').toJSON();
