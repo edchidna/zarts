@@ -14,6 +14,7 @@ const {
   createTrialModal,
   createKeshigModal,
   createKeshigTrialMenu,
+  createKeshigCompleterMenu,
   createKeshigBrotherhoodMenu
 } = require('../src/features/trials/discord');
 const { createHuntModal } = require('../src/features/hunts/discord');
@@ -98,6 +99,11 @@ test('Keshig dropdown keeps both trials visible and member selectors remain sepa
   const menu = createKeshigTrialMenu().toJSON().components[0];
   assert.deepEqual(menu.options.map(option => option.value), ['ebon_keshig', 'golden_keshig']);
   assert.ok(menu.options.every(option => option.default !== true));
+
+  const completers = createKeshigCompleterMenu('golden_keshig').toJSON().components[0];
+  assert.equal(completers.custom_id, 'zarts_keshig_completers:golden_keshig');
+  assert.equal(completers.min_values, 1);
+  assert.equal(completers.max_values, 3);
 
   const brotherhood = createKeshigBrotherhoodMenu('draft-token').toJSON().components[0];
   assert.equal(brotherhood.custom_id, 'zarts_keshig_brotherhood:draft-token');
