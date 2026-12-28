@@ -400,3 +400,24 @@ Read-only review of the Keshig submission handler, repository transactions, migr
 - Keep these findings scoped to Keshig. Do not redesign settled AAR, Hunt, Neophyte, Advanced or Officer Trial behaviour.
 - This was a source-level review; Discord API failure injection and live Discord/Turso recovery have not been exercised.
 - PR #4 remains open, draft and unmerged. No merge to `main` and no Render deployment.
+
+
+## 14. Keshig eligibility override — 2026-12-28
+
+The owner explicitly authorized the same three authorities already approved for Advanced Trial eligibility to bypass Keshig rank and AAR Point requirements:
+
+- Great Khan role.
+- Administrator role.
+- Designated tester user ID `560078464368115714` (configured through `ADVANCED_TRIAL_TESTER_USER_ID`, with the existing default).
+
+Implementation scope:
+
+- Apply the override to both Ebon Keshig and Golden Keshig.
+- Check the override at initial Keshig trial selection, Trial Completer selection, and final modal submission. This closes every Keshig eligibility gate in the Discord workflow.
+- Keep the normal rank and AAR Point thresholds unchanged for all other members.
+- The override does not bypass active human server membership, participant/completer constraints, squad limits, required evidence, trial-specific form validation, pending-submission protections, or NCO+ review.
+- No changes to Keshig progression awards, approval rules, AAR Points, promotions, or Hunt rewards.
+
+Validation plan: add dedicated permission-policy tests for the three authorized authorities and ordinary/high-officer denials; run syntax checks and the full Node test suite through CI before requesting merge. This work is on `feature/keshig-eligibility-override`; it is not merged to `main` and no Render deployment is authorized by this change.
+
+Correction to historical release notes above: PR #4 was subsequently merged into `main` (merge commit `f36b619c00678a0f7ac5bb92a2ad81c9d8a494d9`), and PR #5 was merged after it (current main head at the start of this change: `6dc3bf0b0dd6d45e692ac360ca3e9c209df977f7`). The older statements describing PR #4 as open/draft are historical and no longer describe current repository state.
