@@ -122,6 +122,38 @@ test('Keshig forms serialize without combining Trial Completers and Brotherhood 
   assert.equal(golden.custom_id, 'zarts_keshig_submit:golden_keshig:draft-token');
 });
 
+
+test('Keshig approved cards show only each completer individual progression', () => {
+  const card = buildTrialReviewCard({
+    submission: {
+      id: 41,
+      trial_system: 'keshig',
+      trial_key: 'golden_keshig',
+      submitter_id: 'submitter',
+      details_json: JSON.stringify({ mapName: 'Decapitation', geneSeed: 'Yes', armouryData: 2 }),
+      points_per_applicant: 0
+    },
+    completerIds: ['member-a', 'member-b'],
+    participantIds: ['submitter', 'member-a', 'member-b'],
+    brotherhoodMemberIds: ['member-a', 'member-b'],
+    evidence: ['proof.png'],
+    status: 'approved',
+    keshigProgress: {
+      'member-a': { completedMaps: ['Decapitation'], newlyCompleted: false },
+      'member-b': { completedMaps: [], newlyCompleted: false }
+    }
+  }).toJSON();
+  const text = card.components
+    .filter(component => component.type === 10)
+    .map(component => component.content)
+    .join('\\n');
+  assert.match(text, /ZARTS \/\/ GOLDEN KESHIG TRIAL/);
+  assert.match(text, /<@member-a>/);
+  assert.match(text, /Decapitation: 1\/1/);
+  assert.match(text, /No maps completed yet/);
+  assert.doesNotMatch(text, /Inferno: 0\/1/);
+});
+
 test('Advanced and Officer Trial modals serialize with the agreed fields', () => {
   const trialForms = [
     ['neophyte', 'select'],
