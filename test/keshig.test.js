@@ -33,7 +33,7 @@ test('Keshig progression is individual, approval-only, duplicate-safe and capped
   try {
     await database.initializeDatabase({ url: 'file::memory:' });
     const migrations = await runMigrations();
-    assert.equal(migrations.at(-1), '035');
+    assert.equal(migrations.at(-1), '036');
 
     for (const userId of [
       'keshig-submitter', 'keshig-reviewer', 'ebon-member',
