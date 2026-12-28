@@ -27,7 +27,7 @@ const {
 } = require('../../database/repositories/trials');
 const { ensureMemberFromDiscord } = require('../ranks/bootstrap');
 const { getTrialKeys, checkAdvancedTrialEligibility, checkOfficerTrialEligibility, checkKeshigTrialEligibility } = require('./eligibility');
-const { createKeshigSubmission, attachKeshigReviewMessage, updateKeshigEvidence } = require('../../database/repositories/keshig');
+const { createKeshigSubmission, attachKeshigReviewMessage, updateKeshigEvidence, discardUnlinkedKeshigSubmission } = require('../../database/repositories/keshig');
 const {
   calculateOperationsPoints,
   calculateStratagemsPoints,
@@ -840,6 +840,7 @@ function createKeshigModal(trialKey, completerIds) {
 
 async function handleKeshigModal(interaction, config) {
   await interaction.deferReply({ flags: MessageFlags.Ephemeral });
+  let submissionId = null;
   try {
     const [, trialKey, completersRaw] = interaction.customId.split(':');
     const completerIds = [...new Set((completersRaw || '').split(',').filter(Boolean))];
@@ -895,21 +896,21 @@ async function handleKeshigModal(interaction, config) {
       throw new Error('Complete all Ebon Keshig fields with valid selections.');
     }
 
-    const preparedFiles = await prepareEvidenceFiles(interaction.fields.getUploadedFiles('trial_evidence'));
-    const submissionId = await createKeshigSubmission({
-      trialKey, submitterId: interaction.user.id, completerIds, participantIds, details,
-      evidence: preparedFiles.map(file => ({
-        fileName: file.name, fileUrl: file.originalUrl,
-        contentType: file.contentType, fileSize: file.size
-      }))
-    });
-
     const reviewChannelId = config.channels.advancedTrialReview;
     if (!reviewChannelId) throw new Error('The configured Trial review channel is missing.');
     const reviewChannel = await interaction.guild.channels.fetch(reviewChannelId);
     if (!reviewChannel?.isTextBased() || !reviewChannel.isSendable()) {
       throw new Error('The configured Trial review channel is unavailable.');
     }
+
+    const preparedFiles = await prepareEvidenceFiles(interaction.fields.getUploadedFiles('trial_evidence'));
+    submissionId = await createKeshigSubmission({
+      trialKey, submitterId: interaction.user.id, completerIds, participantIds, details,
+      evidence: preparedFiles.map(file => ({
+        fileName: file.name, fileUrl: file.originalUrl,
+        contentType: file.contentType, fileSize: file.size
+      }))
+    });
 
     const card = buildTrialReviewCard({
       submission: {
@@ -928,16 +929,21 @@ async function handleKeshigModal(interaction, config) {
       files: preparedFiles.map(file => new AttachmentBuilder(file.buffer, { name: file.name })),
       allowedMentions: { parse: [] }
     });
+    await attachKeshigReviewMessage(submissionId, message.id);
     const archived = await fetchReviewEvidenceAttachments(reviewChannel, message, preparedFiles, 'Keshig Trial');
     await updateKeshigEvidence(submissionId, archived.map(file => ({
       fileName: file.name, fileUrl: file.url, attachmentId: file.id,
       contentType: file.contentType, fileSize: file.size
     })));
-    await attachKeshigReviewMessage(submissionId, message.id);
     await message.react('✅');
     await message.react('❌');
     await interaction.editReply({ content: `Keshig Trial submission #${submissionId} has been sent for NCO+ review. Progress is recorded only after approval.` });
   } catch (error) {
+    if (submissionId !== null) {
+      await discardUnlinkedKeshigSubmission(submissionId).catch(cleanupError => {
+        console.error('Could not clean up unlinked Keshig Trial submission:', cleanupError);
+      });
+    }
     console.error('Keshig Trial submission failed:', error);
     await interaction.editReply({ content: `Your Keshig Trial could not be submitted: ${error.message}` });
   }
