@@ -170,7 +170,7 @@ async function reviewKeshigSubmission({ submissionId, reviewerId, decision }) {
     const progression = [];
     if (decision === 'approved') {
       for (const userId of completers) {
-        if (submission.trial_key === 'ebon_keshig') {
+        if (submission.trial_key === 'ebon_keshig' && details.result === 'Victory') {
           const award = await tx.execute({
             sql: `INSERT INTO keshig_progress_awards (submission_id, user_id, progress_type)
               VALUES (?, ?, 'ebon_victory') ON CONFLICT DO NOTHING`,
