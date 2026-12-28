@@ -103,7 +103,7 @@ async function processKeshigReview(message, reaction, user, decision, config, pe
     .filter(member => Number(member.is_participant) === 1)
     .map(member => String(member.user_id));
   if (participantIds.includes(String(user.id))) {
-    await message.reactions.removeAll().catch(() => {});
+    await reaction.users.remove(user.id).catch(() => {});
     return true;
   }
 
