@@ -105,6 +105,14 @@ async function updateKeshigEvidence(submissionId, files) {
   });
 }
 
+
+async function discardUnlinkedKeshigSubmission(submissionId) {
+  await execute({
+    sql: "DELETE FROM keshig_submissions WHERE id = ? AND status = 'pending' AND review_message_id IS NULL",
+    args: [Number(submissionId)]
+  });
+}
+
 async function getKeshigSubmissionByMessageId(messageId) {
   const result = await execute({
     sql: 'SELECT * FROM keshig_submissions WHERE review_message_id = ? LIMIT 1',
@@ -236,6 +244,7 @@ module.exports = {
   createKeshigSubmission,
   attachKeshigReviewMessage,
   updateKeshigEvidence,
+  discardUnlinkedKeshigSubmission,
   getKeshigSubmissionByMessageId,
   getKeshigReviewDataByMessageId,
   reviewKeshigSubmission
