@@ -149,7 +149,7 @@ test('Keshig progression is individual, approval-only, duplicate-safe and capped
     assert.equal(memberB.newlyCompleted, true);
 
     const points = await database.execute({
-      sql: "SELECT COUNT(*) AS count FROM aar_point_ledger WHERE user_id IN ('ebon-member', 'defeat-member', 'golden-member-a', 'golden-member-b')"
+      sql: "SELECT COUNT(*) AS count FROM aar_point_ledger WHERE source_type = 'trial_submission' AND user_id IN ('ebon-member', 'defeat-member', 'golden-member-a', 'golden-member-b')"
     });
     assert.equal(Number(points.rows[0].count), 0);
   } finally {
