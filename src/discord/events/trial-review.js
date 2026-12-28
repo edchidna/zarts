@@ -95,7 +95,7 @@ async function processKeshigReview(message, reaction, user, decision, config, pe
 
   const reviewer = await message.guild.members.fetch(user.id);
   if (!permissionPolicy.canReviewKeshigTrial(reviewer)) {
-    await message.reactions.removeAll().catch(() => {});
+    await reaction.users.remove(user.id).catch(() => {});
     return true;
   }
   const pendingData = await getKeshigReviewDataByMessageId(message.id);
