@@ -1327,6 +1327,7 @@ module.exports = {
   createTrialModal,
   createKhanStratagemMenu,
   createKeshigTrialMenu,
+  createKeshigCompleterMenu,
   createKeshigBrotherhoodMenu,
   createKeshigModal,
   getSelectedUserList,
