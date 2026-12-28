@@ -195,3 +195,40 @@ The CI run IDs and failure list are recorded so future work can compare against 
 ## 10. Change log
 
 - 2026-12-28 — Initial source-code audit and agreed-requirements record created. Captures current feature inventory, Keshig decisions, PR #4 status, five confirmed baseline CI failures, and documentation/policy discrepancies. No application code, database, Render configuration or live service was changed.
+
+
+## 9. Continued read-only feature audit — 2026-12-28
+
+Audit branch: `main` at the previously recorded baseline. No code or live configuration was changed during this pass.
+
+### Confirmed findings
+
+1. **Absence/comeback is not registered:** `src/index.js` and `src/deploy-commands.js` contain no absence/comeback handler or slash commands. This remains unimplemented/unconfirmed on main.
+2. **Auxiliary promotion labels are stale:** `src/deploy-commands.js` exposes department choices as Techmarines, Chaplains, Stormseers and Emchis. The current approved terminology uses Mechanicus, Reclusiam, Librarius and Apothecarion. Internal department keys may remain legacy identifiers, but user-facing labels need review. No code change made.
+3. **README Hunt catalogue count is stale:** root README says seven Hunts; `src/features/hunts/catalogue.js` currently contains 15 challenge entries. The actual catalogue includes the newer Thunder of the Steppe / Great Khan's Pursuit entries and further challenges. Documentation needs reconciliation against the approved catalogue.
+4. **README scheduler description is stale:** README describes hourly pending AAR escalation. `src/jobs/scheduler.js` processes persisted due-time notification rows and schedules wakeups based on database deadlines; the hourly helper is explicitly retained only for compatibility. Documentation needs updating.
+5. **Neophyte reviewer authority conflict remains unresolved:** `src/permissions/policies.js` grants Neophyte review at NCO rank and above, while README says High Officer, Administrator and Great Khan. Do not change policy until the owner confirms the intended hierarchy.
+6. **Neophyte self-review scope appears broader than the documented rule:** `src/discord/events/trial-review.js` passes `allowNeophyteSelfReview` for any reviewer who satisfies `canReviewNeophyteTrial`. The repository then permits that reviewer when they are either the submitter or any recorded participant. README says the submitter may approve their own Neophyte submission and other selected participants cannot approve it. This means an NCO+ selected participant may be allowed to review their own participation, not just the submitter. Confirm desired rule before changing it.
+7. **Hunt review lacks the per-message in-memory lock used by AAR and Trial review:** the repository's `reviewHuntSubmission` transaction checks pending state and conditionally updates the pending row, which appears to provide the key single-decision guard. Still include concurrent approve/reject and duplicate side-effect tests in the validation audit; do not call the handler race-safe solely from visual inspection.
+
+### Areas inspected in this pass
+
+- Startup and slash-command registration: `src/index.js`, `src/deploy-commands.js`.
+- Permission policy and command gate: `src/permissions/policies.js`, `src/permissions/command-permissions.js`.
+- Scheduler and wakeup mechanism: `src/jobs/scheduler.js`, `src/jobs/scheduler-wakeup.js`.
+- Configuration loading and warnings: `src/config/env.js`, `src/config/validate.js`.
+- AAR, Hunt and Trial interaction/review handlers.
+- Main/Officer/Auxiliary rank definitions, Trial eligibility, promotion persistence, Hunt catalogue.
+- Member lifecycle reconciliation, auxiliary role sync, role bootstrap and pending rank-role recovery.
+- Database client transaction and shutdown handling.
+
+### Still outstanding
+
+- Trace every feature's complete interaction-to-repository-to-Discord side-effect path.
+- Inspect all relevant repository functions, migration constraints and indexes, especially idempotency and failure recovery.
+- Verify permission boundaries and rank/affiliation edge cases against approved Chapter rules.
+- Review tests by feature and identify untested negative/concurrent cases.
+- Validate the five known baseline CI failures and obtain owner decisions on policy conflicts.
+- Perform disposable-database and test-server checks only; no live database or live server testing during this source audit.
+
+This pass is a partial technical audit, not an exhaustive completion claim.
