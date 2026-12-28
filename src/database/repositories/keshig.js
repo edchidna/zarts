@@ -223,7 +223,10 @@ async function reviewKeshigSubmission({ submissionId, reviewerId, decision }) {
         }
       }
     }
-    await tx.execute('DELETE FROM keshig_pending_completers WHERE submission_id = ?', [Number(submissionId)]);
+    await tx.execute({
+      sql: 'DELETE FROM keshig_pending_completers WHERE submission_id = ?',
+      args: [Number(submissionId)]
+    });
     return { status: decision, trialKey: submission.trial_key, mapName, progression };
   });
 }
