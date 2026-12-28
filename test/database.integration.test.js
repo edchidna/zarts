@@ -1168,7 +1168,8 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
         submissionId: trialId,
         reviewerId: trialKey === 'trial_1' ? 'submitter' : 'reviewer',
         decision: 'approved',
-        deferNeophytePostReview: true
+        deferNeophytePostReview: true,
+        allowNeophyteSelfReview: trialKey === 'trial_1'
       });
       assert.equal(trialReview.status, 'approved');
 
