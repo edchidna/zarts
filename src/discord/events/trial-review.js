@@ -84,12 +84,12 @@ async function fetchNeophyteRoleStatus(guild, userId, roleId, label) {
 }
 
 
-async function processKeshigReview(message, user, decision, config, permissionPolicy) {
+async function processKeshigReview(message, reaction, user, decision, config, permissionPolicy) {
   const submission = await getKeshigSubmissionByMessageId(message.id);
   if (!submission) return false;
   if (!config.channels.advancedTrialReview ||
       message.channelId !== config.channels.advancedTrialReview) {
-    await message.reactions.removeAll().catch(() => {});
+    await reaction.users.remove(user.id).catch(() => {});
     return true;
   }
 
@@ -188,7 +188,7 @@ function registerTrialReview(client, { config, permissionPolicy }) {
       const submission = await getTrialSubmissionByMessageId(message.id);
       if (!submission) {
         const handledKeshig = await processKeshigReview(
-          message, user, emoji === '✅' ? 'approved' : 'rejected', config, permissionPolicy
+          message, resolvedReaction, user, emoji === '✅' ? 'approved' : 'rejected', config, permissionPolicy
         );
         if (!handledKeshig) await resolvedReaction.users.remove(user.id).catch(() => {});
         return;
