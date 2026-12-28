@@ -928,7 +928,7 @@ async function handleKeshigModal(interaction, config) {
         points_per_applicant: 0
       },
       completerIds, participantIds,
-      brotherhoodMemberIds: participantIds.filter(id => !completerIds.includes(id)),
+      brotherhoodMemberIds: draft.brotherhoodMemberIds,
       evidence: preparedFiles.map(file => file.name),
       status: 'pending'
     });
