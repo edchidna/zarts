@@ -60,3 +60,12 @@ CREATE INDEX IF NOT EXISTS idx_keshig_submission_status
 
 CREATE INDEX IF NOT EXISTS idx_keshig_submission_members_completers
   ON keshig_submission_members(submission_id, is_completer);
+
+CREATE TABLE IF NOT EXISTS keshig_pending_completers (
+  user_id TEXT NOT NULL REFERENCES members(user_id) ON DELETE CASCADE,
+  trial_key TEXT NOT NULL CHECK (trial_key IN ('ebon_keshig', 'golden_keshig')),
+  map_name TEXT NOT NULL DEFAULT '',
+  submission_id INTEGER NOT NULL REFERENCES keshig_submissions(id) ON DELETE CASCADE,
+  PRIMARY KEY (user_id, trial_key, map_name),
+  UNIQUE (submission_id, user_id)
+);
