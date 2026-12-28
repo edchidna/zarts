@@ -114,7 +114,9 @@ test('Keshig dropdown keeps both trials visible and member selectors remain sepa
 test('Keshig forms serialize without combining Trial Completers and Brotherhood Members', () => {
   const ebon = createKeshigModal('ebon_keshig', 'draft-token').toJSON();
   assert.equal(ebon.components.length, 3);
-  assert.deepEqual(ebon.components[0].component.options.map(option => option.value), [\n    'Capture and Control', 'Seize Ground', 'Annihilation'\n  ]);
+  assert.deepEqual(ebon.components[0].component.options.map(option => option.value), [
+    'Capture and Control', 'Seize Ground', 'Annihilation'
+  ]);
   assert.deepEqual(
     ebon.components.map(item => item.component.custom_id),
     ['keshig_game_mode', 'keshig_result', 'trial_evidence']
@@ -122,7 +124,11 @@ test('Keshig forms serialize without combining Trial Completers and Brotherhood 
 
   const golden = createKeshigModal('golden_keshig', 'draft-token').toJSON();
   assert.equal(golden.components.length, 4);
-  assert.deepEqual(golden.components[0].component.options.map(option => option.value), [\n    'Inferno', 'Decapitation', 'Vox Liberatis', 'Reliquary', 'Fall of Atreus',\n    'Ballistic Engine', 'Termination', 'Obelisk', 'Exfiltration', 'Vortex',\n    'Reclamation', 'Disruption', 'Purgation'\n  ]);
+  assert.deepEqual(golden.components[0].component.options.map(option => option.value), [
+    'Inferno', 'Decapitation', 'Vox Liberatis', 'Reliquary', 'Fall of Atreus',
+    'Ballistic Engine', 'Termination', 'Obelisk', 'Exfiltration', 'Vortex',
+    'Reclamation', 'Disruption', 'Purgation'
+  ]);
   assert.deepEqual(
     golden.components.map(item => item.component.custom_id),
     ['keshig_map', 'keshig_gene_seed', 'keshig_armoury_data', 'trial_evidence']
