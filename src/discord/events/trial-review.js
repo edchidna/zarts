@@ -175,13 +175,18 @@ async function processKeshigReview(message, reaction, user, decision, config, pe
     reviewResult: sections.join('\\n\\n'),
     keshigProgress: progression
   });
-  await message.edit({
-    flags: MessageFlags.IsComponentsV2,
-    components: [card],
-    attachments: reviewData.evidence.map(file => ({ id: file.id })),
-    allowedMentions: { parse: [] }
-  });
-  await message.reactions.removeAll().catch(() => {});
+  try {
+    await message.edit({
+      flags: MessageFlags.IsComponentsV2,
+      components: [card],
+      attachments: reviewData.evidence.map(file => ({ id: file.id })),
+      allowedMentions: { parse: [] }
+    });
+  } catch (editError) {
+    console.error(`Could not update Keshig Trial #${submission.id} review card after decision:`, editError);
+  } finally {
+    await message.reactions.removeAll().catch(() => {});
+  }
   return true;
 }
 
