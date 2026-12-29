@@ -235,8 +235,9 @@ function buildTrialReviewCard({
   const details = parseJson(submission.details_json);
   const trialSystem = submission.trial_system;
   const trialKey = String(submission.trial_key || 'trial').toLowerCase();
-  const trialName = trialKey
-    .split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
+  const trialName = trialKey === 'golden_keshig'
+    ? 'Keshig'
+    : trialKey.split('_').map(part => part.charAt(0).toUpperCase() + part.slice(1)).join(' ');
   const advancedTrialTitles = {
     veteran: 'VETERAN TRIAL',
     bladeguard_chaos: 'BLADEGUARD VETERAN TRIALS',
@@ -255,7 +256,7 @@ function buildTrialReviewCard({
     khan_vortex: 'KHAN TRIAL'
   };
   const systemTitle = trialSystem === 'keshig'
-    ? (trialKey === 'ebon_keshig' ? 'ZARTS // EBON KESHIG TRIAL' : 'ZARTS // GOLDEN KESHIG TRIAL')
+    ? (trialKey === 'ebon_keshig' ? 'ZARTS // EBON KESHIG TRIAL' : 'ZARTS // KESHIG TRIAL')
     : trialSystem === 'neophyte'
     ? 'NEOPHYTE TRIAL'
     : trialSystem === 'officer'
