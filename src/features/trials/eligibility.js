@@ -166,7 +166,7 @@ const KESHIG_TRIAL_RULES = Object.freeze({
   golden_keshig: {
     requiredPoints: 1500,
     requiredRanks: ['bladeguard_veteran', 'sternguard_veteran'],
-    label: 'Golden Keshig'
+    label: 'Keshig'
   }
 });
 
