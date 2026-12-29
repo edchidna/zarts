@@ -158,7 +158,7 @@ function createAdvancedPanel() {
       '**Bladeguard Veteran** — two separate Absolute Operations.',
       '**Sternguard Veteran** — two separate Absolute Operations.',
       '**Officer Trials** — Sergeant, Veteran Sergeant, Lieutenant or Khan.',
-      '**Keshig Trials** — Ebon Keshig and Golden Keshig.'
+      '**Keshig Trials** — Ebon Keshig and Keshig.'
     ].join('\n'));
 
   const row = new ActionRowBuilder().addComponents(
@@ -796,7 +796,7 @@ function createKeshigTrialMenu() {
     .setMaxValues(1)
     .addOptions(
       { label: 'Ebon Keshig', value: 'ebon_keshig' },
-      { label: 'Golden Keshig', value: 'golden_keshig' }
+      { label: 'Keshig', value: 'golden_keshig' }
     );
   return new ActionRowBuilder().addComponents(menu);
 }
@@ -840,7 +840,7 @@ function createKeshigModal(trialKey, draftToken) {
   }
   const modal = new ModalBuilder()
     .setCustomId(`zarts_keshig_submit:${trialKey}:${draftToken}`)
-    .setTitle(trialKey === 'ebon_keshig' ? 'Ebon Keshig Trial' : 'Golden Keshig Trial');
+    .setTitle(trialKey === 'ebon_keshig' ? 'Ebon Keshig Trial' : 'Keshig Trial');
   modal.addLabelComponents(...components);
   return modal;
 }
@@ -896,7 +896,7 @@ async function handleKeshigModal(interaction, config, permissionPolicy) {
         (!OPERATION_NAMES.includes(details.mapName) ||
          !['Yes', 'No'].includes(details.geneSeed) ||
          !Number.isInteger(details.armouryData) || details.armouryData < 0 || details.armouryData > 3)) {
-      throw new Error('Complete all Golden Keshig fields with valid selections.');
+      throw new Error('Complete all Keshig fields with valid selections.');
     }
     if (trialKey === 'ebon_keshig' &&
         (!['Capture and Control', 'Seize Ground', 'Annihilation'].includes(details.gameMode) ||
