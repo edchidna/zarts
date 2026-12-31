@@ -33,7 +33,7 @@ async function listHonors() {
       FROM honors h
       LEFT JOIN honor_awards a
         ON a.honor_key = h.honor_key AND a.active = 1
-      WHERE h.display_order BETWEEN 1 AND 5
+      WHERE h.display_order BETWEEN 1 AND 8
       GROUP BY h.honor_key, h.display_name, h.title, h.description,
                h.icon_url, h.display_order
       ORDER BY h.display_order ASC
