@@ -9,6 +9,7 @@ const {
   getHonorByKey,
   getActiveHonorAwards,
   getMemberActiveHonorCount,
+  getMemberActiveHonorInsigniaCount,
   listHonors,
   giveHonor,
   revokeHonor,
@@ -122,11 +123,19 @@ function registerHonorCommands(client, permissionPolicy) {
           console.error('Could not retrieve the member Honor count after saving an award:', error);
         }
 
+        let honorInsigniaCount = 'Unavailable';
+        try {
+          honorInsigniaCount = `${await getMemberActiveHonorInsigniaCount(target.id, honorKey)}x`;
+        } catch (error) {
+          console.error('Could not retrieve the member Honor Insignia count after saving an award:', error);
+        }
+
         const embed = new EmbedBuilder()
           .setTitle(honorLabel(honor))
           .setDescription(honor.description || '')
           .addFields(
             { name: 'Recipient', value: `<@${target.id}>`, inline: true },
+            { name: 'Honor Insignia', value: honorInsigniaCount, inline: true },
             { name: 'Total Honor', value: totalHonors, inline: true }
           )
           .setTimestamp();
