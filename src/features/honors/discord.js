@@ -92,7 +92,7 @@ function registerHonorCommands(client, permissionPolicy) {
         }
 
         const honor = await getHonorByKey(honorKey);
-        if (!honor || Number(honor.display_order) < 1 || Number(honor.display_order) > 5) {
+        if (!honor || Number(honor.display_order) < 1 || Number(honor.display_order) > 8) {
           await interaction.reply({ content: 'That Honor is not currently available.', flags: MessageFlags.Ephemeral });
           return;
         }
@@ -167,7 +167,7 @@ function registerHonorCommands(client, permissionPolicy) {
         const target = interaction.options.getUser('member', true);
         const honorKey = interaction.options.getString('honor', true);
         const honor = await getHonorByKey(honorKey);
-        if (!honor || Number(honor.display_order) < 1 || Number(honor.display_order) > 5) {
+        if (!honor || Number(honor.display_order) < 1 || Number(honor.display_order) > 8) {
           await interaction.reply({ content: 'That Honor is not currently available.', flags: MessageFlags.Ephemeral });
           return;
         }
