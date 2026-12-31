@@ -118,6 +118,14 @@ async function getMemberActiveHonorCount(userId) {
   return Number(result.rows[0]?.total || 0);
 }
 
+async function getMemberActiveHonorInsigniaCount(userId, honorKey) {
+  const result = await execute({
+    sql: 'SELECT COUNT(*) AS total FROM honor_awards WHERE user_id = ? AND honor_key = ? AND active = 1',
+    args: [userId, honorKey]
+  });
+  return Number(result.rows[0]?.total || 0);
+}
+
 async function getMemberHonorHistory(userId) {
   const result = await execute({
     sql: `
@@ -235,6 +243,7 @@ module.exports = {
   revokeHonor,
   getMemberHonorHistory,
   getMemberActiveHonorCount,
+  getMemberActiveHonorInsigniaCount,
   getMemberHonorDisplayLayout,
   renameHonor,
   setHonorLayout
