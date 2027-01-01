@@ -105,3 +105,59 @@ test('manual positive point adjustments cannot award points to the isolated user
     await database.closeDatabase();
   }
 });
+
+test('deferred Neophyte Brotherhood rewards also exclude only the isolated user', async () => {
+  try {
+    await database.initializeDatabase({ url: 'file::memory:' });
+    await runMigrations();
+
+    const completerId = 'neophyte-completer';
+    const ordinaryBrotherId = 'ordinary-neophyte-brother';
+    await ensureMember(ISOLATED_USER_ID, 'guild-1');
+    await ensureMember(completerId, 'guild-1');
+    await ensureMember(ordinaryBrotherId, 'guild-1');
+
+    const { createTrialSubmission, reviewTrialSubmission, finalizeNeophyteTrialApproval } =
+      require('../src/database/repositories/trials');
+    const submissionId = await createTrialSubmission({
+      trialSystem: 'neophyte',
+      trialKey: 'trial_1',
+      submitterId: completerId,
+      completerIds: [completerId],
+      participantIds: [completerId, ISOLATED_USER_ID, ordinaryBrotherId],
+      details: {},
+      pointsPerApplicant: 0,
+      evidence: [{ fileName: 'trial-proof.png', fileUrl: 'https://example.com/trial-proof.png' }]
+    });
+
+    const reviewed = await reviewTrialSubmission({
+      submissionId,
+      reviewerId: 'reviewing-officer',
+      decision: 'approved',
+      deferNeophytePostReview: true
+    });
+    assert.equal(reviewed.status, 'approved');
+
+    const finalized = await finalizeNeophyteTrialApproval({
+      submissionId,
+      reviewerId: 'reviewing-officer',
+      brotherhoodMemberRoleStatuses: {
+        [ISOLATED_USER_ID]: false,
+        [ordinaryBrotherId]: false
+      },
+      completerNeophyteRoleStatuses: {
+        [completerId]: false
+      }
+    });
+
+    assert.equal(finalized.status, 'finalized');
+    const isolatedChange = finalized.pointChanges.find(change => change.userId === ISOLATED_USER_ID);
+    const ordinaryChange = finalized.pointChanges.find(change => change.userId === ordinaryBrotherId);
+    assert.equal(isolatedChange.awardedPoints, 0);
+    assert.equal(ordinaryChange.awardedPoints, 2);
+    assert.equal(await getMemberAarPoints(ISOLATED_USER_ID), 0);
+    assert.equal(await getMemberAarPoints(ordinaryBrotherId), 2);
+  } finally {
+    await database.closeDatabase();
+  }
+});
