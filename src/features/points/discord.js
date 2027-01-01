@@ -87,11 +87,16 @@ function registerAarPointCommands(client, config, permissionPolicy) {
         actorUserId: interaction.user.id
       });
 
-      const previousTotal = result.total - delta;
+      const appliedDelta = result.appliedPoints;
+      const previousTotal = result.total - appliedDelta;
+      const adjustmentMessage = appliedDelta === 0
+        ? 'No AAR Points were awarded to <@' + member.id + '> because this account is designated as the Isolated User.'
+        : 'AAR Points ' + (appliedDelta > 0 ? 'added to' : 'deducted from') + ' <@' + member.id + '>.';
       await interaction.reply({
         content: [
-          'AAR Points ' + (subcommand === 'add' ? 'added to' : 'deducted from') + ' <@' + member.id + '>.',
-          '**Adjustment:** ' + (delta > 0 ? '+' : '') + formatPoints(delta) + ' AAR Points',
+          adjustmentMessage,
+          '**Requested adjustment:** ' + (delta > 0 ? '+' : '') + formatPoints(delta) + ' AAR Points',
+          '**Actual adjustment:** ' + (appliedDelta > 0 ? '+' : '') + formatPoints(appliedDelta) + ' AAR Points',
           '**Previous total:** ' + formatPoints(previousTotal),
           '**New total:** ' + formatPoints(result.total),
           '**Reason:** ' + reason
