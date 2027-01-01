@@ -1,7 +1,7 @@
 'use strict';
 
 const { execute, withTransaction } = require('../client');
-const { addPointLedgerEntry } = require('./points');
+const { addPointLedgerEntry, getAwardablePoints } = require('./points');
 
 function uniqueIds(values, label) {
   if (!Array.isArray(values)) throw new TypeError(`${label} must be an array.`);
@@ -467,7 +467,7 @@ async function reviewTrialSubmission({
               actorUserId: reviewerId
             })
           : false;
-        const awardedPoints = inserted ? points : 0;
+        const awardedPoints = inserted ? getAwardablePoints(brother.userId, points) : 0;
         pointChanges.push({
           userId: brother.userId,
           previousTotal,
@@ -493,7 +493,7 @@ async function reviewTrialSubmission({
         reason: `Approved ${submission.trial_system} Trial #${submissionId}`,
         actorUserId: reviewerId
       });
-      const awardedPoints = inserted ? Number(submission.points_per_applicant) : 0;
+      const awardedPoints = inserted ? getAwardablePoints(String(submission.submitter_id), Number(submission.points_per_applicant)) : 0;
       pointChange = {
         userId: String(submission.submitter_id),
         previousTotal,

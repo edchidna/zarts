@@ -1,7 +1,7 @@
 'use strict';
 
 const { execute, withTransaction } = require('../client');
-const { addPointLedgerEntry } = require('./points');
+const { addPointLedgerEntry, getAwardablePoints } = require('./points');
 
 function normalizeParticipants(submitterId, participantIds) {
   if (!Array.isArray(participantIds)) {
@@ -237,10 +237,11 @@ async function reviewAarReport({ reportId, reviewerId, decision, rejectionReason
           reason: `Approved AAR #${reportId}`,
           actorUserId: reviewerId
         });
-        const awardedPoints = inserted ? Number(report.points_per_participant) : 0;
+        const awardedPoints = inserted ? getAwardablePoints(userId, Number(report.points_per_participant)) : 0;
         pointChanges.push({
           userId,
           previousTotal,
+          calculatedPoints: Number(report.points_per_participant),
           awardedPoints,
           newTotal: previousTotal + awardedPoints
         });

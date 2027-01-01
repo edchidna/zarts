@@ -3,6 +3,17 @@
 const { randomUUID } = require('node:crypto');
 const { execute, withTransaction } = require('../client');
 
+const ISOLATED_USER_ID = '616643491635658786';
+
+function isIsolatedUser(userId) {
+  return String(userId) === ISOLATED_USER_ID;
+}
+
+function getAwardablePoints(userId, points) {
+  const amount = Number(points);
+  return isIsolatedUser(userId) && amount > 0 ? 0 : amount;
+}
+
 async function getMemberAarPoints(userId) {
   const result = await execute({
     sql: `SELECT COALESCE(SUM(points), 0) AS total
@@ -13,6 +24,7 @@ async function getMemberAarPoints(userId) {
 }
 
 async function addPointLedgerEntry(tx, entry) {
+  const awardedPoints = getAwardablePoints(entry.userId, entry.points);
   const result = await tx.execute({
     sql: `
       INSERT INTO aar_point_ledger
@@ -24,7 +36,7 @@ async function addPointLedgerEntry(tx, entry) {
       entry.userId,
       entry.sourceType,
       String(entry.sourceId),
-      entry.points,
+      awardedPoints,
       entry.reason || null,
       entry.actorUserId || null
     ]
@@ -38,12 +50,13 @@ async function adjustAarPoints({ userId, points, reason, actorUserId }) {
   }
 
   const adjustmentId = randomUUID();
+  const appliedPoints = getAwardablePoints(userId, points);
   await withTransaction(async tx => {
     await addPointLedgerEntry(tx, {
       userId,
       sourceType: 'manual_adjustment',
       sourceId: adjustmentId,
-      points,
+      points: appliedPoints,
       reason: reason.trim(),
       actorUserId
     });
@@ -57,12 +70,12 @@ async function adjustAarPoints({ userId, points, reason, actorUserId }) {
       args: [
         actorUserId || null,
         userId,
-        JSON.stringify({ adjustmentId, points, reason: reason.trim() })
+        JSON.stringify({ adjustmentId, requestedPoints: points, appliedPoints, reason: reason.trim() })
       ]
     });
   });
 
-  return { adjustmentId, total: await getMemberAarPoints(userId) };
+  return { adjustmentId, appliedPoints, total: await getMemberAarPoints(userId) };
 }
 
 function formatSqliteUtcTimestamp(date) {
@@ -158,6 +171,9 @@ async function getLeaderboard(limit = 10) {
 }
 
 module.exports = {
+  ISOLATED_USER_ID,
+  isIsolatedUser,
+  getAwardablePoints,
   getMemberAarPoints,
   addPointLedgerEntry,
   adjustAarPoints,
