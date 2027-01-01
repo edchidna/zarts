@@ -1,9 +1,9 @@
 # Zarts Development Log and Agreed Requirements
 
-Last reviewed: 2026-12-28  
+Last reviewed: 2027-01-01  
 Repository: `edchidna/zarts`  
-Audit baseline: `main` at `1df7a1769ef2620a61ae7305333da9559ee0943e`  
-Keshig work: draft PR [#4 — Add Ebon and Golden Keshig Trials](https://github.com/edchidna/zarts/pull/4), branch `feature/keshig-trials`.
+Current main baseline: `14c689b0fa49c6e78674e9b650f3aab8278fe7cd`  
+Current release record: Keshig PRs #4–#6, Laurel Honors PR #7, Honor Insignia PR #8, and Isolated User PRs #9–#10 are merged into `main`.
 
 This file is the working record of agreed behaviour, implementation status, verified discrepancies, and decisions that must not be silently changed. Update it when a requirement is approved, implemented, tested, or deliberately rejected. Do not treat a code change or a test expectation as approval to change a Chapter rule.
 
@@ -13,7 +13,7 @@ This file is the working record of agreed behaviour, implementation status, veri
 - Discord roles are the source of truth for a member's current rank and affiliation. Database progression records support history and workflows, but must not override the current Discord role display.
 - The live Render service deploys from `main`. A commit or merge to `main` can therefore trigger a live deployment.
 - Keep feature work off `main`. Use a reviewable branch and CI first.
-- Do not merge PR #4 or deploy Keshig until the outstanding CI failures below have been investigated and resolved or explicitly accepted by the project owner.
+- Keshig implementation and its eligibility overrides were merged through PRs #4–#6. Do not infer successful Render deployment from a GitHub merge; deployment must be checked separately.
 - Never claim a deployment, background task, or test has completed unless the corresponding result has been observed.
 - Prefer read-only inspection and GitHub Actions for validation. Do not run untrusted local scripts or use live credentials for testing.
 - Do not change live database records or run migrations against the live database as part of ordinary code inspection.
@@ -26,14 +26,14 @@ This is a source-code audit, not a claim that every Discord workflow has been ma
 |---|---|---|
 | AAR submission | Operations, Stratagems, Siege and PVP forms; up to two additional Brotherhood Members; evidence uploads; persisted submissions and review references. | The AAR panel also links users to Hunts. |
 | AAR scoring | Operations: Substantial 1, Ruthless 2, Lethal 3, Absolute 4. Stratagems: Substantial 4, Absolute 5. Siege: 3/4 per completed five-wave group for Substantial/Absolute. PVP: Victory 3, Defeat 1. Gene Seed +1; Armoury Data +0.5 each; Brotherhood bonus +1 for more than one participant. | Double AAR doubles base plus resource bonuses, not the Brotherhood bonus. |
-| AAR review | Reaction-based approve/reject; participant self-review blocked; transactional point/resource awards; review card updated with decision and point totals. | CI includes a self-review-related integration failure; see section 7. |
+| AAR review | Reaction-based approve/reject; participant self-review blocked; transactional point/resource awards; review card updated with decision and point totals. | The Isolated User keeps the normal calculated AAR value on the report but receives zero actual positive point awards; see section 15. |
 | Hunts | Catalogue-driven challenge forms using Operations, Stratagems, Siege or PVP; evidence; review reactions; duplicate/safety flags; reward-role reconciliation and manual discrepancy resolution. | The current catalogue contains more than the seven Hunts described in the older root README. Do not assume the README's count is current. |
-| Neophyte Trials | Single-button panel; Trial Completers, Trial Selection, Brotherhood Members and evidence; distinct completer/participant rules; progression and graduation/decree workflow. | Modal serialization currently fails in CI. The approved Neophyte review-authority rule also needs reconciliation between code, test and README. |
-| Advanced Trials | Veteran, Bladeguard Veteran and Sternguard Veteran categories, plus Officer Trials. Eligibility, pending-completion claims, applicant progression and evidence are implemented. | Modal serialization currently fails in CI. |
+| Neophyte Trials | Single-button panel; Trial Completers, Trial Selection, Brotherhood Members and evidence; distinct completer/participant rules; progression and graduation/decree workflow. | The Neophyte modal serialization test passes in the latest CI. NCO+ Neophyte self-review is an owner-approved exception; see section 11. |
+| Advanced Trials | Veteran, Bladeguard Veteran and Sternguard Veteran categories, plus Officer Trials. Eligibility, pending-completion claims, applicant progression and evidence are implemented. | The Advanced/Officer modal serialization test passes in the latest CI. |
 | Officer Trials | Sergeant, Veteran Sergeant, Lieutenant and Khan selection; eligibility and category-specific review/progression. | Report cards now use specific trial titles (for example, SERGEANT TRIAL); one old test still expects the generic OFFICER TRIAL title. |
 | Promotions | Main, Officer and Auxiliary promotions; permitted Brotherhood/affiliation selection; eligibility checks; role changes; promotion records, decrees and nickname updates. | Promotion decree wording is controlled by the approved template. Do not invent replacement wording. |
 | Rank/member lifecycle | First-start role bootstrap, member join/departure handling, guild reconciliation, queued role actions and rank-role synchronization. | Current rank display must continue to follow Discord roles. |
-| AAR Points | Officer-controlled add/deduct with a required reason and audit record; ledger-based balances. | Manual adjustments must not be confused with earned report points. |
+| AAR Points | Officer-controlled add/deduct with a required reason and audit record; ledger-based balances. | Positive awards are blocked for the one exact Isolated User ID; other members and historical balances are unchanged. |
 | Double AAR | Great Khan or specifically authorized user can start/stop a timed event. Eligibility is captured at submission so later review does not erase the doubled status. | Does not apply to Trials. |
 | Leaderboard | Weekly Top 10 from approved AAR points for Wednesday 12:00 WIB to the following Wednesday 11:59 WIB; updates the stored leaderboard message. | No refresh on every report submission. |
 | Honors | Give, remove, list, history, rename and layout controls; role-based permission restrictions; Reclusiam/Purity Seal exception. | Honor management and settings have different authority levels. |
@@ -78,7 +78,7 @@ This is a source-code audit, not a claim that every Discord workflow has been ma
 
 ## 5. Keshig Trials — complete agreed specification
 
-**Status:** Implemented on branch `feature/keshig-trials`, draft PR #4 only. Not merged and not deployed.
+**Status:** Implemented and merged into `main` through PR #4. PRs #5 and #6 subsequently added the approved eligibility overrides. Render deployment status is not verified by this log update.
 
 ### 5.1 Shared selection and participant rules
 
@@ -152,49 +152,44 @@ This is a source-code audit, not a claim that every Discord workflow has been ma
 
 ## 6. Current Keshig implementation and release status
 
-- PR: [#4](https://github.com/edchidna/zarts/pull/4), draft/open.
-- Branch: `feature/keshig-trials`.
-- The implementation adds migrations `035_keshig_trials.sql` and `036_keshig_submission_drafts.sql`, a dedicated Keshig repository, staged selectors, eligibility checks, review handling, report-card progression and focused tests.
-- Keshig-specific tests passed in the recorded PR CI run. JavaScript syntax check passed.
-- Full PR test run: 117 passed, 5 failed.
-- No merge to `main`; no Render deployment.
-- Do not merge until the five baseline failures are investigated and the required CI gate is green, unless the owner explicitly authorizes a different release decision.
+- PR [#4](https://github.com/edchidna/zarts/pull/4) merged to `main` as `f36b619c00678a0f7ac5bb92a2ad81c9d8a494d9`.
+- PR [#5](https://github.com/edchidna/zarts/pull/5) merged as `6dc3bf0b0dd6d45e692ac360ca3e9c209df977f7`.
+- PR [#6](https://github.com/edchidna/zarts/pull/6) merged as `7f45cebdc6207bec3e2347a60645fb3d26873e27`.
+- The implementation includes migrations `035_keshig_trials.sql` and `036_keshig_submission_drafts.sql`, the dedicated Keshig repository, staged selectors, eligibility checks, review handling, report-card progression and focused tests.
+- The later Laurel Honors migration `037_laurel_honors.sql` is now the latest migration on `main`.
+- These merges do not by themselves prove the Render deployment completed; verify Render separately.
 
-## 7. Verified CI failures on main and PR branch
+## 7. Current CI baseline failures — checked 2027-01-01
 
-The same five test names failed on the `main` push run for commit `1df7a1769ef2620a61ae7305333da9559ee0943e` (run `52271881298`) and on the Keshig PR run `52283746211`. These are baseline failures, not newly introduced Keshig test failures. They still need proper diagnosis; "baseline" does not mean harmless.
+The latest main CI run after the Isolated User merges is run #950 on commit `a20b58f4dfbecf517c47cc90d6e5d7ffee1a3e24`: JavaScript syntax passed; the full suite reported 124 passed and 3 failed. The same three failures were already present on the base main commit in run #948, before PR #9. PR #9 run #949 and PR #10 run #951 also reported the same three failures, while all new Isolated User tests passed.
 
-1. **Database/Neophyte self-review integration test** — `local libSQL migrations, AAR approval and member departure cleanup`. The failing assertion expects `approved`, but the repository returns `self_review`. The test calls the repository for a Neophyte submission with the submitter as reviewer but does not pass the explicit `allowNeophyteSelfReview: true` option. Reconcile the intended self-review exception between test, repository and event handler.
-2. **Neophyte modal serialization** — `Neophyte panel uses one button and its modal matches the Servitor form`. The failure occurs during `ModalBuilder.toJSON()`, inside `LabelBuilder.toJSON()`; the form cannot serialize successfully under the pinned Discord.js/builders version. Inspect the specific invalid component/field contract before changing the form.
-3. **Advanced/Officer modal serialization** — `Advanced and Officer Trial modals serialize with the agreed fields`. This also fails during `LabelBuilder.toJSON()` while serializing a trial modal. It likely shares the modal-builder issue with Neophyte; verify rather than assume.
-4. **Officer review-card title assertion** — `all review categories build Servitor-style Components V2 cards with inline evidence galleries`. The test expects `OFFICER TRIAL`, while the current card correctly renders a specific title such as `SERGEANT TRIAL`. Decide whether the agreed display is category-generic or trial-specific, then align the test/documentation. The recent specific-title requirement should not be silently reverted.
-5. **Neophyte review permission mismatch** — `Honor and AAR review permissions follow the approved Chapter hierarchy`. The assertion at test line 90 expects `canReviewNeophyteTrial(NCO)` to be false, while the current policy returns true because it uses the NCO threshold. The root README separately describes Neophyte review as High Officer, Administrator and Great Khan. This is a real policy/test/documentation conflict requiring owner-approved resolution; do not simply change the assertion or permission code.
+1. **Integration migration expectation is stale** — `test/database.integration.test.js`, test `local libSQL migrations, AAR approval and member departure cleanup`, expects the applied migration list to end at `036`; current `main` also applies `037` (`037_laurel_honors.sql`).
+2. **Keshig approved-card title assertion** — `test/discord-builders.test.js`, test `Keshig approved cards show only each completer individual progression`, expects the older `ZARTS // GOLDEN KESHIG TRIAL` title. Current output is `ZARTS // ZARTS // KESHIG TRIAL`. Review the approved Keshig display rename and the duplicate prefix before changing either the implementation or expectation; do not silently revert the approved display name.
+3. **Keshig migration expectation is stale** — `test/keshig.test.js`, test `Keshig progression is individual, approval-only, duplicate-safe and capped`, expects latest migration `036`, while the migration runner correctly returns `037`.
 
-The CI run IDs and failure list are recorded so future work can compare against the same baseline. The older PR description incorrectly summarised failure #1 as an AAR self-review expectation; the actual failing assertion is in the Neophyte Trial repository workflow.
+These three failures are confirmed baseline failures because they also occur on main before the Isolated User change. Do not describe the full CI suite as green. The CI syntax step passes, and the added Isolated User tests pass.
 
 ## 8. Documentation and code discrepancies found in this audit
 
 - Root README says there are seven Hunts; current `src/features/hunts/catalogue.js` contains additional approved challenges beyond that count. Update the README from the actual catalogue after confirming the current approved list.
 - Root README describes pending AAR escalation as hourly. Current scheduler uses persisted due-time notification records and scheduler wakeups; `nextHourlyRun` is retained only as a compatibility helper. Correct the wording to match the actual implementation.
-- Root README and current permission code/test disagree about Neophyte Trial review authority. Treat this as unresolved policy, not a documentation-only typo.
+- The Neophyte NCO+ self-review exception is an owner-approved rule. Earlier README/test discrepancies must not override that rule; keep the relevant docs aligned when the README is next revised.
 - The agreed Absence/Comeback workflow was not found in the current `src/index.js` registration or deployed slash-command list. Keep it marked pending until implemented and tested.
-- Modal serialization failures mean the Neophyte and Advanced/Officer trial submission forms must not be described as CI-verified until fixed.
+- Neophyte and Advanced/Officer modal serialization tests pass in the latest CI run; the current outstanding failures are the three listed in section 7.
 - The root README is a general overview, not a sufficient development decision log. This file is the detailed record; keep both aligned.
 
 ## 9. Audit follow-up order
 
-1. Resolve the five baseline CI failures with tests that reflect approved behaviour.
-2. Confirm the Neophyte Trial review-authority rule with the owner before changing permissions.
-3. Fix modal serialization using the Discord.js 14.28.1-supported modal component structure; test all Neophyte, Advanced and Officer modal variants.
-4. Preserve the specific trial-title requirement and update the stale generic-title assertion.
-5. Reconcile the root README's Hunt count and scheduler wording against current code.
-6. Confirm whether Absence/Comeback should be the next implementation item; do not claim it exists until registered, persisted and tested.
-7. Re-run full CI on `main` baseline fixes and Keshig branch; only then seek approval to merge PR #4.
-8. After any approved merge, verify the Render deployment separately. A GitHub merge is not proof that Render deployed successfully.
+1. Resolve the three current CI failures listed in section 7, preserving approved Keshig wording and migration history.
+2. Reconcile the root README's Hunt count and scheduler wording against current code.
+3. Confirm/implement the agreed Absence/Comeback workflow only when authorized; do not claim it exists until registered, persisted and tested.
+4. Verify Render deployment status for the latest main commits; a GitHub merge is not proof that Render deployed successfully.
+5. Review the `testing` branch separately before any integration: it is currently 7 commits ahead of and 68 commits behind `main`, with changes in Hunt catalogue, Hunt Discord flow and Hunt tests. Do not merge it wholesale without reviewing the divergence.
 
 ## 10. Change log
 
-- 2026-12-28 — Initial source-code audit and agreed-requirements record created. Captures current feature inventory, Keshig decisions, PR #4 status, five confirmed baseline CI failures, and documentation/policy discrepancies. No application code, database, Render configuration or live service was changed.
+- 2026-12-28 — Initial source-code audit and agreed-requirements record created. Captures feature inventory, Keshig decisions and historical CI findings.
+- 2027-01-01 — Main feature/release state refreshed after PRs #4–#10. Added the Isolated User implementation and validation record in section 15; corrected obsolete Keshig merge status and current CI baseline. No live database was modified and no Render deployment was performed or verified.
 
 
 ## 9. Continued read-only feature audit — 2026-12-28
@@ -295,7 +290,7 @@ Verified in source:
 
 - Branch: `feature/keshig-trials`.
 - Latest branch commit at this audit: `6652c3bf0730b82c36e4640839521d73ea57a7e8`.
-- PR #4 remains open, draft and unmerged; base is `main` at `1df7a1769ef2620a61ae7305333da9559ee0943e`.
+- Historical snapshot only: PR #4 was open/draft at the time of this 2026-12-28 audit. It was subsequently merged; see sections 6 and 15.
 - A GitHub Actions run did execute for the latest commit: run `52287130396`, workflow run #930. The JavaScript syntax step passed; the test step failed. This supersedes the earlier note that no workflow run existed for the latest wording commit.
 - The latest run's detailed test output was not available through the read-only result used for this audit. Do not claim a current failure count or assert that the earlier five failures all remain unchanged without retrieving that run's test output.
 - The earlier verified baseline remains useful historical evidence: five test failures were present on both main and the earlier Keshig PR run. Their causes and the exact earlier run IDs are documented above. The Neophyte wording correction reduced the overlong Brotherhood Members description on the Keshig branch; its presence in the latest commit does not establish that the full test suite now passes.
@@ -307,7 +302,7 @@ Verified in source:
 - The Hunt catalogue source currently contains 15 entries; the README's older seven-Hunt summary is stale documentation, not evidence that the running Hunt workflow should be changed.
 - The scheduler source uses persisted due-time notification records and wakeups; older README wording that describes only hourly escalation is an outdated summary, not a request to change scheduler behaviour.
 - This pass inspected the repository tree, current branch and PR state, configuration, startup/command registration, permissions, Trial and Keshig workflows, review cards, core AAR/Hunt repositories, rank/role synchronization, migration runner, Keshig migrations and focused tests. It is a targeted source audit, not a claim that every line of every file or live Discord/Turso behaviour was exhaustively tested.
-- Continue using this log as the detailed project record. Keep the remaining work focused on Keshig implementation validation and the CI failures that block PR #4; do not turn historical documentation differences into unrelated feature work.
+- Continue using this log as the detailed project record. Historical Keshig implementation validation is retained below; current release and follow-up state is summarized in section 15.
 
 
 ## 12. CI baseline test corrections and successful validation — 2026-12-28
@@ -343,11 +338,7 @@ The following three test files were corrected to represent the owner's already-a
 
 ### Release state
 
-- PR #4 remains **open, draft and unmerged**.
-- No merge to `main`.
-- No Render deployment.
-- The owner explicitly instructed that the PR must not be merged until they say to merge. This instruction takes precedence over any CI success or earlier release wording.
-- Continue Keshig-specific validation and review; a green baseline CI run is not permission to mark the PR ready or merge it.
+- Historical release snapshot as of 2026-12-28: PR #4 was then open/draft. It was subsequently merged to `main`; see sections 6 and 15. The historical statement above is not the current release status.
 
 
 ## 13. Keshig edge-case and failure-recovery review — 2026-12-28
@@ -399,7 +390,7 @@ Read-only review of the Keshig submission handler, repository transactions, migr
 - The most important remaining operational gap is recovery of Discord card state after a database commit or partial publication.
 - Keep these findings scoped to Keshig. Do not redesign settled AAR, Hunt, Neophyte, Advanced or Officer Trial behaviour.
 - This was a source-level review; Discord API failure injection and live Discord/Turso recovery have not been exercised.
-- PR #4 remains open, draft and unmerged. No merge to `main` and no Render deployment.
+- Historical release snapshot as of 2026-12-28: PR #4 had not yet been merged. It was subsequently merged; see sections 6 and 15.
 
 
 ## 14. Keshig eligibility override — 2026-12-28
@@ -418,6 +409,55 @@ Implementation scope:
 - The override does not bypass active human server membership, participant/completer constraints, squad limits, required evidence, trial-specific form validation, pending-submission protections, or NCO+ review.
 - No changes to Keshig progression awards, approval rules, AAR Points, promotions, or Hunt rewards.
 
-Validation plan: add dedicated permission-policy tests for the three authorized authorities and ordinary/high-officer denials; run syntax checks and the full Node test suite through CI before requesting merge. This work is on `feature/keshig-eligibility-override`; it is not merged to `main` and no Render deployment is authorized by this change.
+Historical implementation note: the Keshig eligibility override was subsequently merged to `main` through PR #6 (`7f45cebdc6207bec3e2347a60645fb3d26873e27`). PR #4 and PR #5 merge commits are recorded in section 6. These earlier feature/release notes describe the state at the time they were written; section 15 is the current release snapshot.
+## 15. Current main implementation and release snapshot — 2027-01-01
 
-Correction to historical release notes above: PR #4 was subsequently merged into `main` (merge commit `f36b619c00678a0f7ac5bb92a2ad81c9d8a494d9`), and PR #5 was merged after it (current main head at the start of this change: `6dc3bf0b0dd6d45e692ac360ca3e9c209df977f7`). The older statements describing PR #4 as open/draft are historical and no longer describe current repository state.
+### Repository and branch state
+
+- Current `main` head after the Isolated User follow-up: `14c689b0fa49c6e78674e9b650f3aab8278fe7cd`.
+- PR [#9 — Prevent point awards to the Isolated User](https://github.com/edchidna/zarts/pull/9) merged as `a20b58f4dfbecf517c47cc90d6e5d7ffee1a3e24`.
+- PR [#10 — Cover deferred Neophyte awards in Isolated User guard](https://github.com/edchidna/zarts/pull/10) merged as `14c689b0fa49c6e78674e9b650f3aab8278fe7cd`.
+- PR #7 Laurel Honors merged as `d888da38bf5dbb5c148ab6c2dbf9b088bf4d690b`.
+- PR #8 Honor Insignia count merged as `6f36d568ecd7e7406d4c32fd5432fd720476b756`.
+- The `testing` branch is divergent: 7 commits ahead and 68 commits behind `main` at this review. Its unique changes are in `src/features/hunts/catalogue.js`, `src/features/hunts/discord.js` and `test/hunts.test.js`. Review these independently; do not merge the branch wholesale.
+- Render deployment status for the current main head has not been verified in this review. Do not claim the live bot is running this commit until Render confirms it.
+
+### Isolated User — approved and implemented rule
+
+**Designated Discord user ID:** `616643491635658786`.
+
+- This is the only isolated account. The check is an exact Discord user ID comparison; it does not use roles, names, squad membership or report ownership.
+- The user can submit AAR reports and participate in reports normally.
+- AAR scoring and the report's displayed `points_per_participant` remain the normal calculated value. On approval, the actual positive point award recorded for the Isolated User is zero.
+- The same positive-award guard applies to the shared point-ledger insertion path used by ordinary AAR awards and Trial awards.
+- The deferred Neophyte Brotherhood Member reward finalization path is explicitly covered as well.
+- Positive manual `/aarpoint add` adjustments are recorded as zero and the command reports the actual applied amount. Negative manual adjustments remain available through the existing workflow.
+- Non-point AAR resource awards are unchanged and continue normally.
+- Existing historical point records and balances are not rewritten. No retroactive deletion or adjustment was performed.
+- Other members' scoring, point awards, AAR participation, resources, promotions and leaderboard behaviour are unchanged by this feature.
+- Keshig progression remains separate and does not award AAR Points.
+
+### Isolated User test coverage and CI
+
+- Added `test/isolated-user-points.test.js`.
+- Tests cover exact-ID scope, unchanged awards for ordinary users, normal AAR calculated points with zero actual isolated-user award, preserved AAR resource awards, positive manual adjustment suppression, and deferred Neophyte Brotherhood rewards.
+- PR #9 CI run #949: syntax check passed; 124 tests passed and 3 failed. All three failures were already present on base `main` in run #948.
+- PR #10 CI run #951: syntax check passed; 125 tests passed and the same 3 baseline tests failed. The new deferred Neophyte regression test passed.
+- Post-merge main CI run #950: syntax check passed; 124 tests passed and the same 3 baseline tests failed.
+- The three remaining failures are listed in section 7. No Isolated User test failed in these runs.
+- CI is therefore **not fully green**. Do not attribute the three baseline failures to PRs #9 or #10.
+
+### Honor updates now present on main
+
+- PR #7 configured Honor slots 6–8 as Green Laurels, Crimson Laurels and Gold Laurels through migration `037_laurel_honors.sql`. Slots 9–10 remain reserved.
+- PR #8 added the active count for the specific awarded Honor as an **Honor Insignia** field before **Total Honor** in the award announcement. Total Honor remains the count of all active honors.
+- Migration `037_laurel_honors.sql` is why tests that still expect migration `036` as the latest migration now fail; update test expectations only after checking the current migration sequence.
+
+### Current unfinished items and cautions
+
+- Resolve the three CI baseline failures in section 7 without undoing approved Keshig display naming or Laurel migration history.
+- Review the current Keshig card title output noted in section 7; it includes a duplicated `ZARTS` prefix in the observed test output.
+- Root README Hunt count and scheduler wording remain stale and should be reconciled against current source.
+- The agreed Absence/Comeback workflow remains unconfirmed on main; do not describe it as implemented until its commands, persistence and tests are verified.
+- Verify Render deployment separately.
+- Review the divergent `testing` branch's Hunt changes separately before deciding whether to integrate them.
