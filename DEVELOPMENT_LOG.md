@@ -2,7 +2,7 @@
 
 Last reviewed: 2027-01-01  
 Repository: `edchidna/zarts`  
-Current main baseline: `14c689b0fa49c6e78674e9b650f3aab8278fe7cd`  
+Current main head after the documentation refresh: `f98158cd8dabfce1994923b0c995e436622a6834`  
 Current release record: Keshig PRs #4–#6, Laurel Honors PR #7, Honor Insignia PR #8, and Isolated User PRs #9–#10 are merged into `main`.
 
 This file is the working record of agreed behaviour, implementation status, verified discrepancies, and decisions that must not be silently changed. Update it when a requirement is approved, implemented, tested, or deliberately rejected. Do not treat a code change or a test expectation as approval to change a Chapter rule.
@@ -184,7 +184,7 @@ These three failures are confirmed baseline failures because they also occur on 
 2. Reconcile the root README's Hunt count and scheduler wording against current code.
 3. Confirm/implement the agreed Absence/Comeback workflow only when authorized; do not claim it exists until registered, persisted and tested.
 4. Verify Render deployment status for the latest main commits; a GitHub merge is not proof that Render deployed successfully.
-5. Review the `testing` branch separately before any integration: it is currently 7 commits ahead of and 68 commits behind `main`, with changes in Hunt catalogue, Hunt Discord flow and Hunt tests. Do not merge it wholesale without reviewing the divergence.
+5. Review the `testing` branch separately before any integration: it is currently 7 commits ahead of and 69 commits behind `main`, with changes in Hunt catalogue, Hunt Discord flow and Hunt tests. Do not merge it wholesale without reviewing the divergence.
 
 ## 10. Change log
 
@@ -414,12 +414,12 @@ Historical implementation note: the Keshig eligibility override was subsequently
 
 ### Repository and branch state
 
-- Current `main` head after the Isolated User follow-up: `14c689b0fa49c6e78674e9b650f3aab8278fe7cd`.
+- Current `main` head after the documentation refresh: `f98158cd8dabfce1994923b0c995e436622a6834`. The Isolated User implementation itself was merged in `14c689b0fa49c6e78674e9b650f3aab8278fe7`.
 - PR [#9 — Prevent point awards to the Isolated User](https://github.com/edchidna/zarts/pull/9) merged as `a20b58f4dfbecf517c47cc90d6e5d7ffee1a3e24`.
 - PR [#10 — Cover deferred Neophyte awards in Isolated User guard](https://github.com/edchidna/zarts/pull/10) merged as `14c689b0fa49c6e78674e9b650f3aab8278fe7cd`.
 - PR #7 Laurel Honors merged as `d888da38bf5dbb5c148ab6c2dbf9b088bf4d690b`.
 - PR #8 Honor Insignia count merged as `6f36d568ecd7e7406d4c32fd5432fd720476b756`.
-- The `testing` branch is divergent: 7 commits ahead and 68 commits behind `main` at this review. Its unique changes are in `src/features/hunts/catalogue.js`, `src/features/hunts/discord.js` and `test/hunts.test.js`. Review these independently; do not merge the branch wholesale.
+- The `testing` branch is divergent: 7 commits ahead and 69 commits behind `main` at this review. Its unique changes are in `src/features/hunts/catalogue.js`, `src/features/hunts/discord.js` and `test/hunts.test.js`. Review these independently; do not merge the branch wholesale.
 - Render deployment status for the current main head has not been verified in this review. Do not claim the live bot is running this commit until Render confirms it.
 
 ### Isolated User — approved and implemented rule
@@ -444,6 +444,7 @@ Historical implementation note: the Keshig eligibility override was subsequently
 - PR #9 CI run #949: syntax check passed; 124 tests passed and 3 failed. All three failures were already present on base `main` in run #948.
 - PR #10 CI run #951: syntax check passed; 125 tests passed and the same 3 baseline tests failed. The new deferred Neophyte regression test passed.
 - Post-merge main CI run #950: syntax check passed; 124 tests passed and the same 3 baseline tests failed.
+- Latest main CI run #953, after the documentation refresh: syntax check passed; 125 tests passed and the same 3 baseline tests failed (128 total).
 - The three remaining failures are listed in section 7. No Isolated User test failed in these runs.
 - CI is therefore **not fully green**. Do not attribute the three baseline failures to PRs #9 or #10.
 
