@@ -678,7 +678,7 @@ async function finalizeNeophyteTrialApproval({
             actorUserId: reviewerId
           })
         : false;
-      const awardedPoints = inserted ? points : 0;
+      const awardedPoints = inserted ? getAwardablePoints(brother.userId, points) : 0;
       pointChanges.push({
         userId: brother.userId,
         previousTotal,
