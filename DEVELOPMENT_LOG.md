@@ -497,3 +497,11 @@ Discord's guild owner has unavoidable server-owner access that cannot be removed
 - Pull request [#11 — Move monthly audit reminder to restricted channel](https://github.com/edchidna/zarts/pull/11) is open on `fix/restricted-audit-reminder-channel`.
 - CI run #959: JavaScript syntax passed; 128 tests passed and 3 failed (131 total). All newly added audit-reminder and channel-configuration tests passed. The three failures are the same pre-existing baseline failures recorded in section 7: the two stale migration `036` expectations and the Keshig approved-card title assertion.
 - The PR is not merged. Do not call this feature released until it is reviewed/merged with owner approval and Render deployment is independently verified.
+
+
+### Follow-up corrections — 2027-01-03
+
+- Corrected Keshig review-card title composition: `createCard()` already adds the `ZARTS //` prefix, so Keshig-specific titles now supply only `KESHIG TRIAL` or `EBON KESHIG TRIAL`. The rendered titles are therefore `ZARTS // KESHIG TRIAL` and `ZARTS // EBON KESHIG TRIAL`, with no duplicate prefix.
+- Updated the Keshig card regression assertion to require the exact single-prefix Keshig title and added Ebon Keshig title coverage.
+- Updated the two stale migration test expectations from `036` to `037`, matching the existing Laurel Honors migration already on `main`. No migration or historical data was changed.
+- CI run #963 is validating these corrections together with the restricted audit reminder changes. Do not merge until the run completes and its result is reviewed.
