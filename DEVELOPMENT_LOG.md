@@ -480,7 +480,7 @@ Historical implementation note: the Keshig eligibility override was subsequently
 - Redirected `runAuditCleanupReminder` to `config.channels.auditReminder`.
 - Changed the monthly idempotency setting key to include the destination channel ID. This is important because an existing setting for the former Gathering of Khans destination must not suppress the first reminder in the new channel during the same month.
 - Removed the two old per-user thread-manager exceptions. The new channel guard allows only members with the configured Administrator or Great Khan role to have access.
-- The guard now refuses to publish if any other cached non-bot member (excluding the Discord guild owner, whose platform-level owner access cannot be denied by channel overwrites) has effective View Channel, Manage Threads or Administrator permission in the new channel.
+- The guard checks both explicit channel permission overwrites and effective permissions for every cached non-bot member. It refuses to publish if any unauthorized role/member overwrite or any other cached member (excluding the Discord guild owner, whose platform-level owner access cannot be denied by channel overwrites) has View Channel, Manage Threads or Administrator permission.
 - The bot must have View Channel, Send Messages, Create Private Threads, Send Messages in Threads and Manage Threads in the new channel.
 - The thread recipient list is restricted to non-bot members holding the configured Administrator or Great Khan role, plus the bot. The guild owner is not explicitly added as a recipient.
 - Updated `.env.example`, README configuration notes, and tests for channel configuration and access checks.
@@ -494,4 +494,4 @@ Discord's guild owner has unavoidable server-owner access that cannot be removed
 - Work is on branch `fix/restricted-audit-reminder-channel`; it has not been merged into `main`.
 - No Render deployment has been triggered or verified.
 - No Discord channel permissions were changed by the code work. The owner has stated that the new channel is configured for the three intended access groups; the runtime guard will verify effective member permissions when the reminder runs.
-- Focused tests have been added, but CI results are pending. Do not call this feature released until the PR checks pass, it is reviewed/merged with owner approval, and Render deployment is independently verified.
+- Focused tests cover authorized-role membership, unauthorized effective visibility/thread management, unauthorized channel permission overwrites, and channel configuration. CI results are pending. Do not call this feature released until the PR checks pass, it is reviewed/merged with owner approval, and Render deployment is independently verified.
