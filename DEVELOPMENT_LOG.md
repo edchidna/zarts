@@ -494,4 +494,6 @@ Discord's guild owner has unavoidable server-owner access that cannot be removed
 - Work is on branch `fix/restricted-audit-reminder-channel`; it has not been merged into `main`.
 - No Render deployment has been triggered or verified.
 - No Discord channel permissions were changed by the code work. The owner has stated that the new channel is configured for the three intended access groups; the runtime guard will verify effective member permissions when the reminder runs.
-- Focused tests cover authorized-role membership, unauthorized effective visibility/thread management, unauthorized channel permission overwrites, and channel configuration. CI results are pending. Do not call this feature released until the PR checks pass, it is reviewed/merged with owner approval, and Render deployment is independently verified.
+- Pull request [#11 — Move monthly audit reminder to restricted channel](https://github.com/edchidna/zarts/pull/11) is open on `fix/restricted-audit-reminder-channel`.
+- CI run #959: JavaScript syntax passed; 128 tests passed and 3 failed (131 total). All newly added audit-reminder and channel-configuration tests passed. The three failures are the same pre-existing baseline failures recorded in section 7: the two stale migration `036` expectations and the Keshig approved-card title assertion.
+- The PR is not merged. Do not call this feature released until it is reviewed/merged with owner approval and Render deployment is independently verified.
