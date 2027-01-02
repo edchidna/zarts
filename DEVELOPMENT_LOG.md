@@ -505,3 +505,5 @@ Discord's guild owner has unavoidable server-owner access that cannot be removed
 - Updated the Keshig card regression assertion to require the exact single-prefix Keshig title and added Ebon Keshig title coverage.
 - Updated the two stale migration test expectations from `036` to `037`, matching the existing Laurel Honors migration already on `main`. No migration or historical data was changed.
 - CI run #963 is validating these corrections together with the restricted audit reminder changes. Do not merge until the run completes and its result is reviewed.
+
+- Follow-up CI exposed one additional stale integration assertion once the migration sequence assertion was corrected: the Honor catalogue now contains eight entries after Laurel Honors migration `037`. Updated the integration test count from five to eight; this changes test expectations only, not honor data or migration behaviour. Recheck the full suite before merge.
