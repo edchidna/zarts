@@ -26,18 +26,57 @@ async function restrictPrivateThreadMembers(thread, allowedMemberIds) {
   return removed;
 }
 
+function getUnauthorizedAuditChannelOverwrites(channel, authorizedRoleIds, botMember, guildId) {
+  const restrictedPermissions = [
+    PermissionsBitField.Flags.ViewChannel,
+    PermissionsBitField.Flags.ManageThreads,
+    PermissionsBitField.Flags.Administrator
+  ];
+  const allowedOverwriteIds = new Set([
+    ...authorizedRoleIds,
+    botMember?.id,
+    ...(botMember?.roles?.cache?.keys?.() || [])
+  ].filter(Boolean));
+  allowedOverwriteIds.delete(guildId);
+
+  return [...(channel.permissionOverwrites?.cache?.values?.() || [])].flatMap(overwrite => {
+    if (allowedOverwriteIds.has(overwrite.id)) return [];
+    const permissions = restrictedPermissions.filter(permission => overwrite.allow.has(permission));
+    return permissions.length > 0 ? [{ id: overwrite.id, permissions }] : [];
+  });
+}
+
+function getUnauthorizedAuditChannelMembers(channel, members, authorizedRoleIds, guildOwnerId) {
+  const restrictedPermissions = [
+    PermissionsBitField.Flags.ViewChannel,
+    PermissionsBitField.Flags.ManageThreads,
+    PermissionsBitField.Flags.Administrator
+  ];
+
+  return members.filter(member => {
+    // The guild owner has unavoidable platform-level access and is not added as a thread recipient.
+    if (member.user.bot || member.id === guildOwnerId) return false;
+    const authorized = authorizedRoleIds.some(roleId => member.roles.cache.has(roleId));
+    if (authorized) return false;
+    const effective = channel.permissionsFor(member);
+    return Boolean(effective && restrictedPermissions.some(permission => effective.has(permission)));
+  });
+}
+
 async function runAuditCleanupReminder(client, config) {
-  const key = `audit_cleanup_reminder_${monthKey()}`;
+  const channelId = config.channels.auditReminder;
+  if (!channelId) throw new Error('Restricted audit reminder channel is not configured.');
+
+  // Include the destination in the key so a reminder already posted in the former
+  // Gathering of Khans channel does not suppress publication in the new restricted channel.
+  const key = `audit_cleanup_reminder_${channelId}_${monthKey()}`;
   const alreadySent = await getSetting(key);
   if (alreadySent) return { status: 'already_sent', threadId: alreadySent };
-
-  const channelId = config.channels.gatheringOfKhans;
-  if (!channelId) throw new Error('Gathering of Khans channel is not configured.');
 
   const guild = await client.guilds.fetch(config.discord.guildId);
   const channel = await guild.channels.fetch(channelId);
   if (!channel?.isTextBased() || !channel.threads?.create) {
-    throw new Error('Gathering of Khans cannot host a private reminder thread.');
+    throw new Error('Configured restricted audit reminder channel cannot host a private reminder thread.');
   }
 
   // Startup member reconciliation is the sole full-guild member fetch.
@@ -57,30 +96,40 @@ async function runAuditCleanupReminder(client, config) {
     config.roles.administrator,
     config.roles.greatKhan
   ].filter(Boolean);
-  // These members may manage threads in Gathering of Khans only.
-  // This exception is local to this channel's guard and grants no server-wide bypass.
-  const channelThreadManagerExceptions = new Set([
-    '1301807074702790707',
-    '1489946532835889274'
-  ]);
-  const canManagePrivateThreads = PermissionsBitField.Flags.ManageThreads;
-  const canBypassPrivateThreads = PermissionsBitField.Flags.Administrator;
-  const unauthorizedManagers = members.filter(member => {
-    if (member.user.bot || member.id === guild.ownerId) return false;
-    const authorized = authorizedRoleIds.some(roleId => member.roles.cache.has(roleId));
-    if (authorized || channelThreadManagerExceptions.has(member.id)) return false;
-    const effective = channel.permissionsFor(member);
-    return Boolean(
-      effective &&
-      (effective.has(canManagePrivateThreads) || effective.has(canBypassPrivateThreads))
+  const botMember = guild.members.me;
+  const unauthorizedOverwrites = getUnauthorizedAuditChannelOverwrites(
+    channel,
+    authorizedRoleIds,
+    botMember,
+    guild.id
+  );
+  if (unauthorizedOverwrites.length > 0) {
+    const details = unauthorizedOverwrites.map(item =>
+      `${item.id} grants ${item.permissions.map(permission => {
+        if (permission === PermissionsBitField.Flags.ViewChannel) return 'View Channel';
+        if (permission === PermissionsBitField.Flags.ManageThreads) return 'Manage Threads';
+        return 'Administrator';
+      }).join(', ')}`
     );
-  });
+    throw new Error(
+      'An unauthorized channel permission overwrite grants access to the restricted audit reminder channel; refusing to publish. Check: ' +
+      details.join('; ')
+    );
+  }
+
+  const unauthorizedManagers = getUnauthorizedAuditChannelMembers(
+    channel,
+    members,
+    authorizedRoleIds,
+    guild.ownerId
+  );
   if (unauthorizedManagers.size > 0) {
     const details = unauthorizedManagers.map(member => {
       const effective = channel.permissionsFor(member);
       const permissions = [];
-      if (effective?.has(canManagePrivateThreads)) permissions.push('Manage Threads');
-      if (effective?.has(canBypassPrivateThreads)) permissions.push('Administrator');
+      if (effective?.has(PermissionsBitField.Flags.ViewChannel)) permissions.push('View Channel');
+      if (effective?.has(PermissionsBitField.Flags.ManageThreads)) permissions.push('Manage Threads');
+      if (effective?.has(PermissionsBitField.Flags.Administrator)) permissions.push('Administrator');
       const roles = member.roles.cache
         .filter(role => role.id !== guild.id)
         .map(role => role.name);
@@ -91,15 +140,26 @@ async function runAuditCleanupReminder(client, config) {
       ].join(' | ');
     });
     throw new Error(
-      'A member outside Administrator/Great Khan can manage or bypass private threads in Gathering of Khans; refusing to publish the restricted audit reminder. Check: ' +
+      'A member outside Administrator/Great Khan can view or manage the restricted audit reminder channel; refusing to publish. Check: ' +
       details.join('; ')
     );
   }
 
   const recipients = members.filter(member =>
-    authorizedRoleIds.some(roleId => member.roles.cache.has(roleId)) ||
-    member.id === guild.ownerId
+    !member.user.bot && authorizedRoleIds.some(roleId => member.roles.cache.has(roleId))
   );
+
+  const botPermissions = botMember ? channel.permissionsFor(botMember) : null;
+  const requiredBotPermissions = [
+    PermissionsBitField.Flags.ViewChannel,
+    PermissionsBitField.Flags.SendMessages,
+    PermissionsBitField.Flags.CreatePrivateThreads,
+    PermissionsBitField.Flags.SendMessagesInThreads,
+    PermissionsBitField.Flags.ManageThreads
+  ];
+  if (!botPermissions || requiredBotPermissions.some(permission => !botPermissions.has(permission))) {
+    throw new Error('Zarts bot is missing required permissions in the restricted audit reminder channel.');
+  }
 
   if (recipients.size === 0) {
     throw new Error('No Administrator or Great Khan recipients were found.');
@@ -151,4 +211,10 @@ async function runAuditCleanupReminder(client, config) {
   };
 }
 
-module.exports = { runAuditCleanupReminder, monthKey, restrictPrivateThreadMembers };
+module.exports = {
+  runAuditCleanupReminder,
+  monthKey,
+  restrictPrivateThreadMembers,
+  getUnauthorizedAuditChannelMembers,
+  getUnauthorizedAuditChannelOverwrites
+};

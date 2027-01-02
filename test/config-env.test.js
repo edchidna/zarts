@@ -36,6 +36,7 @@ test('loadConfig accepts valid numeric Discord application and guild IDs', () =>
     const config = loadConfig();
     assert.equal(config.discord.clientId, '12345678901234567');
     assert.equal(config.discord.guildId, '23456789012345678');
+    assert.equal(config.channels.auditReminder, '1588964673594728720');
     assert.equal(config.auxiliaryAffiliationRoles.techmarines, '1580238155926478981');
     assert.equal(config.auxiliaryAffiliationRoles.chaplains, '1580238300537684129');
     assert.equal(config.auxiliaryAffiliationRoles.stormseers, '1580238615924183070');
@@ -77,7 +78,7 @@ test('test mode keeps the configured Zarts Discord channels while using test-mod
     'NCO_REVIEW_CHANNEL_ID', 'NEOPHYTE_TRIAL_PANEL_CHANNEL_ID',
     'NEOPHYTE_TRIAL_REVIEW_CHANNEL_ID', 'ADVANCED_TRIAL_PANEL_CHANNEL_ID',
     'ADVANCED_TRIAL_REVIEW_CHANNEL_ID', 'GATHERING_OF_KHANS_CHANNEL_ID',
-    'PROMOTION_CHANNEL_ID', 'TEST_REPORT_CHANNEL_ID', 'TEST_REPORT_OVERVIEW_CHANNEL_ID',
+    'AUDIT_REMINDER_CHANNEL_ID', 'PROMOTION_CHANNEL_ID', 'TEST_REPORT_CHANNEL_ID', 'TEST_REPORT_OVERVIEW_CHANNEL_ID',
     'TEST_LEADERBOARD_CHANNEL_ID', 'TEST_HUNT_REVIEW_CHANNEL_ID'
   ];
   const previous = Object.fromEntries(names.map(name => [name, process.env[name]]));
@@ -99,6 +100,7 @@ test('test mode keeps the configured Zarts Discord channels while using test-mod
     process.env.ADVANCED_TRIAL_PANEL_CHANNEL_ID = '90123456789012347';
     process.env.ADVANCED_TRIAL_REVIEW_CHANNEL_ID = '90123456789012348';
     process.env.GATHERING_OF_KHANS_CHANNEL_ID = '90123456789012349';
+    process.env.AUDIT_REMINDER_CHANNEL_ID = '90123456789012351';
     process.env.PROMOTION_CHANNEL_ID = '90123456789012350';
     process.env.TEST_REPORT_CHANNEL_ID = '11111111111111111';
     process.env.TEST_REPORT_OVERVIEW_CHANNEL_ID = '22222222222222222';
@@ -121,6 +123,7 @@ test('test mode keeps the configured Zarts Discord channels while using test-mod
     assert.equal(config.channels.advancedTrialPanel, '90123456789012347');
     assert.equal(config.channels.advancedTrialReview, '90123456789012348');
     assert.equal(config.channels.gatheringOfKhans, '90123456789012349');
+    assert.equal(config.channels.auditReminder, '90123456789012351');
     assert.equal(config.channels.promotion, '90123456789012350');
     assert.equal(config.authorizedUsers.spearpointOfficer, null);
     assert.equal(config.authorizedUsers.doubleAar, null);

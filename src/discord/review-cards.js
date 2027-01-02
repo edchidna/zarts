@@ -256,7 +256,7 @@ function buildTrialReviewCard({
     khan_vortex: 'KHAN TRIAL'
   };
   const systemTitle = trialSystem === 'keshig'
-    ? (trialKey === 'ebon_keshig' ? 'ZARTS // EBON KESHIG TRIAL' : 'ZARTS // KESHIG TRIAL')
+    ? (trialKey === 'ebon_keshig' ? 'EBON KESHIG TRIAL' : 'KESHIG TRIAL')
     : trialSystem === 'neophyte'
     ? 'NEOPHYTE TRIAL'
     : trialSystem === 'officer'

@@ -88,11 +88,11 @@ The .env.example file lists the required Discord and Turso values. Startup logs 
 - AAR report, AAR review and leaderboard channels
 - Hunt review channel
 - Neophyte and Advanced Trial panel/review channels
-- Gathering of Khans channel and its private-thread permissions
+- Dedicated restricted audit reminder channel (`AUDIT_REMINDER_CHANNEL_ID`) and its Administrator/Great Khan/bot-only permissions
 - Main Chapter, Officer and auxiliary department role IDs
 - Hunt reward roles are defined in the approved Hunt catalogue; verify that the corresponding Discord roles exist
 
-The report, report overview, Hunt overview, leaderboard, promotion, NCO Review and Gathering of Khans channel IDs currently have the previously confirmed defaults in the environment loader. Verify that those IDs still refer to the intended channels in the target server.
+The report, report overview, Hunt overview, leaderboard, promotion, NCO Review, Gathering of Khans and restricted audit reminder channel IDs currently have the previously confirmed defaults in the environment loader. The monthly audit reminder uses the dedicated restricted channel, not Gathering of Khans.
 
 ## Content and configuration status
 

@@ -1,6 +1,6 @@
 # Zarts Development Log and Agreed Requirements
 
-Last reviewed: 2027-01-01  
+Last reviewed: 2027-01-03  
 Repository: `edchidna/zarts`  
 Application-code baseline on `main`: `14c689b0fa49c6e78674e9b650f3aab8278fe7cd` (subsequent commits in this update are documentation-only)  
 Current release record: Keshig PRs #4–#6, Laurel Honors PR #7, Honor Insignia PR #8, and Isolated User PRs #9–#10 are merged into `main`.
@@ -462,3 +462,50 @@ Historical implementation note: the Keshig eligibility override was subsequently
 - The agreed Absence/Comeback workflow remains unconfirmed on main; do not describe it as implemented until its commands, persistence and tests are verified.
 - Verify Render deployment separately.
 - Review the divergent `testing` branch's Hunt changes separately before deciding whether to integrate them.
+
+
+## 16. Dedicated restricted audit reminder channel — 2027-01-03
+
+**Owner authorization:** The owner authorized redirecting the monthly `audit_cleanup_reminder` from Gathering of Khans to the new dedicated channel.
+
+- New destination channel ID: `1588964673594728720`.
+- Intended access groups: Administrator role, Great Khan role, and the Zarts bot only.
+- All other members/roles must have no channel visibility or thread-management access.
+- Gathering of Khans remains unchanged and is no longer the reminder destination.
+- The existing monthly reminder text, manual cleanup confirmation requirement, scheduler cadence, retry behaviour and private-thread membership reconciliation are preserved.
+
+### Proposed implementation on `fix/restricted-audit-reminder-channel`
+
+- Added `channels.auditReminder` configuration, using `AUDIT_REMINDER_CHANNEL_ID` when supplied and the approved channel ID as the default.
+- Redirected `runAuditCleanupReminder` to `config.channels.auditReminder`.
+- Changed the monthly idempotency setting key to include the destination channel ID. This is important because an existing setting for the former Gathering of Khans destination must not suppress the first reminder in the new channel during the same month.
+- Removed the two old per-user thread-manager exceptions. The new channel guard allows only members with the configured Administrator or Great Khan role to have access.
+- The guard checks both explicit channel permission overwrites and effective permissions for every cached non-bot member. It refuses to publish if any unauthorized role/member overwrite or any other cached member (excluding the Discord guild owner, whose platform-level owner access cannot be denied by channel overwrites) has View Channel, Manage Threads or Administrator permission.
+- The bot must have View Channel, Send Messages, Create Private Threads, Send Messages in Threads and Manage Threads in the new channel.
+- The thread recipient list is restricted to non-bot members holding the configured Administrator or Great Khan role, plus the bot. The guild owner is not explicitly added as a recipient.
+- Updated `.env.example`, README configuration notes, and tests for channel configuration and access checks.
+
+### Important platform limitation
+
+Discord's guild owner has unavoidable server-owner access that cannot be removed with channel permission overwrites. The implementation does not explicitly add the guild owner to the reminder thread. The three intended access groups remain the configured Administrator role, Great Khan role and Zarts bot; server-owner access is a Discord platform-level exception.
+
+### Release status
+
+- Work is on branch `fix/restricted-audit-reminder-channel`; it has not been merged into `main`.
+- No Render deployment has been triggered or verified.
+- No Discord channel permissions were changed by the code work. The owner has stated that the new channel is configured for the three intended access groups; the runtime guard will verify effective member permissions when the reminder runs.
+- Pull request [#11 — Move monthly audit reminder to restricted channel](https://github.com/edchidna/zarts/pull/11) is open on `fix/restricted-audit-reminder-channel`.
+- CI run #959: JavaScript syntax passed; 128 tests passed and 3 failed (131 total). All newly added audit-reminder and channel-configuration tests passed. The three failures are the same pre-existing baseline failures recorded in section 7: the two stale migration `036` expectations and the Keshig approved-card title assertion.
+- The PR is not merged. Do not call this feature released until it is reviewed/merged with owner approval and Render deployment is independently verified.
+
+
+### Follow-up corrections — 2027-01-03
+
+- Corrected Keshig review-card title composition: `createCard()` already adds the `ZARTS //` prefix, so Keshig-specific titles now supply only `KESHIG TRIAL` or `EBON KESHIG TRIAL`. The rendered titles are therefore `ZARTS // KESHIG TRIAL` and `ZARTS // EBON KESHIG TRIAL`, with no duplicate prefix.
+- Updated the Keshig card regression assertion to require the exact single-prefix Keshig title and added Ebon Keshig title coverage.
+- Updated the two stale migration test expectations from `036` to `037`, matching the existing Laurel Honors migration already on `main`. No migration or historical data was changed.
+- CI run #963 is validating these corrections together with the restricted audit reminder changes. Do not merge until the run completes and its result is reviewed.
+
+- Follow-up CI exposed one additional stale integration assertion once the migration sequence assertion was corrected: the Honor catalogue now contains eight entries after Laurel Honors migration `037`. Updated the integration test count from five to eight; this changes test expectations only, not honor data or migration behaviour. Recheck the full suite before merge.
+
+- Final application/test validation: CI run #965 completed successfully on commit `6621f249af653a912fae5a553ebc6eb6a8339b6a`: JavaScript syntax passed and all 132 tests passed (0 failed). The only later branch commit before merge updates this development log; it does not change application code or tests.
