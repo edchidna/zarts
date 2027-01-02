@@ -533,5 +533,5 @@ Discord's guild owner has unavoidable server-owner access that cannot be removed
 - All other unapproved roles and members continue to be rejected if they receive View Channel, Manage Threads or Administrator access.
 - Added regression coverage for the companion role exception and retained rejection coverage for unrelated role overwrites.
 - Changes were committed directly to `main`, as explicitly requested; no feature branch or pull request was created.
-- Commit sequence: application guard `fa2934a67f431adbad57a90628afc5e2c8329947`; initial test update `7bc2a5f7c957124f61ba8ad3c163b2fbe32eaffe`; strengthened test update follows in the next commit.
+- Commit sequence: application guard `fa2934a67f431adbad57a90628afc5e2c8329947`; initial test update `7bc2a5f7c957124f61ba8ad3c163b2fbe32eaffe`; strengthened test update `d4cca5f5dfa4de871f6c8f9d0632cf74227732e0`.
 - GitHub Actions validation and Render deployment status must be checked separately before claiming the change is tested or live.
