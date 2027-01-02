@@ -169,6 +169,34 @@ test('Keshig approved cards show only each completer individual progression', ()
   assert.doesNotMatch(text, /Inferno: 0\/1/);
 });
 
+
+test('Ebon Keshig approved card uses the single ZARTS prefix', () => {
+  const card = buildTrialReviewCard({
+    submission: {
+      id: 42,
+      trial_system: 'keshig',
+      trial_key: 'ebon_keshig',
+      submitter_id: 'submitter',
+      details_json: JSON.stringify({ gameMode: 'Annihilation', result: 'Victory' }),
+      points_per_applicant: 0
+    },
+    completerIds: ['member-a'],
+    participantIds: ['submitter', 'member-a'],
+    brotherhoodMemberIds: [],
+    evidence: ['proof.png'],
+    status: 'approved',
+    keshigProgress: {
+      'member-a': { victories: 2 }
+    }
+  }).toJSON();
+  const text = card.components
+    .filter(component => component.type === 10)
+    .map(component => component.content)
+    .join('\\n');
+  assert.match(text, /^# ZARTS \/\/ EBON KESHIG TRIAL$/m);
+  assert.doesNotMatch(text, /ZARTS \/\/ ZARTS/);
+});
+
 test('Advanced and Officer Trial modals serialize with the agreed fields', () => {
   const trialForms = [
     ['neophyte', 'select'],
