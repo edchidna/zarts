@@ -161,7 +161,8 @@ test('Keshig approved cards show only each completer individual progression', ()
     .filter(component => component.type === 10)
     .map(component => component.content)
     .join('\\n');
-  assert.match(text, /ZARTS \/\/ GOLDEN KESHIG TRIAL/);
+  assert.match(text, /^# ZARTS \/\/ KESHIG TRIAL$/m);
+  assert.doesNotMatch(text, /ZARTS \/\/ ZARTS/);
   assert.match(text, /<@member-a>/);
   assert.match(text, /Decapitation: 1\/1/);
   assert.match(text, /No maps completed yet/);
