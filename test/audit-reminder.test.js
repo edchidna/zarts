@@ -50,7 +50,7 @@ test('restricted audit channel allows the companion bot role access without maki
   assert.equal(['admin-role', 'great-khan-role'].some(roleId => member.roles.cache.has(roleId)), false);
 });
 
-test('restricted audit channel rejects view or thread-management access outside the authorized roles and companion bot exception', () => {
+test('restricted audit channel ignores Manage Threads-only access outside the authorized roles', () => {
   const adminRole = 'admin-role';
   const greatKhanRole = 'great-khan-role';
   const members = [
@@ -78,7 +78,7 @@ test('restricted audit channel rejects view or thread-management access outside 
     'guild-owner'
   );
 
-  assert.deepEqual(unauthorized.map(member => member.id), ['thread-manager']);
+  assert.deepEqual(unauthorized.map(member => member.id), []);
 });
 
 test('restricted audit channel also rejects ordinary members who can view the channel', () => {
@@ -91,7 +91,7 @@ test('restricted audit channel also rejects ordinary members who can view the ch
 });
 
 
-test('restricted audit channel rejects permission overwrites for every other role or member', () => {
+test('restricted audit channel rejects unauthorized visibility/admin overwrites but ignores Manage Threads-only overwrites', () => {
   const viewChannel = PermissionsBitField.Flags.ViewChannel;
   const manageThreads = PermissionsBitField.Flags.ManageThreads;
   const overwrite = (id, allowed) => ({ id, allow: { has: permission => allowed.includes(permission) } });
@@ -102,7 +102,8 @@ test('restricted audit channel rejects permission overwrites for every other rol
         ['admin', overwrite('admin-role', [viewChannel])],
         ['great-khan', overwrite('great-khan-role', [viewChannel])],
         ['bot-role', overwrite('bot-role', [viewChannel, manageThreads])],
-        ['other-role', overwrite('other-role', [viewChannel])]
+        ['other-role', overwrite('other-role', [viewChannel])],
+        ['thread-manager-role', overwrite('thread-manager-role', [manageThreads])]
       ])
     }
   };
