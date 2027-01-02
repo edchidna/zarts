@@ -36,6 +36,7 @@ test('loadConfig accepts valid numeric Discord application and guild IDs', () =>
     const config = loadConfig();
     assert.equal(config.discord.clientId, '12345678901234567');
     assert.equal(config.discord.guildId, '23456789012345678');
+    assert.equal(config.channels.auditReminder, '1588964673594728720');
     assert.equal(config.auxiliaryAffiliationRoles.techmarines, '1580238155926478981');
     assert.equal(config.auxiliaryAffiliationRoles.chaplains, '1580238300537684129');
     assert.equal(config.auxiliaryAffiliationRoles.stormseers, '1580238615924183070');
