@@ -4,7 +4,8 @@ const test = require('node:test');
 const assert = require('node:assert/strict');
 const {
   restrictPrivateThreadMembers,
-  getUnauthorizedAuditChannelMembers
+  getUnauthorizedAuditChannelMembers,
+  getUnauthorizedAuditChannelOverwrites
 } = require('../src/jobs/audit-reminder');
 const { PermissionsBitField } = require('discord.js');
 
@@ -78,4 +79,32 @@ test('restricted audit channel also rejects ordinary members who can view the ch
   };
   const unauthorized = getUnauthorizedAuditChannelMembers(channel, [member], ['admin-role', 'great-khan-role'], 'guild-owner');
   assert.deepEqual(unauthorized.map(item => item.id), ['ordinary-member']);
+});
+
+
+test('restricted audit channel rejects permission overwrites for every other role or member', () => {
+  const viewChannel = PermissionsBitField.Flags.ViewChannel;
+  const manageThreads = PermissionsBitField.Flags.ManageThreads;
+  const overwrite = (id, allowed) => ({ id, allow: { has: permission => allowed.includes(permission) } });
+  const channel = {
+    permissionOverwrites: {
+      cache: new Map([
+        ['everyone', overwrite('guild-id', [])],
+        ['admin', overwrite('admin-role', [viewChannel])],
+        ['great-khan', overwrite('great-khan-role', [viewChannel])],
+        ['bot-role', overwrite('bot-role', [viewChannel, manageThreads])],
+        ['other-role', overwrite('other-role', [viewChannel])]
+      ])
+    }
+  };
+  const botMember = { id: 'bot-user', roles: { cache: new Map([['bot-role', {}], ['guild-id', {}]]) } };
+
+  const unauthorized = getUnauthorizedAuditChannelOverwrites(
+    channel,
+    ['admin-role', 'great-khan-role'],
+    botMember,
+    'guild-id'
+  );
+
+  assert.deepEqual(unauthorized.map(item => item.id), ['other-role']);
 });
