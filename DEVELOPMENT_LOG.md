@@ -1,6 +1,6 @@
 # Zarts Development Log and Agreed Requirements
 
-Last reviewed: 2027-01-01  
+Last reviewed: 2027-01-03  
 Repository: `edchidna/zarts`  
 Application-code baseline on `main`: `14c689b0fa49c6e78674e9b650f3aab8278fe7cd` (subsequent commits in this update are documentation-only)  
 Current release record: Keshig PRs #4–#6, Laurel Honors PR #7, Honor Insignia PR #8, and Isolated User PRs #9–#10 are merged into `main`.
@@ -462,3 +462,36 @@ Historical implementation note: the Keshig eligibility override was subsequently
 - The agreed Absence/Comeback workflow remains unconfirmed on main; do not describe it as implemented until its commands, persistence and tests are verified.
 - Verify Render deployment separately.
 - Review the divergent `testing` branch's Hunt changes separately before deciding whether to integrate them.
+
+
+## 16. Dedicated restricted audit reminder channel — 2027-01-03
+
+**Owner authorization:** The owner authorized redirecting the monthly `audit_cleanup_reminder` from Gathering of Khans to the new dedicated channel.
+
+- New destination channel ID: `1588964673594728720`.
+- Intended access groups: Administrator role, Great Khan role, and the Zarts bot only.
+- All other members/roles must have no channel visibility or thread-management access.
+- Gathering of Khans remains unchanged and is no longer the reminder destination.
+- The existing monthly reminder text, manual cleanup confirmation requirement, scheduler cadence, retry behaviour and private-thread membership reconciliation are preserved.
+
+### Proposed implementation on `fix/restricted-audit-reminder-channel`
+
+- Added `channels.auditReminder` configuration, using `AUDIT_REMINDER_CHANNEL_ID` when supplied and the approved channel ID as the default.
+- Redirected `runAuditCleanupReminder` to `config.channels.auditReminder`.
+- Changed the monthly idempotency setting key to include the destination channel ID. This is important because an existing setting for the former Gathering of Khans destination must not suppress the first reminder in the new channel during the same month.
+- Removed the two old per-user thread-manager exceptions. The new channel guard allows only members with the configured Administrator or Great Khan role to have access.
+- The guard now refuses to publish if any other cached non-bot member (excluding the Discord guild owner, whose platform-level owner access cannot be denied by channel overwrites) has effective View Channel, Manage Threads or Administrator permission in the new channel.
+- The bot must have View Channel, Send Messages, Create Private Threads, Send Messages in Threads and Manage Threads in the new channel.
+- The thread recipient list is restricted to non-bot members holding the configured Administrator or Great Khan role, plus the bot. The guild owner is not explicitly added as a recipient.
+- Updated `.env.example`, README configuration notes, and tests for channel configuration and access checks.
+
+### Important platform limitation
+
+Discord's guild owner has unavoidable server-owner access that cannot be removed with channel permission overwrites. The implementation does not explicitly add the guild owner to the reminder thread. The three intended access groups remain the configured Administrator role, Great Khan role and Zarts bot; server-owner access is a Discord platform-level exception.
+
+### Release status
+
+- Work is on branch `fix/restricted-audit-reminder-channel`; it has not been merged into `main`.
+- No Render deployment has been triggered or verified.
+- No Discord channel permissions were changed by the code work. The owner has stated that the new channel is configured for the three intended access groups; the runtime guard will verify effective member permissions when the reminder runs.
+- Focused tests have been added, but CI results are pending. Do not call this feature released until the PR checks pass, it is reviewed/merged with owner approval, and Render deployment is independently verified.
