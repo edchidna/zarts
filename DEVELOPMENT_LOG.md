@@ -491,12 +491,13 @@ Discord's guild owner has unavoidable server-owner access that cannot be removed
 
 ### Release status
 
-- Work is on branch `fix/restricted-audit-reminder-channel`; it has not been merged into `main`.
-- No Render deployment has been triggered or verified.
+- PR #11 was merged into `main` as `22d19885c5259e33bd8f7a13061a32e85e049f03`.
+- The merge to `main` triggered the configured Render auto-deploy workflow. Render's deployment status has not been independently verified.
 - No Discord channel permissions were changed by the code work. The owner has stated that the new channel is configured for the three intended access groups; the runtime guard will verify effective member permissions when the reminder runs.
-- Pull request [#11 — Move monthly audit reminder to restricted channel](https://github.com/edchidna/zarts/pull/11) is open on `fix/restricted-audit-reminder-channel`.
+- Pull request [#11 — Move monthly audit reminder to restricted channel](https://github.com/edchidna/zarts/pull/11) is merged.
 - CI run #959: JavaScript syntax passed; 128 tests passed and 3 failed (131 total). All newly added audit-reminder and channel-configuration tests passed. The three failures are the same pre-existing baseline failures recorded in section 7: the two stale migration `036` expectations and the Keshig approved-card title assertion.
-- The PR is not merged. Do not call this feature released until it is reviewed/merged with owner approval and Render deployment is independently verified.
+- Post-merge main CI run #968 completed successfully: JavaScript syntax passed and all 132 tests passed (0 failed).
+- The restricted reminder and corrected Keshig card titles are present on `main`. Treat Render runtime deployment as pending verification.
 
 
 ### Follow-up corrections — 2027-01-03
@@ -509,3 +510,13 @@ Discord's guild owner has unavoidable server-owner access that cannot be removed
 - Follow-up CI exposed one additional stale integration assertion once the migration sequence assertion was corrected: the Honor catalogue now contains eight entries after Laurel Honors migration `037`. Updated the integration test count from five to eight; this changes test expectations only, not honor data or migration behaviour. Recheck the full suite before merge.
 
 - Final application/test validation: CI run #965 completed successfully on commit `6621f249af653a912fae5a553ebc6eb6a8339b6a`: JavaScript syntax passed and all 132 tests passed (0 failed). The only later branch commit before merge updates this development log; it does not change application code or tests.
+
+
+### Merge confirmation — 2027-01-03
+
+- Owner authorized the code changes and merge.
+- PR #11 merged successfully using squash merge: `22d19885c5259e33bd8f7a13061a32e85e049f03`.
+- Post-merge CI run #968 passed: 132 tests passed, 0 failed.
+- Keshig review-card title now renders exactly `ZARTS // KESHIG TRIAL`; Ebon Keshig renders `ZARTS // EBON KESHIG TRIAL`.
+- The monthly audit reminder now targets the restricted channel ID `1588964673594728720`.
+- Merge to `main` triggered the configured Render auto-deploy workflow. No Render service status/health confirmation was available during this update, so do not claim runtime deployment has completed until independently checked.
