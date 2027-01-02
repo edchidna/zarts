@@ -1313,7 +1313,7 @@ test('local libSQL migrations, AAR approval and member departure cleanup', async
     assert.equal((await doubleAar.stopDoubleAarEvent('reviewer')).status, 'not_active');
 
     const honorList = await honors.listHonors();
-    assert.equal(honorList.length, 5);
+    assert.equal(honorList.length, 8);
     assert.equal(honorList[0].display_name, "Marksman's Honour");
     assert.equal(honorList[4].display_name, 'Crux Terminatus');
     const firstHonor = await honors.giveHonor({
