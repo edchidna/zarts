@@ -26,6 +26,26 @@ async function restrictPrivateThreadMembers(thread, allowedMemberIds) {
   return removed;
 }
 
+function getUnauthorizedAuditChannelOverwrites(channel, authorizedRoleIds, botMember, guildId) {
+  const restrictedPermissions = [
+    PermissionsBitField.Flags.ViewChannel,
+    PermissionsBitField.Flags.ManageThreads,
+    PermissionsBitField.Flags.Administrator
+  ];
+  const allowedOverwriteIds = new Set([
+    ...authorizedRoleIds,
+    botMember?.id,
+    ...(botMember?.roles?.cache?.keys?.() || [])
+  ].filter(Boolean));
+  allowedOverwriteIds.delete(guildId);
+
+  return [...(channel.permissionOverwrites?.cache?.values?.() || [])].flatMap(overwrite => {
+    if (allowedOverwriteIds.has(overwrite.id)) return [];
+    const permissions = restrictedPermissions.filter(permission => overwrite.allow.has(permission));
+    return permissions.length > 0 ? [{ id: overwrite.id, permissions }] : [];
+  });
+}
+
 function getUnauthorizedAuditChannelMembers(channel, members, authorizedRoleIds, guildOwnerId) {
   const restrictedPermissions = [
     PermissionsBitField.Flags.ViewChannel,
@@ -76,6 +96,27 @@ async function runAuditCleanupReminder(client, config) {
     config.roles.administrator,
     config.roles.greatKhan
   ].filter(Boolean);
+  const botMember = guild.members.me;
+  const unauthorizedOverwrites = getUnauthorizedAuditChannelOverwrites(
+    channel,
+    authorizedRoleIds,
+    botMember,
+    guild.id
+  );
+  if (unauthorizedOverwrites.length > 0) {
+    const details = unauthorizedOverwrites.map(item =>
+      `${item.id} grants ${item.permissions.map(permission => {
+        if (permission === PermissionsBitField.Flags.ViewChannel) return 'View Channel';
+        if (permission === PermissionsBitField.Flags.ManageThreads) return 'Manage Threads';
+        return 'Administrator';
+      }).join(', ')}`
+    );
+    throw new Error(
+      'An unauthorized channel permission overwrite grants access to the restricted audit reminder channel; refusing to publish. Check: ' +
+      details.join('; ')
+    );
+  }
+
   const unauthorizedManagers = getUnauthorizedAuditChannelMembers(
     channel,
     members,
@@ -108,7 +149,6 @@ async function runAuditCleanupReminder(client, config) {
     !member.user.bot && authorizedRoleIds.some(roleId => member.roles.cache.has(roleId))
   );
 
-  const botMember = guild.members.me;
   const botPermissions = botMember ? channel.permissionsFor(botMember) : null;
   const requiredBotPermissions = [
     PermissionsBitField.Flags.ViewChannel,
@@ -175,5 +215,6 @@ module.exports = {
   runAuditCleanupReminder,
   monthKey,
   restrictPrivateThreadMembers,
-  getUnauthorizedAuditChannelMembers
+  getUnauthorizedAuditChannelMembers,
+  getUnauthorizedAuditChannelOverwrites
 };
