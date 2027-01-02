@@ -2,7 +2,7 @@
 
 const { registerInteractionHandler } = require('../../discord/interaction-router');
 
-const { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle } = require('discord.js');
+const { ActionRowBuilder, AttachmentBuilder, ButtonBuilder, ButtonStyle, MessageFlags } = require('discord.js');
 const { getAuditEntries, previewAuditCleanup, cleanupAuditLog } = require('../../database/repositories/audit');
 const { isCommandAllowed } = require('../../permissions/command-permissions');
 const { denyInteraction } = require('../../permissions/denial');
