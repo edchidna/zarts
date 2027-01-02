@@ -520,3 +520,18 @@ Discord's guild owner has unavoidable server-owner access that cannot be removed
 - Keshig review-card title now renders exactly `ZARTS // KESHIG TRIAL`; Ebon Keshig renders `ZARTS // EBON KESHIG TRIAL`.
 - The monthly audit reminder now targets the restricted channel ID `1588964673594728720`.
 - Merge to `main` triggered the configured Render auto-deploy workflow. No Render service status/health confirmation was available during this update, so do not claim runtime deployment has completed until independently checked.
+
+
+## 17. Companion bot role exception for restricted audit reminder — 2027-01-03
+
+**Owner authorization:** The owner approved adding the companion Discord bot's role as a narrow access exception in the dedicated audit reminder channel.
+
+- Companion bot role ID: `1579886080914620480`.
+- The role is exempted from the unauthorized channel-overwrite guard and from the effective-permission guard. This allows Discord's companion bot application to retain the channel permissions it needs.
+- The exception is strictly an access exception. It is **not** added to the configured Administrator/Great Khan recipient roles.
+- Reminder recipients remain non-bot guild members holding the configured Administrator or Great Khan role, plus the Zarts bot itself as a private-thread member.
+- All other unapproved roles and members continue to be rejected if they receive View Channel, Manage Threads or Administrator access.
+- Added regression coverage for the companion role exception and retained rejection coverage for unrelated role overwrites.
+- Changes were committed directly to `main`, as explicitly requested; no feature branch or pull request was created.
+- Commit sequence: application guard `fa2934a67f431adbad57a90628afc5e2c8329947`; initial test update `7bc2a5f7c957124f61ba8ad3c163b2fbe32eaffe`; strengthened test update follows in the next commit.
+- GitHub Actions validation and Render deployment status must be checked separately before claiming the change is tested or live.
