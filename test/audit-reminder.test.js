@@ -44,7 +44,7 @@ test('monthly audit reminder fails closed when private thread membership cannot 
 
 test('restricted audit channel allows the companion bot role access without making it an authorized reminder role', () => {
   const member = { id: 'companion-bot-account', user: { bot: false }, roles: { cache: new Map([[AUDIT_REMINDER_COMPANION_BOT_ROLE_ID, {}]]) } };
-  const channel = { permissionsFor: () => ({ has: permission => permission === PermissionsBitField.Flags.ManageThreads }) };
+  const channel = { permissionsFor: () => ({ has: permission => [PermissionsBitField.Flags.ViewChannel, PermissionsBitField.Flags.ManageThreads].includes(permission) }) };
   const unauthorized = getUnauthorizedAuditChannelMembers(channel, [member], ['admin-role', 'great-khan-role'], 'guild-owner', [AUDIT_REMINDER_COMPANION_BOT_ROLE_ID]);
   assert.deepEqual(unauthorized, []);
   assert.equal(['admin-role', 'great-khan-role'].some(roleId => member.roles.cache.has(roleId)), false);
