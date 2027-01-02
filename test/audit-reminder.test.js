@@ -5,7 +5,8 @@ const assert = require('node:assert/strict');
 const {
   restrictPrivateThreadMembers,
   getUnauthorizedAuditChannelMembers,
-  getUnauthorizedAuditChannelOverwrites
+  getUnauthorizedAuditChannelOverwrites,
+  AUDIT_REMINDER_COMPANION_BOT_ROLE_ID
 } = require('../src/jobs/audit-reminder');
 const { PermissionsBitField } = require('discord.js');
 
@@ -41,7 +42,14 @@ test('monthly audit reminder fails closed when private thread membership cannot 
 });
 
 
-test('restricted audit channel rejects view or thread-management access outside the two authorized roles', () => {
+test('restricted audit channel allows the companion bot role access without making it an authorized reminder role', () => {
+  const member = { id: 'companion-bot', user: { bot: true }, roles: { cache: new Map([[AUDIT_REMINDER_COMPANION_BOT_ROLE_ID, {}]]) } };
+  const channel = { permissionsFor: () => ({ has: permission => permission === PermissionsBitField.Flags.ManageThreads }) };
+  const unauthorized = getUnauthorizedAuditChannelMembers(channel, [member], ['admin-role', 'great-khan-role'], 'guild-owner', [AUDIT_REMINDER_COMPANION_BOT_ROLE_ID]);
+  assert.deepEqual(unauthorized, []);
+});
+
+test('restricted audit channel rejects view or thread-management access outside the authorized roles and companion bot exception', () => {
   const adminRole = 'admin-role';
   const greatKhanRole = 'great-khan-role';
   const members = [
@@ -103,7 +111,8 @@ test('restricted audit channel rejects permission overwrites for every other rol
     channel,
     ['admin-role', 'great-khan-role'],
     botMember,
-    'guild-id'
+    'guild-id',
+    [AUDIT_REMINDER_COMPANION_BOT_ROLE_ID]
   );
 
   assert.deepEqual(unauthorized.map(item => item.id), ['other-role']);
