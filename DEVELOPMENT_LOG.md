@@ -535,3 +535,14 @@ Discord's guild owner has unavoidable server-owner access that cannot be removed
 - Changes were committed directly to `main`, as explicitly requested; no feature branch or pull request was created.
 - Commit sequence: application guard `fa2934a67f431adbad57a90628afc5e2c8329947`; initial test update `7bc2a5f7c957124f61ba8ad3c163b2fbe32eaffe`; strengthened test update `d4cca5f5dfa4de871f6c8f9d0632cf74227732e0`.
 - GitHub Actions validation and Render deployment status must be checked separately before claiming the change is tested or live.
+
+
+## 18. Audit reminder guard no longer restricts Manage Threads — 2027-01-03
+
+**Owner authorization:** The owner explicitly authorized removing Manage Threads from the restricted audit-channel access guard.
+
+- Removed `ManageThreads` from the unauthorized channel-overwrite checks and effective-member permission checks.
+- The guard continues to reject unauthorized `ViewChannel` and `Administrator` access. Administrator and Great Khan remain the only authorized human reminder roles, with the existing companion bot role exception.
+- The Zarts bot's own required-permission validation still requires `ManageThreads`, because the bot needs it to create and manage the private reminder thread. This does not grant or authorize that permission for other members.
+- Updated regression tests so Manage Threads-only member permissions and role overwrites do not block the reminder, while unauthorized channel visibility remains rejected.
+- Implementation and test validation status: recorded in the commit/CI result following this entry. Render deployment must be verified separately; a push to `main` can trigger auto-deployment but does not prove the service is live.
