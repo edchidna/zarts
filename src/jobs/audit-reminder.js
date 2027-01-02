@@ -33,7 +33,6 @@ async function restrictPrivateThreadMembers(thread, allowedMemberIds) {
 function getUnauthorizedAuditChannelOverwrites(channel, authorizedRoleIds, botMember, guildId, additionalAccessRoleIds = []) {
   const restrictedPermissions = [
     PermissionsBitField.Flags.ViewChannel,
-    PermissionsBitField.Flags.ManageThreads,
     PermissionsBitField.Flags.Administrator
   ];
   const allowedOverwriteIds = new Set([
@@ -54,7 +53,6 @@ function getUnauthorizedAuditChannelOverwrites(channel, authorizedRoleIds, botMe
 function getUnauthorizedAuditChannelMembers(channel, members, authorizedRoleIds, guildOwnerId, additionalAccessRoleIds = []) {
   const restrictedPermissions = [
     PermissionsBitField.Flags.ViewChannel,
-    PermissionsBitField.Flags.ManageThreads,
     PermissionsBitField.Flags.Administrator
   ];
 
