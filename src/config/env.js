@@ -86,6 +86,7 @@ function loadConfig() {
       advancedTrialPanel: readOptionalId('ADVANCED_TRIAL_PANEL_CHANNEL_ID'),
       advancedTrialReview: readOptionalId('ADVANCED_TRIAL_REVIEW_CHANNEL_ID'),
       gatheringOfKhans: readOptionalId('GATHERING_OF_KHANS_CHANNEL_ID') || '1579891035788808344',
+      auditReminder: readOptionalId('AUDIT_REMINDER_CHANNEL_ID') || '1588964673594728720',
       promotion: readOptionalId('PROMOTION_CHANNEL_ID') || '1580023411583754280'
     }),
     roles: Object.freeze({
