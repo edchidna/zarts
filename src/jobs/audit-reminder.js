@@ -1,6 +1,10 @@
 'use strict';
 
 const { ChannelType, PermissionsBitField } = require('discord.js');
+
+// Discord requires the companion bot's role to retain channel access.
+// This role is an access exception only; it is never a reminder recipient.
+const AUDIT_REMINDER_COMPANION_BOT_ROLE_ID = '1579886080914620480';
 const { getSetting, setSetting } = require('../database/repositories/settings');
 
 function monthKey(now = new Date()) {
@@ -26,7 +30,7 @@ async function restrictPrivateThreadMembers(thread, allowedMemberIds) {
   return removed;
 }
 
-function getUnauthorizedAuditChannelOverwrites(channel, authorizedRoleIds, botMember, guildId) {
+function getUnauthorizedAuditChannelOverwrites(channel, authorizedRoleIds, botMember, guildId, additionalAccessRoleIds = []) {
   const restrictedPermissions = [
     PermissionsBitField.Flags.ViewChannel,
     PermissionsBitField.Flags.ManageThreads,
@@ -34,6 +38,7 @@ function getUnauthorizedAuditChannelOverwrites(channel, authorizedRoleIds, botMe
   ];
   const allowedOverwriteIds = new Set([
     ...authorizedRoleIds,
+    ...additionalAccessRoleIds,
     botMember?.id,
     ...(botMember?.roles?.cache?.keys?.() || [])
   ].filter(Boolean));
@@ -46,7 +51,7 @@ function getUnauthorizedAuditChannelOverwrites(channel, authorizedRoleIds, botMe
   });
 }
 
-function getUnauthorizedAuditChannelMembers(channel, members, authorizedRoleIds, guildOwnerId) {
+function getUnauthorizedAuditChannelMembers(channel, members, authorizedRoleIds, guildOwnerId, additionalAccessRoleIds = []) {
   const restrictedPermissions = [
     PermissionsBitField.Flags.ViewChannel,
     PermissionsBitField.Flags.ManageThreads,
@@ -57,7 +62,8 @@ function getUnauthorizedAuditChannelMembers(channel, members, authorizedRoleIds,
     // The guild owner has unavoidable platform-level access and is not added as a thread recipient.
     if (member.user.bot || member.id === guildOwnerId) return false;
     const authorized = authorizedRoleIds.some(roleId => member.roles.cache.has(roleId));
-    if (authorized) return false;
+    const additionalAccess = additionalAccessRoleIds.some(roleId => member.roles.cache.has(roleId));
+    if (authorized || additionalAccess) return false;
     const effective = channel.permissionsFor(member);
     return Boolean(effective && restrictedPermissions.some(permission => effective.has(permission)));
   });
@@ -101,7 +107,8 @@ async function runAuditCleanupReminder(client, config) {
     channel,
     authorizedRoleIds,
     botMember,
-    guild.id
+    guild.id,
+    [AUDIT_REMINDER_COMPANION_BOT_ROLE_ID]
   );
   if (unauthorizedOverwrites.length > 0) {
     const details = unauthorizedOverwrites.map(item =>
@@ -121,7 +128,8 @@ async function runAuditCleanupReminder(client, config) {
     channel,
     members,
     authorizedRoleIds,
-    guild.ownerId
+    guild.ownerId,
+    [AUDIT_REMINDER_COMPANION_BOT_ROLE_ID]
   );
   if (unauthorizedManagers.size > 0) {
     const details = unauthorizedManagers.map(member => {
@@ -216,5 +224,6 @@ module.exports = {
   monthKey,
   restrictPrivateThreadMembers,
   getUnauthorizedAuditChannelMembers,
-  getUnauthorizedAuditChannelOverwrites
+  getUnauthorizedAuditChannelOverwrites,
+  AUDIT_REMINDER_COMPANION_BOT_ROLE_ID
 };
